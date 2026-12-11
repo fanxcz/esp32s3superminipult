@@ -149,7 +149,7 @@ public class MainActivity extends Activity implements WsClient.Listener {
         TextView appName = tv("PULT", textMain, 22);
         appName.setTypeface(null, Typeface.BOLD);
         titles.addView(appName);
-        titles.addView(tv("ESP32 HID REMOTE · v1.1", textSub, 11));
+        titles.addView(tv("ESP32 HID REMOTE · v1.3", textSub, 11));
         head.addView(titles, new LinearLayout.LayoutParams(0, -2, 1f));
         root.addView(head, LP(-1, -2, 0));
 
