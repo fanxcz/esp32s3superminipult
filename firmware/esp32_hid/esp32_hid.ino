@@ -373,15 +373,15 @@ static void handleCommand(char *line) {
   if (arg) { *arg++=0; while (*arg==' ') arg++; }
   for (char *p = line; *p; p++) *p = (char)toupper((unsigned char)*p); // команда -> UPPER, arg сохраняет регистр
 
-  if      (!strcmp(line,"PING")==0) outln("pong");
-  else if (!strcmp(line,"ECHO")==0) {
+  if      (strcmp(line, "PING") == 0) outln("pong");
+  else if (strcmp(line, "ECHO") == 0) {
     if (arg) { String a(arg); a.toUpperCase(); serEcho = (a=="ON"||a=="1"); }
     else serEcho = !serEcho;
     out("echo="); outln(serEcho ? "on" : "off");
   }
-  else if (!strcmp(line,"HELP")==0) outln("ping|type|typed|press|keydown|keyup|release|move|move_smooth|click|dclick|down|up|scroll|drag|volup|voldown|mute|lock|desktop|taskmgr|alt_tab|paste|open|panic|status");
-  else if (!strcmp(line,"TYPE")==0) { if (arg) { typeSmartText(arg, 2); outln("ok"); } else outln("usage: type <text>"); }
-  else if (!strcmp(line,"TYPED")==0) {
+  else if (strcmp(line, "HELP") == 0) outln("ping|type|typed|press|keydown|keyup|release|move|move_smooth|click|dclick|down|up|scroll|drag|volup|voldown|mute|lock|desktop|taskmgr|alt_tab|paste|open|panic|status");
+  else if (strcmp(line, "TYPE") == 0) { if (arg) { typeSmartText(arg, 2); outln("ok"); } else outln("usage: type <text>"); }
+  else if (strcmp(line, "TYPED") == 0) {
     if (!arg) { outln("usage: typed <text> [delay]"); return; }
     int delayMs = 12;
     // delay — только ПОСЛЕДНИЙ токен и только если это число 1..200:
@@ -398,7 +398,7 @@ static void handleCommand(char *line) {
     typeSmartText(arg, delayMs);
     outln("ok");
   }
-  else if (!strcmp(line,"LAYOUT")==0) {
+  else if (strcmp(line, "LAYOUT") == 0) {
     if (!arg) { out("layout="); outln(layoutRu ? "ru" : "en"); }
     else {
       String a(arg); a.toUpperCase();
@@ -408,7 +408,7 @@ static void handleCommand(char *line) {
       out("layout="); outln(layoutRu ? "ru" : "en");
     }
   }
-  else if (!strcmp(line,"SETTIME")==0) {
+  else if (strcmp(line, "SETTIME") == 0) {
     // settime <unix_epoch> [tz_hours] — часы для AT-расписания
     if (!arg) { outln("usage: settime <epoch> [tz]"); }
     else {
@@ -428,13 +428,13 @@ static void handleCommand(char *line) {
       out("time="); outln(tb);
     }
   }
-  else if (!strcmp(line,"TIME")==0) {
+  else if (strcmp(line, "TIME") == 0) {
     time_t t = time(nullptr);
     struct tm *tmv = localtime(&t);
     char tb[24]; strftime(tb, sizeof(tb), "%Y-%m-%d %H:%M:%S", tmv);
     outln(tb);
   }
-  else if (!strcmp(line,"AT")==0) {
+  else if (strcmp(line, "AT") == 0) {
     // at            — список
     // at HH:MM <cmd> — добавить (слоты 0-3)
     // at clr        — очистить
@@ -471,16 +471,16 @@ static void handleCommand(char *line) {
       }
     }
   }
-  else if (!strcmp(line,"PRESS")==0||!strcmp(line,"KEY")==0) { if (arg) pressCombo(arg); else outln("usage: press CTRL+C"); }
-  else if (!strcmp(line,"KEYDOWN")==0||!strcmp(line,"HOLD")==0) { if (arg) holdCombo(arg,true); else outln("usage: keydown CTRL"); }
-  else if (!strcmp(line,"KEYUP")==0) { if (arg) holdCombo(arg,false); else outln("usage: keyup CTRL"); }
-  else if (!strcmp(line,"RELEASE")==0) { Keyboard.releaseAll(); outln("ok"); }
-  else if (!strcmp(line,"MOVE")==0) {
+  else if (strcmp(line, "PRESS") == 0||strcmp(line, "KEY") == 0) { if (arg) pressCombo(arg); else outln("usage: press CTRL+C"); }
+  else if (strcmp(line, "KEYDOWN") == 0||strcmp(line, "HOLD") == 0) { if (arg) holdCombo(arg,true); else outln("usage: keydown CTRL"); }
+  else if (strcmp(line, "KEYUP") == 0) { if (arg) holdCombo(arg,false); else outln("usage: keyup CTRL"); }
+  else if (strcmp(line, "RELEASE") == 0) { Keyboard.releaseAll(); outln("ok"); }
+  else if (strcmp(line, "MOVE") == 0) {
     int dx=0,dy=0;
     if (arg && sscanf(arg,"%d %d",&dx,&dy)==2) { moveMouse(dx,dy); outln("ok"); }
     else outln("usage: move <dx> <dy>");
   }
-  else if (!strcmp(line,"MOVE_SMOOTH")==0) {
+  else if (strcmp(line, "MOVE_SMOOTH") == 0) {
     int dx=0,dy=0,steps=10;
     if (arg && sscanf(arg,"%d %d %d",&dx,&dy,&steps)==3) {
       steps = constrain(steps,1,100);
@@ -494,12 +494,12 @@ static void handleCommand(char *line) {
       outln("ok");
     } else outln("usage: move_smooth <dx> <dy> <steps>");
   }
-  else if (!strcmp(line,"CLICK")==0) { Mouse.click(mouseButton(arg)); outln("ok"); }
-  else if (!strcmp(line,"DCLICK")==0) { Mouse.click(mouseButton(arg)); delay(40); Mouse.click(mouseButton(arg)); outln("ok"); }
-  else if (!strcmp(line,"DOWN")==0) { Mouse.press(mouseButton(arg)); outln("ok"); }
-  else if (!strcmp(line,"UP")==0) { Mouse.release(mouseButton(arg)); outln("ok"); }
-  else if (!strcmp(line,"SCROLL")==0) { Mouse.move(0,0,(int8_t)constrain(arg?atoi(arg):0,-127,127)); outln("ok"); }
-  else if (!strcmp(line,"DRAG")==0) {
+  else if (strcmp(line, "CLICK") == 0) { Mouse.click(mouseButton(arg)); outln("ok"); }
+  else if (strcmp(line, "DCLICK") == 0) { Mouse.click(mouseButton(arg)); delay(40); Mouse.click(mouseButton(arg)); outln("ok"); }
+  else if (strcmp(line, "DOWN") == 0) { Mouse.press(mouseButton(arg)); outln("ok"); }
+  else if (strcmp(line, "UP") == 0) { Mouse.release(mouseButton(arg)); outln("ok"); }
+  else if (strcmp(line, "SCROLL") == 0) { Mouse.move(0,0,(int8_t)constrain(arg?atoi(arg):0,-127,127)); outln("ok"); }
+  else if (strcmp(line, "DRAG") == 0) {
     int dx=0,dy=0; char btn[8]={0};
     int got = arg ? sscanf(arg,"%d %d %7s",&dx,&dy,btn) : 0;
     if (got >= 2) {
@@ -509,27 +509,27 @@ static void handleCommand(char *line) {
       outln("ok");
     } else outln("usage: drag <dx> <dy> [l|r|m]");
   }
-  else if (!strcmp(line,"PANIC")==0) {
+  else if (strcmp(line, "PANIC") == 0) {
     Keyboard.releaseAll();
     Mouse.release(MOUSE_LEFT|MOUSE_RIGHT|MOUSE_MIDDLE);
     outln("ok");
   }
-  else if (!strcmp(line,"STATUS")==0) {
+  else if (strcmp(line, "STATUS") == 0) {
     out("ssid="); out(g_ssid); out(" ip=");
     outln(WiFi.softAPIP().toString().c_str());
     out("stations="); outln(String(WiFi.softAPgetStationNum()).c_str());
   }
-  else if (!strcmp(line,"VOLUP")==0) { tapConsumer(CONSUMER_CONTROL_VOLUME_INCREMENT); outln("ok"); }
-  else if (!strcmp(line,"VOLDOWN")==0) { tapConsumer(CONSUMER_CONTROL_VOLUME_DECREMENT); outln("ok"); }
-  else if (!strcmp(line,"MUTE")==0) { tapConsumer(CONSUMER_CONTROL_MUTE); outln("ok"); }
-  else if (!strcmp(line,"PLAY")==0||!strcmp(line,"PLAYPAUSE")==0) { tapConsumer(CONSUMER_CONTROL_PLAY_PAUSE); outln("ok"); }
-  else if (!strcmp(line,"PAUSE")==0) { tapConsumer(CONSUMER_CONTROL_PLAY_PAUSE); outln("ok"); }
-  else if (!strcmp(line,"NEXT")==0) { tapConsumer(CONSUMER_CONTROL_SCAN_NEXT); outln("ok"); }
-  else if (!strcmp(line,"PREV")==0) { tapConsumer(CONSUMER_CONTROL_SCAN_PREVIOUS); outln("ok"); }
-  else if (!strcmp(line,"STOPMEDIA")==0) { tapConsumer(CONSUMER_CONTROL_STOP); outln("ok"); }
-  else if (!strcmp(line,"BRIGHTNESS_UP")==0) { tapConsumer(CONSUMER_CONTROL_BRIGHTNESS_INCREMENT); outln("ok"); }
-  else if (!strcmp(line,"BRIGHTNESS_DOWN")==0) { tapConsumer(CONSUMER_CONTROL_BRIGHTNESS_DECREMENT); outln("ok"); }
-  else if (!strcmp(line,"STATS")==0) {
+  else if (strcmp(line, "VOLUP") == 0) { tapConsumer(CONSUMER_CONTROL_VOLUME_INCREMENT); outln("ok"); }
+  else if (strcmp(line, "VOLDOWN") == 0) { tapConsumer(CONSUMER_CONTROL_VOLUME_DECREMENT); outln("ok"); }
+  else if (strcmp(line, "MUTE") == 0) { tapConsumer(CONSUMER_CONTROL_MUTE); outln("ok"); }
+  else if (strcmp(line, "PLAY") == 0||strcmp(line, "PLAYPAUSE") == 0) { tapConsumer(CONSUMER_CONTROL_PLAY_PAUSE); outln("ok"); }
+  else if (strcmp(line, "PAUSE") == 0) { tapConsumer(CONSUMER_CONTROL_PLAY_PAUSE); outln("ok"); }
+  else if (strcmp(line, "NEXT") == 0) { tapConsumer(CONSUMER_CONTROL_SCAN_NEXT); outln("ok"); }
+  else if (strcmp(line, "PREV") == 0) { tapConsumer(CONSUMER_CONTROL_SCAN_PREVIOUS); outln("ok"); }
+  else if (strcmp(line, "STOPMEDIA") == 0) { tapConsumer(CONSUMER_CONTROL_STOP); outln("ok"); }
+  else if (strcmp(line, "BRIGHTNESS_UP") == 0) { tapConsumer(CONSUMER_CONTROL_BRIGHTNESS_INCREMENT); outln("ok"); }
+  else if (strcmp(line, "BRIGHTNESS_DOWN") == 0) { tapConsumer(CONSUMER_CONTROL_BRIGHTNESS_DECREMENT); outln("ok"); }
+  else if (strcmp(line, "STATS") == 0) {
     String j = "{\"uptime_ms\":" + String(millis());
     j += ",\"free_heap\":" + String(ESP.getFreeHeap());
     j += ",\"min_heap\":" + String(ESP.getMinFreeHeap());
@@ -541,19 +541,19 @@ static void handleCommand(char *line) {
     j += ",\"ip\":\"" + WiFi.softAPIP().toString() + "\"}";
     outln(j.c_str());
   }
-  else if (!strcmp(line,"LOCK")==0) { pressCombo("WIN+L"); }
-  else if (!strcmp(line,"DESKTOP")==0) { pressCombo("WIN+D"); }
-  else if (!strcmp(line,"TASKMGR")==0) { pressCombo("CTRL+SHIFT+ESC"); }
-  else if (!strcmp(line,"ALT_TAB")==0) { pressCombo("ALT+TAB"); }
-  else if (!strcmp(line,"PASTE")==0) { pressCombo("CTRL+V"); outln("ok"); }
-  else if (!strcmp(line,"OPEN")==0) {
+  else if (strcmp(line, "LOCK") == 0) { pressCombo("WIN+L"); }
+  else if (strcmp(line, "DESKTOP") == 0) { pressCombo("WIN+D"); }
+  else if (strcmp(line, "TASKMGR") == 0) { pressCombo("CTRL+SHIFT+ESC"); }
+  else if (strcmp(line, "ALT_TAB") == 0) { pressCombo("ALT+TAB"); }
+  else if (strcmp(line, "PASTE") == 0) { pressCombo("CTRL+V"); outln("ok"); }
+  else if (strcmp(line, "OPEN") == 0) {
     if (arg) {
       pressCombo("WIN+R"); delay(350);
       typeText(arg); delay(250);
       pressCombo("ENTER");
     } else outln("usage: open <url|program>");
   }
-  else if (!strcmp(line,"SETNET")==0) {
+  else if (strcmp(line, "SETNET") == 0) {
     // setnet <ssid> <pass> [chan] — сохраняет в NVS и перезапускает AP
     if (!arg) { outln("usage: setnet <ssid> <pass> [chan]"); }
     else {
@@ -577,14 +577,14 @@ static void handleCommand(char *line) {
       }
     }
   }
-  else if (!strcmp(line,"SDINFO")==0) {
+  else if (strcmp(line, "SDINFO") == 0) {
     if (!sdReady) { outln("sd: not found"); }
     else {
       out("sd: total="); out(String(SD.totalBytes() / 1048576).c_str()); out("MB free=");
       outln(String(SD.usedBytes() / 1048576).c_str()); out("MB");
     }
   }
-  else if (!strcmp(line,"SDLS")==0) {
+  else if (strcmp(line, "SDLS") == 0) {
     if (!sdReady) { outln("sd: not found"); }
     else {
       File root = SD.open("/");
@@ -598,7 +598,7 @@ static void handleCommand(char *line) {
       outln("---");
     }
   }
-  else if (!strcmp(line,"SDCAT")==0) {
+  else if (strcmp(line, "SDCAT") == 0) {
     if (!arg) { outln("usage: sdcat <file>"); }
     else if (!sdReady) { outln("sd: not found"); }
     else {
@@ -619,7 +619,7 @@ static void handleCommand(char *line) {
       }
     }
   }
-  else if (!strcmp(line,"SDWRITE")==0) {
+  else if (strcmp(line, "SDWRITE") == 0) {
     // sdwrite <file> <text>
     if (!arg) { outln("usage: sdwrite <file> <text>"); }
     else if (!sdReady) { outln("sd: not found"); }
@@ -639,7 +639,7 @@ static void handleCommand(char *line) {
       }
     }
   }
-  else if (!strcmp(line,"RESTART")==0 || !strcmp(line,"REBOOT")==0) {
+  else if (strcmp(line, "RESTART") == 0 || strcmp(line, "REBOOT") == 0) {
     outln("reboot...");
     delay(200);
     ESP.restart();
@@ -802,6 +802,7 @@ static void bleSendReply() {
 
 static void bleSetup() {
   BLE.begin("ESP32-HID");
+  BLE.setMTU(517);  // вместить JSON-ответ STATS в одно уведомление
   bleServer = BLE.createServer();
   bleServer.onConnect([](BLEServer &s, const BLEConnInfo &c) {
     bleClientConnected = true;

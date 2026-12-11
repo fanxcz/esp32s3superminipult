@@ -26,6 +26,7 @@ public class PultTileService extends TileService {
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent pi = PendingIntent.getActivity(this, 0, i,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        startActivityAndCollapse(pi);
+        if (Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(pi);
+        else startActivityAndCollapse(i);
     }
 }

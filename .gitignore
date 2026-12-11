@@ -16,3 +16,8 @@ versions/
 espidf/.pio/
 espidf/managed_components/
 espidf/sdkconfig.esp32*
+
+/dist/
+/signing/*.jks
+
+/firmware/esp32_hid/build/

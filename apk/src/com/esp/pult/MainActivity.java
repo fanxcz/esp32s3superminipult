@@ -1,1567 +1,854 @@
 package com.esp.pult;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.graphics.Canvas;
-import android.graphics.Paint;
+import android.content.res.Configuration;
+import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.net.ConnectivityManager;
-import android.net.LinkProperties;
-import android.net.Network;
-import android.net.NetworkCapabilities;
-import android.net.NetworkRequest;
-import android.net.wifi.ScanResult;
-import android.net.wifi.WifiInfo;
-import android.net.wifi.WifiManager;
-import android.net.wifi.WifiNetworkSpecifier;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.provider.Settings;
+import android.text.InputType;
 import android.view.Gravity;
-import android.os.Vibrator;
-import android.view.MotionEvent;
 import android.view.View;
-import android.widget.*;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.TextView;
+import java.util.ArrayDeque;
+import java.util.Locale;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import android.content.ContentValues;
-import android.net.Uri;
-import android.os.Environment;
-import android.provider.MediaStore;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.InputStream;
-import java.io.OutputStream;
-
-/**
- * PULT — пульт ПК через ESP32-S3 (USB HID).
- * Телефон -> Wi-Fi "ESP32-HID-AP" -> плата -> USB -> ПК.
- * Автоподключение: WifiNetworkSpecifier (Android 10+) или legacy addNetwork.
- */
-public class MainActivity extends Activity implements WsClient.Listener {
-
-    private static final String SSID = "ESP32-HID-AP";
-    private static final String PASS = "12345678";
-    private static final String HOST = "192.168.4.1";
-    private static final int PORT = 8765;
-
+public final class MainActivity extends Activity {
+    private static final int BG = 0xFF0D151D, PANEL = 0xFF15222E, CONTROL = 0xFF243646;
+    private static final int TEXT = 0xFFE9F2FA, MUTED = 0xFFACBFCE, ACCENT = 0xFF83F3CA;
+    private static final int ERROR = 0xFFFFB8AB, OUTLINE = 0xFF354D5D;
+    private static final String DEFAULT_HOST = "192.168.4.1";
+    private static final int DEFAULT_PORT = 8765;
+    private static final String[] TABS = {"Пульт", "Ввод", "Макросы", "Плата"};
     private final Handler ui = new Handler(Looper.getMainLooper());
+    private final ArrayDeque<String> journal = new ArrayDeque<>();
+    private final Object playback = new Object();
+    private SharedPreferences prefs;
+    private Link link;
+    private int generation;
+    private boolean active, ready, connectedBefore, desired = true;
+    private String mode, host, channel = "", phase = "Подготовка подключения";
+    private int port, tab;
+    private boolean motionHint;
+    private String latestStats = "Подключите плату, чтобы увидеть её показатели.";
+    private String draft = "";
+    private TextView status, statusDetail, feedback, statsView, journalView;
+    private Button[] navButtons;
+    private LinearLayout body;
+    private ScrollView scroll;
+    private EditText textField;
+    private JSONArray recording;
+    private long lastRecorded;
 
-    private TextView statusView, logView, sensLabel, pingView, dashView;
-    private Vibrator vibrator;
-    private EditText hostView, keyField;
-    private SeekBar sensBar;
-    private Button connectBtn, absBtn, dragBtn, bleBtn;
-    private PadView pad;
-    private WsClient client;
-    private BleClient ble;
-    private boolean useBle = false;
-    private String autoIp = null;
-    private int wsFailTicks = 0, bleFailTicks = 0;
-    private static final int[] ACCENTS = {0xFF66EEAA, 0xFF6AA8FF, 0xFFFFB86A, 0xFFFF7A9E};
-    private int accentIdx = 0;
-    private int accent() { return ACCENTS[accentIdx]; }
-    private boolean langEn = false;
-    private String tr(String ru, String en) { return langEn ? en : ru; }
-
-    // палитра тем (light/dark)
-    private boolean themeLight;
-    private int bgTop, bgBottom, cardBg, cardStroke, inputBg;
-    private int textMain, textSub, textHint;
-    private void applyTheme(boolean light) {
-        themeLight = light;
-        if (light) {
-            bgTop = 0xFFF2F5F9; bgBottom = 0xFFE4EAF2;
-            cardBg = 0xFFFFFFFF; cardStroke = 0xFFD5DEE9;
-            inputBg = 0xFFEDF1F7;
-            textMain = 0xFF1B2530; textSub = 0xFF5A6B7D; textHint = 0xFF8A99A8;
-        } else {
-            bgTop = bgTop; bgBottom = bgBottom;
-            cardBg = cardBg; cardStroke = cardStroke;
-            inputBg = inputBg;
-            textMain = textMain; textSub = textSub; textHint = textHint;
-        }
-    }
-    private String pendingCmd = null;
-    private ConnectivityManager cm;
-    private Network boardNetwork;
-    private float sensitivity = 1f;
-    private boolean absMode = true;
-    private boolean dragOn = false;
-    private int padDx, padDy;
-    private boolean padFlushScheduled;
-    private float curPX = 960f, curPY = 540f;
-    private static final float PAD_VW = 1920f, PAD_VH = 1080f;
-
-    private final Runnable padFlush = () -> {
-        padFlushScheduled = false;
-        if (isConnected() && (padDx != 0 || padDy != 0)) {
-            dispatch("move", String.valueOf(padDx), String.valueOf(padDy));
-        }
-        padDx = 0; padDy = 0;
+    private final Runnable reconnect = () -> connect(mode.equals("ble") ? "ble" : "wifi");
+    private final Runnable telemetry = () -> {
+        send(new Command("stats"), false);
+        scheduleStats();
     };
 
-    // ---------------------------------------------------------------- UI
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        prefs = getSharedPreferences("remote_v2", MODE_PRIVATE);
+        mode = prefs.getString("mode", "auto");
+        host = prefs.getString("host", DEFAULT_HOST);
+        port = prefs.getInt("port", DEFAULT_PORT);
+        if (state != null) {
+            tab = Math.max(0, Math.min(TABS.length - 1, state.getInt("tab")));
+            draft = state.getString("draft", "");
+            desired = state.getBoolean("desired", true);
+        }
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
+        build();
+    }
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
-        accentIdx = getSharedPreferences("ui", MODE_PRIVATE).getInt("accent", 0) % ACCENTS.length;
-        langEn = getSharedPreferences("ui", MODE_PRIVATE).getInt("lang", 0) == 1;
-        applyTheme(getSharedPreferences("ui", MODE_PRIVATE).getInt("theme", 0) == 1);
-        handleCmdIntent(getIntent());
+    @Override protected void onStart() {
+        super.onStart();
+        active = true;
+        if (desired) connect(mode.equals("ble") ? "ble" : "wifi");
+        else updateStatus("Отключено", false);
+    }
 
-        ScrollView scroll = new ScrollView(this);
-        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{bgTop, bgBottom});
-        scroll.setBackground(bg);
-        getWindow().setStatusBarColor(bgTop);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(16), dp(10), dp(16), dp(24));
-        scroll.addView(root, new ScrollView.LayoutParams(-1, -2));
-        setContentView(scroll);
-        int uiFlags = themeLight ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : 0;
-        getWindow().getDecorView().setSystemUiVisibility(uiFlags);
+    @Override protected void onStop() {
+        active = false;
+        disconnect();
+        super.onStop();
+    }
 
-        // ---- шапка ----
-        LinearLayout head = new LinearLayout(this);
-        head.setOrientation(LinearLayout.HORIZONTAL);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(0, dp(2), 0, dp(12));
-        View logo = new View(this);
-        GradientDrawable lg = new GradientDrawable();
-        lg.setColor(accent());
-        lg.setCornerRadius(dp(7));
-        logo.setBackground(lg);
-        head.addView(logo, new LinearLayout.LayoutParams(dp(16), dp(16)));
-        LinearLayout titles = new LinearLayout(this);
-        titles.setOrientation(LinearLayout.VERTICAL);
-        titles.setPadding(dp(12), 0, 0, 0);
-        TextView appName = tv("PULT", textMain, 22);
-        appName.setTypeface(null, Typeface.BOLD);
-        titles.addView(appName);
-        titles.addView(tv("ESP32 HID REMOTE · v1.3", textSub, 11));
-        head.addView(titles, new LinearLayout.LayoutParams(0, -2, 1f));
-        root.addView(head, LP(-1, -2, 0));
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putInt("tab", tab);
+        state.putString("draft", textField == null ? draft : textField.getText().toString());
+        state.putBoolean("desired", desired);
+        super.onSaveInstanceState(state);
+    }
 
-        // ---- статус ----
-        LinearLayout connCard = card(tr("СОЕДИНЕНИЕ","CONNECTION"));
-        statusView = tv("○ ищу плату...", textSub, 14);
-        connCard.addView(statusView, LP(-1, -2, 0));
-        pingView = tv("ping: —", textHint, 12);
-        connCard.addView(pingView, LP(-1, -2, 2));
+    @Override public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        render();
+    }
 
-        LinearLayout ipRow = new LinearLayout(this);
-        ipRow.setOrientation(LinearLayout.HORIZONTAL);
-        hostView = input(HOST, "IP платы");
-        ipRow.addView(hostView, new LinearLayout.LayoutParams(0, -2, 1f));
-        connectBtn = button("CONNECT", 0xFF2A8C66);
-        connectBtn.setOnClickListener(v -> manualConnect());
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(90), -2);
-        bp.setMargins(dp(6), 0, 0, 0);
-        ipRow.addView(connectBtn, bp);
-        connCard.addView(ipRow, LP(-1, -2, 4));
+    private void build() {
+        LinearLayout root = column();
+        root.setBackgroundColor(BG);
+        root.setPadding(dp(13), dp(6), dp(13), dp(4));
+        LinearLayout header = row();
+        TextView title = label("Пульт ESP32", 25, TEXT);
+        title.setTypeface(null, Typeface.BOLD);
+        header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        header.addView(button("Сброс HID", ERROR, () -> {
+            ui.removeCallbacksAndMessages(playback);
+            recording = null;
+            if (tab == 2) render();
+            send(new Command("panic"), true);
+        }));
+        root.addView(header);
 
-        LinearLayout chRow = new LinearLayout(this);
-        chRow.setOrientation(LinearLayout.HORIZONTAL);
-        Button wifiBtn = button("КАНАЛ: WIFI", 0xFF2A8C66);
-        wifiBtn.setOnClickListener(v -> {
-            useBle = false;
-            wsFailTicks = bleFailTicks = 0;
-            wifiBtn.setBackgroundColor(0xFF2A8C66);
-            bleBtn.setBackgroundColor(0xFF4A5560);
-            bleBtn.setText("КАНАЛ: BLE");
-            connectBoard();
+        LinearLayout connection = card();
+        status = label("", 16, ACCENT);
+        status.setTypeface(null, Typeface.BOLD);
+        statusDetail = label("", 13, MUTED);
+        connection.addView(status);
+        connection.addView(statusDetail);
+        connection.setOnClickListener(v -> select(3));
+        connection.setFocusable(true);
+        add(root, connection, 5);
+
+        scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        body = column();
+        body.setPadding(0, dp(7), 0, dp(10));
+        body.setFocusableInTouchMode(true);
+        scroll.addView(body, new ScrollView.LayoutParams(-1, -2));
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        feedback = label("", 13, MUTED);
+        feedback.setVisibility(View.GONE);
+        feedback.setMaxLines(2);
+        root.addView(feedback, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout navigation = row();
+        navButtons = new Button[TABS.length];
+        for (int i = 0; i < TABS.length; i++) {
+            final int screen = i;
+            navButtons[i] = button(TABS[i], TEXT, () -> select(screen));
+            weighted(navigation, navButtons[i]);
+        }
+        add(root, navigation, 4);
+        setContentView(root);
+        updateStatus(phase, ready);
+        render();
+    }
+
+    private void select(int screen) {
+        if (screen == tab) return;
+        var keyboard = getSystemService(android.view.inputmethod.InputMethodManager.class);
+        if (keyboard != null) keyboard.hideSoftInputFromWindow(body.getWindowToken(), 0);
+        tab = screen;
+        render();
+    }
+
+    private void render() {
+        if (textField != null) draft = textField.getText().toString();
+        textField = null;
+        statsView = null;
+        journalView = null;
+        body.removeAllViews();
+        for (int i = 0; i < navButtons.length; i++) {
+            style(navButtons[i], i == tab ? ACCENT : CONTROL, i == tab ? BG : TEXT);
+            navButtons[i].setSelected(i == tab);
+        }
+        switch (tab) {
+            case 0: remote(); break;
+            case 1: typing(); break;
+            case 2: macros(); break;
+            case 3: device(); break;
+            default: throw new IllegalStateException();
+        }
+        body.requestFocus();
+        scroll.scrollTo(0, 0);
+    }
+
+    private void remote() {
+        LinearLayout mouse = section("Мышь");
+        Trackpad pad = new Trackpad(this, new Trackpad.Gestures() {
+            public void move(int x, int y) { send(new Command("move", "" + x, "" + y), false); }
+            public void scroll(int n) { send(new Command("scroll", "" + n), false); }
+            public void key(String key) { send(new Command("press", key), true); }
+            public void click() { send(new Command("click", "l"), true); }
         });
-        bleBtn = button("КАНАЛ: BLE", 0xFF4A5560);
-        bleBtn.setOnClickListener(v -> {
-            useBle = true;
-            wsFailTicks = bleFailTicks = 0;
-            bleBtn.setBackgroundColor(0xFF6A5A8E);
-            wifiBtn.setBackgroundColor(0xFF4A5560);
-            wifiBtn.setText("КАНАЛ: WIFI");
-            startBle();
-        });
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, dp(40), 1f);
-        cp.setMargins(0, 0, dp(4), 0);
-        chRow.addView(wifiBtn, cp);
-        LinearLayout.LayoutParams cp2 = new LinearLayout.LayoutParams(0, dp(40), 1f);
-        chRow.addView(bleBtn, cp2);
-        connCard.addView(chRow, LP(-1, -2, 6));
-        root.addView(connCard, LP(-1, -2, 10));
-
-        // ---- трекпад ----
-        LinearLayout padCard = card(tr("ТРЕКПАД","TRACKPAD"));
-        padCard.addView(tv("тап=ЛКМ • 2 пальца=ПКМ/скролл • 3=СКМ • 3 пальца свайп: ←ALT+TAB →WIN+D ↑WIN+L ↓ДиспТаск", textSub, 11), LP(-1, -2, 0));
-
-        sensLabel = tv("Чувствительность: 1.0x", textSub, 12);
-        padCard.addView(sensLabel, LP(-1, -2, 2));
-        sensBar = new SeekBar(this);
-        sensBar.setMax(25);
-        sensBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
-                sensitivity = Math.max(0.5f, p / 10f);
-                sensLabel.setText("Чувствительность: " + String.format("%.1f", sensitivity) + "x");
+        pad.setBackground(shape(0xFF101D27, 16, OUTLINE));
+        boolean landscape = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+        mouse.addView(pad, new LinearLayout.LayoutParams(-1, dp(landscape ? 164 : 230)));
+        add(mouse, label("Один палец — курсор и клик · два — прокрутка", 13, MUTED), 7);
+        keys(mouse, new String[]{"Левый", "Средний", "Правый"}, new String[]{"click l", "click m", "click r"});
+        keys(mouse, new String[]{"Двойной клик", "Зажать левую", "Отпустить"},
+                new String[]{"dclick l", "down l", "up l"});
+        TextView speedLabel = label("Чувствительность", 13, MUTED);
+        add(mouse, speedLabel, 7);
+        SeekBar speed = new SeekBar(this);
+        speed.setMax(30);
+        speed.setProgress(prefs.getInt("speed", 9));
+        speed.setContentDescription("Чувствительность трекпада");
+        speed.setProgressTintList(ColorStateList.valueOf(ACCENT));
+        speed.setThumbTintList(ColorStateList.valueOf(ACCENT));
+        pad.setSensitivity(0.5f + speed.getProgress() / 10f);
+        speed.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean user) {
+                pad.setSensitivity(0.5f + progress / 10f);
+                if (user) prefs.edit().putInt("speed", progress).apply();
             }
-            @Override public void onStartTrackingTouch(SeekBar s) { }
-            @Override public void onStopTrackingTouch(SeekBar s) { }
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
         });
-        padCard.addView(sensBar, LP(-1, -2, 0));
+        mouse.addView(speed);
 
-        pad = new PadView(this, new PadView.Listener() {
-            @Override public void onMove(int dx, int dy) {
-                padDx += Math.round(dx * sensitivity);
-                padDy += Math.round(dy * sensitivity);
-                scheduleFlush();
-            }
-            @Override public void onAbsMove(float nx, float ny) {
-                float tx = nx * PAD_VW, ty = ny * PAD_VH;
-                int dx = Math.round(tx - curPX), dy = Math.round(ty - curPY);
-                curPX = tx; curPY = ty;
-                if (dx != 0 || dy != 0) { padDx += dx; padDy += dy; scheduleFlush(); }
-            }
-            @Override public void onClick() { sendRaw("click"); }
-            @Override public void onDoubleClick() { sendRaw("dclick"); }
-            @Override public void onRightClick() { sendCmd("click", "r"); }
-            @Override public void onMiddleClick() { sendCmd("click", "m"); }
-            @Override public void onScroll(float dy) { sendCmd("scroll", String.valueOf(dy > 0 ? -4 : 4)); }
-            @Override public void onGesture(int dir) {
-                switch (dir) {
-                    case 0: sendCmd("press", "ALT+TAB"); break;        // ←
-                    case 1: sendCmd("press", "WIN+D"); break;          // →
-                    case 2: sendCmd("press", "WIN+L"); break;          // ↑
-                    case 3: sendCmd("press", "CTRL+SHIFT+ESC"); break; // ↓
-                }
-            }
-        });
-        int padH = Math.min(dp(400), getResources().getDisplayMetrics().heightPixels / 2);
-        pad.setAccent(accent());
-        padCard.addView(pad, new LinearLayout.LayoutParams(-1, padH, 0f) {{ topMargin = 8; }});
+        LinearLayout media = section("Звук и воспроизведение");
+        keys(media, new String[]{"Тише", "Без звука", "Громче"}, new String[]{"voldown", "mute", "volup"});
+        keys(media, new String[]{"Назад", "Пуск / пауза", "Вперёд"}, new String[]{"prev", "playpause", "next"});
 
-        LinearLayout row1 = btnRow(
-                new String[]{"ЛКМ", "ПКМ", "СКМ", "S↑", "S↓"},
-                new String[]{"click l", "click r", "click m", "scroll 4", "scroll -4"});
-        padCard.addView(row1, LP(-1, -2, 6));
-
-        LinearLayout row2 = btnRow(
-                new String[]{"АБС:ВКЛ", "DRAG:ВЫКЛ", "PANIC"},
-                null);
-        Button bAbs = (Button) row2.getChildAt(0);
-        Button bDrag = (Button) row2.getChildAt(1);
-        Button bPanic = (Button) row2.getChildAt(2);
-        bAbs.setOnClickListener(v -> {
-            absMode = !absMode;
-            pad.setAbs(absMode);
-            bAbs.setText("АБС:" + (absMode ? "ВКЛ" : "ВЫКЛ"));
-            bAbs.setBackgroundColor(absMode ? 0xFF2E6E5A : 0xFF4A5560);
-        });
-        bAbs.setBackgroundColor(0xFF2E6E5A);
-        bDrag.setOnClickListener(v -> {
-            dragOn = !dragOn;
-            sendRaw(dragOn ? "down l" : "up l");
-            bDrag.setText("DRAG:" + (dragOn ? "ВКЛ" : "ВЫКЛ"));
-            bDrag.setBackgroundColor(dragOn ? 0xFFAA7744 : 0xFF4A5560);
-        });
-        bPanic.setOnClickListener(v -> { sendRaw("panic"); buzzPanic(); });
-        padCard.addView(row2, LP(-1, -2, 4));
-        root.addView(padCard, LP(-1, -2, 10));
-
-        // ---- клавиатура ----
-        LinearLayout keyCard = card(tr("КЛАВИАТУРА","KEYBOARD"));
-        keyField = input("", "текст для ПК...");
-        keyCard.addView(keyField, LP(-1, -2, 0));
-        LinearLayout krow = btnRow(new String[]{"ПЕЧАТЬ", "ПЛАВНО", "CTRL+C", "CTRL+V", "ENTER"},
-                null);
-        ((Button) krow.getChildAt(0)).setOnClickListener(v -> printText(false));
-        ((Button) krow.getChildAt(1)).setOnClickListener(v -> printText(true));
-        ((Button) krow.getChildAt(2)).setOnClickListener(v -> sendCmd("press", "CTRL+C"));
-        ((Button) krow.getChildAt(3)).setOnClickListener(v -> sendCmd("press", "CTRL+V"));
-        ((Button) krow.getChildAt(4)).setOnClickListener(v -> sendCmd("press", "ENTER"));
-        keyCard.addView(krow, LP(-1, -2, 4));
-        root.addView(keyCard, LP(-1, -2, 10));
-
-        // ---- команды ----
-        LinearLayout cmdCard = card(tr("КОМАНДЫ ПК","PC COMMANDS"));
-        String[][] groups = {
-            {"WIN+L Блок", "WIN+D Рабстол", "ALT+TAB", "CTRL+SHIFT+ESC ДиспТаск", "PRTSC"},
-            {"VOL+", "VOL-", "MUTE", "LOCK", "DESKTOP"},
-            {"Блокнот", "Калькулятор", "Проводник", "CMD", "Chrome"},
-            {"F1", "F2", "F5", "F11", "ESC"},
-            {"CTRL+Z", "CTRL+Y", "CTRL+A", "CTRL+S", "ALT+F4"},
-            {"UP", "DOWN", "LEFT", "RIGHT", "SPACE"},
-            {"PLAY/PAUSE", "NEXT", "PREV", "STOP", "BRIGHT+"},
-        };
-        String[][] cmds = {
-            {"press WIN+L", "press WIN+D", "press ALT+TAB", "press CTRL+SHIFT+ESC", "press PRTSC"},
-            {"volup", "voldown", "mute", "lock", "desktop"},
-            {"open notepad.exe", "open calc.exe", "open explorer.exe", "open cmd.exe", "open chrome.exe"},
-            {"press F1", "press F2", "press F5", "press F11", "press ESC"},
-            {"press CTRL+Z", "press CTRL+Y", "press CTRL+A", "press CTRL+S", "press ALT+F4"},
-            {"press UP", "press DOWN", "press LEFT", "press RIGHT", "press SPACE"},
-            {"playpause", "next", "prev", "stopmedia", "brightness_up"},
-        };
-        for (int g = 0; g < groups.length; g++) {
-            cmdCard.addView(btnRow(groups[g], cmds[g]), LP(-1, -2, 4));
-        }
-        root.addView(cmdCard, LP(-1, -2, 10));
-
-        // ---- голос (встроенный синтезатор ОС) ----
-        LinearLayout voiceCard = card(tr("ГОЛОС — говорит сам ПК, ничего ставить не надо","VOICE — PC speaks, nothing to install"));
-        voiceCard.addView(tv("текст берётся из поля ввода выше; пусто — проверочная фраза", textSub, 11), LP(-1, -2, 0));
-        voiceCard.addView(btnRow(new String[]{"WIN RU", "WIN EN", "MAC RU"}, null), LP(-1, -2, 4));
-        LinearLayout vrow = (LinearLayout) voiceCard.getChildAt(voiceCard.getChildCount() - 1);
-        ((Button) vrow.getChildAt(0)).setOnClickListener(v -> speakWin(true));
-        ((Button) vrow.getChildAt(1)).setOnClickListener(v -> speakWin(false));
-        ((Button) vrow.getChildAt(2)).setOnClickListener(v -> speakMac(true));
-        voiceCard.addView(btnRow(new String[]{"MAC EN", "LIN RU", "LIN EN"}, null), LP(-1, -2, 4));
-        LinearLayout vrow2 = (LinearLayout) voiceCard.getChildAt(voiceCard.getChildCount() - 1);
-        ((Button) vrow2.getChildAt(0)).setOnClickListener(v -> speakMac(false));
-        ((Button) vrow2.getChildAt(1)).setOnClickListener(v -> speakLin(true));
-        ((Button) vrow2.getChildAt(2)).setOnClickListener(v -> speakLin(false));
-        // фразы озвучки
-        tsnipBox = new LinearLayout(this);
-        tsnipBox.setOrientation(LinearLayout.VERTICAL);
-        voiceCard.addView(tsnipBox, LP(-1, -2, 6));
-        rebuildTsnipButtons();
-        root.addView(voiceCard, LP(-1, -2, 10));
-
-        // ---- шаблоны команд ----
-        LinearLayout tplCard = card(tr("ШАБЛОНЫ — частые команды ПК","TEMPLATES — common PC commands"));
-        String[][] tLabels = {
-            {"IPCONFIG", "WHOAMI", "TASKLIST", "SYSTEMINFO"},
-            {"ВЫКЛ 60с", "ОТМЕНА ВЫКЛ", "DIR C:\\", "TASKMGR"},
-        };
-        String[][] tCmds = {
-            {"open cmd /c ipconfig", "open cmd /c whoami", "open cmd /c tasklist", "open cmd /c systeminfo"},
-            {"open shutdown /s /t 60", "open shutdown /a", "open cmd /c dir C:\\", "press CTRL+SHIFT+ESC"},
-        };
-        for (int g = 0; g < tLabels.length; g++) {
-            tplCard.addView(btnRow(tLabels[g], tCmds[g]), LP(-1, -2, 4));
-        }
-        root.addView(tplCard, LP(-1, -2, 10));
-
-        // ---- макросы ----
-        LinearLayout macCard = card(tr("МАКРОСЫ — запиши последовательность","MACROS — record a sequence"));
-        LinearLayout macRow = new LinearLayout(this);
-        macRow.setOrientation(LinearLayout.HORIZONTAL);
-        Button recBtn = button("● ЗАПИСЬ", 0xFF8A4A3A);
-        recBtn.setOnClickListener(v -> toggleRecord());
-        macRow.addView(recBtn, new LinearLayout.LayoutParams(0, dp(40), 1f));
-        macCard.addView(macRow, LP(-1, -2, 0));
-        macroBox = new LinearLayout(this);
-        macroBox.setOrientation(LinearLayout.VERTICAL);
-        macCard.addView(macroBox, LP(-1, -2, 4));
-        rebuildMacroButtons();
-        root.addView(macCard, LP(-1, -2, 10));
-
-        // ---- фразы (сниппеты) ----
-        LinearLayout snipCard = card(tr("ФРАЗЫ — тап вставляет в поле ввода","PHRASES — tap fills input"));
-        snipBox = new LinearLayout(this);
-        snipBox.setOrientation(LinearLayout.VERTICAL);
-        snipCard.addView(snipBox, LP(-1, -2, 0));
-        rebuildSnipButtons();
-        root.addView(snipCard, LP(-1, -2, 10));
-
-        // ---- профили IP ----
-        LinearLayout profCard = card(tr("ПРОФИЛИ — сохранённые адреса плат","PROFILES — saved boards"));
-        profBox = new LinearLayout(this);
-        profBox.setOrientation(LinearLayout.VERTICAL);
-        profCard.addView(profBox, LP(-1, -2, 0));
-        LinearLayout profRow = new LinearLayout(this);
-        profRow.setOrientation(LinearLayout.HORIZONTAL);
-        Button saveProf = button("＋ СОХРАНИТЬ ТЕКУЩИЙ IP", 0xFF3A4650);
-        saveProf.setTextColor(textMain);
-        saveProf.setOnClickListener(v -> saveProfile());
-        profRow.addView(saveProf, new LinearLayout.LayoutParams(-1, dp(40)));
-        profCard.addView(profRow, LP(-1, -2, 4));
-        rebuildProfButtons();
-        // экспорт/импорт
-        LinearLayout ioRow = new LinearLayout(this);
-        ioRow.setOrientation(LinearLayout.HORIZONTAL);
-        Button exBtn = button("ЭКСПОРТ", 0xFF3A4650);
-        exBtn.setTextColor(textMain);
-        exBtn.setOnClickListener(v -> exportSettings());
-        Button imBtn = button("ИМПОРТ", 0xFF3A4650);
-        imBtn.setTextColor(textMain);
-        imBtn.setOnClickListener(v -> importSettings());
-        ioRow.addView(exBtn, new LinearLayout.LayoutParams(0, dp(38), 1f));
-        LinearLayout.LayoutParams imlp = new LinearLayout.LayoutParams(0, dp(38), 1f);
-        imlp.setMargins(dp(4), 0, 0, 0);
-        ioRow.addView(imBtn, imlp);
-        profCard.addView(ioRow, LP(-1, -2, 4));
-        Button apkBtn = button("ПОДЕЛИТЬСЯ APK", 0xFF3A4650);
-        apkBtn.setTextColor(textMain);
-        apkBtn.setTextSize(11);
-        apkBtn.setOnClickListener(v -> shareApk());
-        profCard.addView(apkBtn, LP(-1, -2, 4));
-        root.addView(profCard, LP(-1, -2, 10));
-
-        // ---- дашборд ----
-        LinearLayout dashCard = card(tr("ДАШБОРД ПЛАТЫ","BOARD DASHBOARD"));
-        dashView = tv("нет данных — жми ОБНОВИТЬ", textSub, 12);
-        dashCard.addView(dashView, LP(-1, -2, 0));
-        Button dashBtn = button("ОБНОВИТЬ", 0xFF3A4650);
-        dashBtn.setTextColor(textMain);
-        dashBtn.setOnClickListener(v -> { if (isConnected()) dispatch("stats"); });
-        dashCard.addView(dashBtn, LP(-1, -2, 6));
-        // акцент темы
-        dashCard.addView(tv("АКЦЕНТ", textSub, 11), LP(-1, -2, 8));
-        LinearLayout accRow = new LinearLayout(this);
-        accRow.setOrientation(LinearLayout.HORIZONTAL);
-        for (int i = 0; i < ACCENTS.length; i++) {
-            final int idx = i;
-            Button ab = new Button(this);
-            ab.setText("");
-            ab.setBackgroundColor(ACCENTS[i]);
-            if (i == accentIdx) ab.setText("●");
-            ab.setTextColor(0xFF0C1014);
-            ab.setOnClickListener(v -> {
-                accentIdx = idx;
-                getSharedPreferences("ui", MODE_PRIVATE).edit().putInt("accent", idx).apply();
-                recreate();
-            });
-            LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(0, dp(36), 1f);
-            ap.setMargins(dp(2), 0, dp(2), 0);
-            accRow.addView(ab, ap);
-        }
-        dashCard.addView(accRow, LP(-1, -2, 4));
-        // язык
-        Button langBtn = button(langEn ? "LANG: EN" : "ЯЗЫК: RU", 0xFF3A4650);
-        langBtn.setTextColor(textMain);
-        langBtn.setTextSize(11);
-        langBtn.setOnClickListener(v -> {
-            langEn = !langEn;
-            getSharedPreferences("ui", MODE_PRIVATE).edit().putInt("lang", langEn ? 1 : 0).apply();
-            recreate();
-        });
-        dashCard.addView(langBtn, LP(-1, -2, 6));
-        // тема
-        Button thBtn = button(tr("ТЕМА: ТЁМНАЯ", "THEME: DARK"), 0xFF3A4650);
-        thBtn.setTextColor(textMain);
-        thBtn.setTextSize(11);
-        thBtn.setOnClickListener(v -> {
-            themeLight = !themeLight;
-            getSharedPreferences("ui", MODE_PRIVATE).edit().putInt("theme", themeLight ? 1 : 0).apply();
-            recreate();
-        });
-        if (themeLight) thBtn.setText(tr("ТЕМА: СВЕТЛАЯ", "THEME: LIGHT"));
-        dashCard.addView(thBtn, LP(-1, -2, 4));
-        root.addView(dashCard, LP(-1, -2, 10));
-
-        // ---- лог ----
-        LinearLayout logCard = card(tr("ЛОГ","LOG"));
-        Button histBtn = button("🕘 ИСТОРИЯ КОМАНД", 0xFF3A4650);
-        histBtn.setTextColor(textMain);
-        histBtn.setTextSize(12);
-        histBtn.setOnClickListener(v -> showHistory());
-        logCard.addView(histBtn, LP(-1, -2, 0));
-        logView = tv("", textSub, 11);
-        logView.setMovementMethod(new android.text.method.ScrollingMovementMethod());
-        logCard.addView(logView, new LinearLayout.LayoutParams(-1, dp(140)));
-        root.addView(logCard, LP(-1, -2, 10));
-
-        requestLocationAndConnect();
+        LinearLayout windows = section("Окна ПК");
+        keys(windows, new String[]{"Смена окна", "Рабочий стол", "Блокировка"},
+                new String[]{"alt_tab", "desktop", "lock"});
+        keys(windows, new String[]{"Диспетчер задач", "Снимок экрана"}, new String[]{"taskmgr", "press PRTSC"});
+        add(windows, label("Жесты тремя пальцами: ← смена окна, → рабочий стол, ↑ блокировка, ↓ диспетчер задач.", 13, MUTED), 7);
     }
 
-    @Override protected void onNewIntent(android.content.Intent intent) {
-        super.onNewIntent(intent);
-        handleCmdIntent(intent);
-    }
-
-    private void handleCmdIntent(android.content.Intent it) {
-        if (it == null) return;
-        String c = it.getStringExtra("cmd");
-        if (c != null && !c.isEmpty()) {
-            pendingCmd = c;
-            line("виджет: " + c);
-        }
-    }
-
-    // ---- макросы ----
-    private LinearLayout macroBox, snipBox, profBox, tsnipBox;
-    private boolean recording;
-    private final StringBuilder macroBuf = new StringBuilder();
-    private long lastRecTime;
-
-    private void toggleRecord() {
-        if (recording) {
-            recording = false;
-            String data = macroBuf.toString().trim();
-            macroBuf.setLength(0);
-            if (data.isEmpty()) { line("! макрос пустой"); return; }
-            // ищем свободный слот macro0..macro7
-            android.content.SharedPreferences p = getSharedPreferences("macros", MODE_PRIVATE);
-            int slot = -1;
-            for (int i = 0; i < 8; i++) if (!p.contains("m" + i)) { slot = i; break; }
-            if (slot < 0) slot = 0;
-            p.edit().putString("m" + slot, data).apply();
-            line("макрос сохранён (слот " + slot + ")");
-            rebuildMacroButtons();
-        } else {
-            recording = true;
-            macroBuf.setLength(0);
-            lastRecTime = 0;
-            line("● запись макроса — жми кнопки, потом ЗАПИСЬ ещё раз");
-        }
-    }
-
-    private void recordCmd(String cmd, String[] args) {
-        if (!"move".equals(cmd)) pushHistory(cmd, args);
-        if (!recording || "move".equals(cmd)) return;
-        long now = System.currentTimeMillis();
-        long delay = lastRecTime == 0 ? 0 : Math.min(now - lastRecTime, 2000);
-        lastRecTime = now;
-        macroBuf.append(delay).append('|').append(cmd);
-        for (String a : args) macroBuf.append('|').append(a);
-        macroBuf.append('\n');
-    }
-
-    private void rebuildMacroButtons() {
-        if (macroBox == null) return;
-        macroBox.removeAllViews();
-        android.content.SharedPreferences p = getSharedPreferences("macros", MODE_PRIVATE);
+    private void typing() {
+        LinearLayout card = section("Напечатать на ПК");
+        textField = input("Текст", draft, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        textField.setMinLines(3);
+        textField.setMaxLines(6);
+        card.addView(textField);
+        LinearLayout actions = row();
+        weighted(actions, button("Отправить", ACCENT, () -> {
+            String text = textField.getText().toString();
+            if (text.trim().isEmpty()) notice("Введите текст", false);
+            else if (text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0) notice("Отправляйте по одной строке", false);
+            else run("type " + text);
+        }));
+        weighted(actions, button("Сохранить фразу", TEXT, this::savePhrase));
+        add(card, actions, 6);
+        add(card, label("В прошивке из GitHub кириллица использует русскую раскладку ПК и Alt+Shift.", 13, MUTED), 7);
+        LinearLayout phrases = section("Сохранённые фразы");
+        SharedPreferences store = getSharedPreferences("snips", MODE_PRIVATE);
         int count = 0;
-        for (int i = 0; i < 8; i++) {
-            final String data = p.getString("m" + i, null);
-            if (data == null || data.isEmpty()) continue;
-            String nm = p.getString("n" + i, "");
-            final String name = nm;
-            final int slot = i;
-            Button b = button((name.isEmpty() ? "МАКРОС " : name + "  ") + "▶", 0xFF6A5A8E);
-            b.setOnClickListener(v -> playMacro(data));
-            b.setOnLongClickListener(v -> { editMacro(slot, name); return true; });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(40), 1f);
-            lp.setMargins(dp(2), dp(2), dp(2), dp(2));
-            macroBox.addView(b, lp);
-            count++;
-        }
-        if (count == 0) macroBox.addView(tv("пусто — запиши первый", textHint, 11));
-    }
-
-    /** Долгий тап по макросу: переименовать или удалить. */
-    private void editMacro(int slot, String curName) {
-        final EditText e = new EditText(this);
-        e.setText(curName);
-        e.setHint("имя макроса");
-        new AlertDialog.Builder(this)
-                .setTitle("Макрос " + (slot + 1))
-                .setView(e)
-                .setPositiveButton("Сохранить имя", (d, w) -> {
-                    String n = e.getText().toString().trim();
-                    getSharedPreferences("macros", MODE_PRIVATE).edit()
-                            .putString("n" + slot, n).apply();
-                    rebuildMacroButtons();
-                })
-                .setNeutralButton("Удалить", (d, w) -> {
-                    getSharedPreferences("macros", MODE_PRIVATE).edit()
-                            .remove("m" + slot).remove("n" + slot).apply();
-                    rebuildMacroButtons();
-                    line("макрос удалён");
-                })
-                .setNegativeButton("Отмена", null)
-                .show();
-    }
-
-    private void playMacro(String data) {
-        if (!isConnected()) { line("! нет соединения"); return; }
-        String[] lines = data.split("\n");
-        long[] at = {0};
-        for (String ln : lines) {
-            String[] parts = ln.split("\\|");
-            if (parts.length < 2) continue;
-            try { at[0] += Long.parseLong(parts[0]); } catch (Exception ignored) { }
-            final String cmd = parts[1];
-            final String[] args = java.util.Arrays.copyOfRange(parts, 2, parts.length);
-            ui.postDelayed(() -> {
-                if (isConnected()) dispatch(cmd, args);
-            }, at[0]);
-        }
-        line("▶ макрос: " + lines.length + " команд");
-    }
-
-    // ---- история команд ----
-    private void pushHistory(String cmd, String[] args) {
-        try {
-            StringBuilder b = new StringBuilder(cmd);
-            for (String a : args) b.append(' ').append(a);
-            String line = b.toString();
-            android.content.SharedPreferences p = getSharedPreferences("ui", MODE_PRIVATE);
-            String h = line + "\n" + p.getString("history", "");
-            // оставляем не больше ~40 строк
-            int nl = 0, end = h.length();
-            for (int i = 0; i < h.length(); i++) {
-                if (h.charAt(i) == '\n' && ++nl >= 40) { end = i; break; }
-            }
-            if (end < h.length()) h = h.substring(0, end);
-            p.edit().putString("history", h).apply();
-        } catch (Throwable ignored) { }
-    }
-
-    private void showHistory() {
-        String h = getSharedPreferences("ui", MODE_PRIVATE).getString("history", "");
-        if (h.trim().isEmpty()) { line("история пуста"); return; }
-        String[] items = h.split("\n");
-        new AlertDialog.Builder(this)
-                .setTitle("История команд (тап — повторить)")
-                .setItems(items, (d, w) -> sendRaw(items[w]))
-                .setNegativeButton("Очистить", (d, w) -> {
-                    getSharedPreferences("ui", MODE_PRIVATE).edit().remove("history").apply();
-                })
-                .show();
-    }
-
-    // ---- фразы-сниппеты ----
-    private void rebuildSnipButtons() {
-        if (snipBox == null) return;
-        snipBox.removeAllViews();
-        android.content.SharedPreferences p = getSharedPreferences("snips", MODE_PRIVATE);
-        int n = 0;
         for (int i = 0; i < 12; i++) {
-            final String s = p.getString("s" + i, null);
-            if (s == null || s.isEmpty()) continue;
-            final String phrase = s;
-            final int snipIdx = i;
-            Button b = button(phrase, 0xFF2F3E46);
-            b.setTextColor(0xFFE8D9A0);
-            b.setTextSize(12);
-            b.setOnClickListener(v -> {
-                keyField.setText(phrase);
-                keyField.setSelection(phrase.length());
-                buzz();
+            String phrase = store.getString("s" + i, "");
+            if (phrase.isEmpty()) continue;
+            count++;
+            String key = "s" + i;
+            Button item = button(phrase, TEXT, () -> {
+                textField.setText(phrase);
+                textField.setSelection(phrase.length());
             });
-            b.setOnLongClickListener(v -> {
-                p.edit().remove("s" + snipIdx).apply();
-                rebuildSnipButtons();
-                return true;
-            });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(38));
-            lp.setMargins(0, dp(2), 0, dp(2));
-            snipBox.addView(b, lp);
-            n++;
+            item.setMaxLines(2);
+            item.setOnLongClickListener(v -> confirmDelete("Удалить фразу?", () -> {
+                store.edit().remove(key).apply();
+                render();
+            }));
+            add(phrases, item, 4);
         }
-        Button add = button("＋ ДОБАВИТЬ ФРАЗУ ИЗ ПОЛЯ ВВОДА", 0xFF3A4650);
-        add.setTextColor(textMain);
-        add.setTextSize(11);
-        add.setOnClickListener(v -> {
-            String s = keyField.getText().toString().trim();
-            if (s.isEmpty()) { line("поле ввода пустое"); return; }
-            android.content.SharedPreferences pp = getSharedPreferences("snips", MODE_PRIVATE);
-            for (int i = 0; i < 12; i++) {
-                if (pp.getString("s" + i, null) == null) {
-                    pp.edit().putString("s" + i, s).apply();
-                    break;
-                }
+        if (count == 0) phrases.addView(label("Здесь появятся сохранённые фразы.", 14, MUTED));
+        LinearLayout keyboard = section("Клавиши");
+        keys(keyboard, new String[]{"Esc", "Tab", "Enter", "⌫"},
+                new String[]{"press ESC", "press TAB", "press ENTER", "press BACKSPACE"});
+        keys(keyboard, new String[]{"←", "↑", "↓", "→"},
+                new String[]{"press LEFT", "press UP", "press DOWN", "press RIGHT"});
+        keys(keyboard, new String[]{"Копировать", "Вставить", "Отменить"},
+                new String[]{"press CTRL+C", "press CTRL+V", "press CTRL+Z"});
+        keys(keyboard, new String[]{"Русская", "Английская", "Сменить"},
+                new String[]{"layout ru", "layout en", "layout toggle"});
+    }
+
+    private void savePhrase() {
+        String text = textField.getText().toString().trim();
+        if (text.isEmpty()) {
+            notice("Введите фразу", false);
+            return;
+        }
+        SharedPreferences store = getSharedPreferences("snips", MODE_PRIVATE);
+        for (int i = 0; i < 12; i++) {
+            if (!store.contains("s" + i)) {
+                store.edit().putString("s" + i, text).apply();
+                render();
+                notice("Фраза сохранена", false);
+                return;
             }
-            rebuildSnipButtons();
-            line("фраза сохранена");
-        });
-        snipBox.addView(add, new LinearLayout.LayoutParams(-1, dp(40)));
-        if (n == 0) snipBox.addView(tv("длинный тап по фразе — удалить", textHint, 11), LP(-1, -2, 4));
-    }
-
-    // ---- профили IP ----
-    private void rebuildProfButtons() {
-        if (profBox == null) return;
-        profBox.removeAllViews();
-        android.content.SharedPreferences p = getSharedPreferences("profiles", MODE_PRIVATE);
-        int n = 0;
-        for (int i = 0; i < 8; i++) {
-            final String s = p.getString("p" + i, null);
-            if (s == null || s.isEmpty()) continue;
-            String[] kv = s.split("=", 2);
-            final String pname = kv.length == 2 ? kv[0] : "плата";
-            final String pip = kv.length == 2 ? kv[1] : kv[0];
-            final int profIdx = i;
-            Button b = button(pname + "  " + pip, 0xFF3A4650);
-            b.setTextColor(0xFF9FD0FF);
-            b.setOnClickListener(v -> {
-                hostView.setText(pip);
-                autoIp = pip;
-                line("профиль: " + pname + " " + pip);
-                if (useBle) startBle(); else startWs(pip, PORT);
-            });
-            b.setOnLongClickListener(v -> {
-                p.edit().remove("p" + profIdx).apply();
-                rebuildProfButtons();
-                return true;
-            });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(38), 1f);
-            lp.setMargins(dp(2), dp(2), dp(2), dp(2));
-            profBox.addView(b, lp);
-            n++;
         }
-        if (n == 0) profBox.addView(tv("нет сохранённых — жми СОХРАНИТЬ когда подключён", textHint, 11), LP(-1, -2, 4));
+        notice("Список заполнен. Удерживайте фразу для удаления.", false);
     }
 
-    private void saveProfile() {
-        String ip = autoIp != null ? autoIp : hostView.getText().toString().trim();
-        if (ip.isEmpty()) { line("нет IP"); return; }
-        android.content.SharedPreferences p = getSharedPreferences("profiles", MODE_PRIVATE);
-        final EditText e = new EditText(this);
-        e.setHint("имя профиля");
-        new AlertDialog.Builder(this)
-                .setTitle("Сохранить профиль " + ip)
-                .setView(e)
-                .setPositiveButton("OK", (d, w) -> {
-                    String nm = e.getText().toString().trim();
-                    if (nm.isEmpty()) nm = "плата";
-                    for (int i = 0; i < 8; i++) {
-                        if (p.getString("p" + i, null) == null) {
-                            p.edit().putString("p" + i, nm + "=" + ip).apply();
-                            break;
+    private void macros() {
+        LinearLayout card = section("Запись макроса");
+        add(card, label(recording == null
+                ? "Начните запись, затем используйте кнопки пульта или клавиатуры."
+                : "Запись идёт · действия с мышью и клавишами сохраняются, движение курсора пропускается.",
+                14, MUTED), 0);
+        LinearLayout controls = row();
+        weighted(controls, button(recording == null ? "Начать запись" : "Сохранить запись", ACCENT, this::toggleRecording));
+        weighted(controls, button("Остановить запуск", TEXT, () -> {
+            ui.removeCallbacksAndMessages(playback);
+            send(new Command("panic"), true);
+        }));
+        add(card, controls, 8);
+        LinearLayout saved = section("Сохранённые макросы");
+        SharedPreferences store = getSharedPreferences("macros", MODE_PRIVATE);
+        boolean empty = true;
+        for (int i = 0; i < 8; i++) {
+            final int slot = i;
+            String value = store.getString("m" + i, "");
+            if (value.isEmpty()) continue;
+            empty = false;
+            String name = store.getString("n" + i, "");
+            if (name.isEmpty()) name = "Макрос " + (i + 1);
+            String currentName = name;
+            LinearLayout holder = row();
+            weighted(holder, button("▶  " + name, TEXT, () -> play(value)));
+            holder.addView(button("Правка", TEXT, () -> {
+                EditText edit = input("Название", currentName, InputType.TYPE_CLASS_TEXT);
+                new AlertDialog.Builder(this).setTitle("Название макроса").setView(edit)
+                        .setPositiveButton("Сохранить", (dialog, which) -> {
+                            store.edit().putString("n" + slot, edit.getText().toString().trim()).apply();
+                            render();
+                        }).setNeutralButton("Удалить", (dialog, which) -> confirmDelete("Удалить макрос?", () -> {
+                            store.edit().remove("m" + slot).remove("n" + slot).apply();
+                            render();
+                        })).setNegativeButton("Отмена", null).show();
+            }));
+            add(saved, holder, 4);
+        }
+        if (empty) saved.addView(label("Макросов пока нет.", 14, MUTED));
+    }
+
+    private void toggleRecording() {
+        if (recording == null) {
+            if (!ready) {
+                notice("Сначала подключите плату", true);
+                return;
+            }
+            ui.removeCallbacksAndMessages(playback);
+            recording = new JSONArray();
+            lastRecorded = 0;
+            render();
+            notice("Запись началась", false);
+            return;
+        }
+        JSONArray result = recording;
+        if (result.length() == 0) {
+            recording = null;
+            render();
+            notice("Запись пуста", false);
+            return;
+        }
+        SharedPreferences store = getSharedPreferences("macros", MODE_PRIVATE);
+        int slot = 0;
+        while (slot < 8 && store.contains("m" + slot)) slot++;
+        if (slot == 8) {
+            notice("Все слоты заняты. Удалите макрос и нажмите «Сохранить запись».", true);
+            return;
+        }
+        final int index = slot;
+        EditText name = input("Название", "Макрос " + (index + 1), InputType.TYPE_CLASS_TEXT);
+        new AlertDialog.Builder(this).setTitle("Сохранить макрос").setView(name)
+                .setPositiveButton("Сохранить", (dialog, which) -> {
+                    store.edit().putString("m" + index, result.toString())
+                            .putString("n" + index, name.getText().toString().trim()).apply();
+                    recording = null;
+                    render();
+                    notice("Макрос сохранён", false);
+                }).setNegativeButton("Продолжить запись", null)
+                .setNeutralButton("Удалить запись", (dialog, which) -> {
+                    recording = null;
+                    render();
+                }).show();
+    }
+
+    private JSONArray macroData(String stored) throws JSONException {
+        if (stored.startsWith("[")) return new JSONArray(stored);
+        JSONArray result = new JSONArray();
+        for (String line : stored.split("\n")) {
+            String[] parts = line.split("\\|", -1);
+            if (parts.length < 2) throw new JSONException("строка макроса повреждена");
+            String[] args = java.util.Arrays.copyOfRange(parts, 2, parts.length);
+            result.put(new Command(parts[1], args).json(0).put("delay", Long.parseLong(parts[0])));
+        }
+        return result;
+    }
+
+    private void play(String stored) {
+        if (!ready || recording != null) {
+            notice(recording != null ? "Сначала завершите запись" : "Сначала подключите плату", true);
+            return;
+        }
+        ui.removeCallbacksAndMessages(playback);
+        try {
+            JSONArray steps = macroData(stored);
+            if (steps.length() > 100) throw new JSONException("слишком много шагов");
+            int session = generation;
+            long time = SystemClock.uptimeMillis();
+            for (int i = 0; i < steps.length(); i++) {
+                JSONObject step = steps.getJSONObject(i);
+                Command command = Command.fromJson(step);
+                time += Math.max(i == 0 ? 0 : 35, Math.min(2_000, step.optLong("delay")));
+                ui.postAtTime(() -> {
+                    if (session != generation || !send(command, true)) ui.removeCallbacksAndMessages(playback);
+                }, playback, time);
+            }
+            notice("Запущен макрос · шагов: " + steps.length(), false);
+        } catch (JSONException | IllegalArgumentException error) {
+            ui.removeCallbacksAndMessages(playback);
+            notice("Этот макрос не удалось прочитать", true);
+        }
+    }
+
+    private void device() {
+        LinearLayout connection = section("Подключение");
+        add(connection, label("Wi-Fi: подключите телефон к ESP32-HID-AP в настройках. Заводской пароль — 12345678. Если Android спросит, оставаться ли в сети без интернета, выберите «Да».", 13, MUTED), 0);
+        add(connection, button("Открыть настройки Wi-Fi", TEXT,
+                () -> startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS))), 7);
+        EditText address = input("Адрес платы", host, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        EditText portField = input("Порт", "" + port, InputType.TYPE_CLASS_NUMBER);
+        address.setContentDescription("Адрес платы");
+        portField.setContentDescription("Порт WebSocket");
+        LinearLayout endpoints = row();
+        endpoints.addView(address, new LinearLayout.LayoutParams(0, -2, 2.5f));
+        endpoints.addView(portField, new LinearLayout.LayoutParams(0, -2, 1));
+        add(connection, endpoints, 8);
+        LinearLayout modes = row();
+        weighted(modes, button("Авто", mode.equals("auto") ? ACCENT : TEXT,
+                () -> choose("auto", address, portField)));
+        weighted(modes, button("Wi-Fi", mode.equals("wifi") ? ACCENT : TEXT,
+                () -> choose("wifi", address, portField)));
+        weighted(modes, button("Bluetooth", mode.equals("ble") ? ACCENT : TEXT,
+                () -> choose("ble", address, portField)));
+        add(connection, modes, 5);
+        add(connection, button("Отключить", TEXT, () -> {
+            desired = false;
+            disconnect();
+            updateStatus("Отключено", false);
+        }), 5);
+        add(connection, label("В режиме «Авто» приложение пробует Bluetooth после ошибки Wi-Fi, если разрешение уже выдано.", 13, MUTED), 8);
+
+        LinearLayout profiles = section("Профили");
+        SharedPreferences store = getSharedPreferences("profiles", MODE_PRIVATE);
+        for (int i = 0; i < 8; i++) {
+            String key = "p" + i;
+            String raw = store.getString(key, "");
+            if (raw.isEmpty()) continue;
+            String[] parts = raw.split("=", 3);
+            String name = parts.length >= 2 ? parts[0] : "Плата";
+            String ip = parts.length >= 2 ? parts[1] : parts[0];
+            String storedPort = parts.length >= 3 ? parts[2] : "" + DEFAULT_PORT;
+            Button saved = button(name + " · " + ip, TEXT, () -> {
+                address.setText(ip);
+                portField.setText(storedPort);
+                choose("wifi", address, portField);
+            });
+            saved.setOnLongClickListener(v -> confirmDelete("Удалить профиль?", () -> {
+                store.edit().remove(key).apply();
+                render();
+            }));
+            add(profiles, saved, 4);
+        }
+        add(profiles, button("Сохранить адрес как профиль", TEXT, () -> {
+            String ip = address.getText().toString().trim();
+            int number = parsePort(portField.getText().toString());
+            if (!validAddress(ip) || number < 1) {
+                notice("Проверьте адрес и порт платы", true);
+                return;
+            }
+            int slot = 0;
+            while (slot < 8 && store.contains("p" + slot)) slot++;
+            if (slot == 8) {
+                notice("Все слоты заняты. Удерживайте профиль для удаления.", true);
+                return;
+            }
+            String key = "p" + slot;
+            EditText name = input("Название профиля", ip, InputType.TYPE_CLASS_TEXT);
+            new AlertDialog.Builder(this).setTitle("Сохранить профиль").setView(name)
+                    .setPositiveButton("Сохранить", (dialog, which) -> {
+                        String value = name.getText().toString().trim().replace('=', ' ');
+                        store.edit().putString(key, value + "=" + ip + "=" + number).apply();
+                        render();
+                    }).setNegativeButton("Отмена", null).show();
+        }), 5);
+
+        LinearLayout telemetryCard = section("Показатели платы");
+        statsView = label(latestStats, 14, TEXT);
+        telemetryCard.addView(statsView);
+        keys(telemetryCard, new String[]{"Обновить", "Проверить связь"}, new String[]{"stats", "ping"});
+
+        LinearLayout console = section("Команды и журнал");
+        EditText line = input("Например: status", "", InputType.TYPE_CLASS_TEXT);
+        line.setSingleLine(true);
+        console.addView(line);
+        add(console, button("Выполнить", ACCENT, () -> run(line.getText().toString())), 5);
+        journalView = label(journalText(), 12, MUTED);
+        journalView.setTypeface(Typeface.MONOSPACE);
+        journalView.setTextIsSelectable(true);
+        add(console, journalView, 8);
+    }
+
+    private void choose(String selected, EditText address, EditText portField) {
+        String ip = address.getText().toString().trim();
+        int number = parsePort(portField.getText().toString());
+        if (!selected.equals("ble") && (!validAddress(ip) || number < 1)) {
+            notice("Укажите IPv4 или имя платы и порт от 1 до 65535", true);
+            return;
+        }
+        if (!selected.equals("ble")) {
+            host = ip;
+            port = number;
+        }
+        mode = selected;
+        desired = true;
+        prefs.edit().putString("mode", mode).putString("host", host).putInt("port", port).apply();
+        render();
+        if (mode.equals("ble") && !bleAllowed()) {
+            disconnect();
+            updateStatus("Разрешите поиск Bluetooth-устройств", false);
+            requestPermissions(blePermissions(), 41);
+        } else {
+            connect(mode.equals("ble") ? "ble" : "wifi");
+        }
+    }
+
+    private static boolean validAddress(String value) {
+        return value.length() <= 253 && value.matches("[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?");
+    }
+
+    private static int parsePort(String text) {
+        try {
+            int value = Integer.parseInt(text.trim());
+            return value >= 1 && value <= 65535 ? value : -1;
+        } catch (NumberFormatException ignored) {
+            return -1;
+        }
+    }
+
+    private String[] blePermissions() {
+        return Build.VERSION.SDK_INT >= 31
+                ? new String[]{Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT}
+                : new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION};
+    }
+
+    private boolean bleAllowed() {
+        for (String permission : blePermissions()) {
+            if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) return false;
+        }
+        return true;
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] grants) {
+        super.onRequestPermissionsResult(code, permissions, grants);
+        if (code != 41 || !mode.equals("ble")) return;
+        if (bleAllowed()) {
+            if (active && desired) connect("ble");
+        } else {
+            desired = false;
+            updateStatus("Bluetooth · доступ запрещён", false);
+            notice("Управление разрешениями доступно в настройках Android.", true);
+        }
+    }
+
+    private void connect(String type) {
+        disconnect();
+        if (!active || !desired) return;
+        channel = type;
+        if (type.equals("ble") && !bleAllowed()) {
+            updateStatus("Bluetooth · откройте «Плата» и разрешите поиск", false);
+            return;
+        }
+        int session = generation;
+        Link.Listener listener = new Link.Listener() {
+            @Override public void state(String message, boolean available, boolean ended) {
+                ui.post(() -> {
+                    if (session != generation || !active) return;
+                    boolean wasReady = ready;
+                    updateStatus(message, available);
+                    appendJournal(message);
+                    if (available) {
+                        connectedBefore = true;
+                        send(new Command("stats"), false);
+                        scheduleStats();
+                    } else if (ended) {
+                        ui.removeCallbacksAndMessages(playback);
+                        ui.removeCallbacks(telemetry);
+                        setStats("Связь прервана. Последние ответы доступны в журнале.");
+                        if (message.contains("прошивка")) return;
+                        if (mode.equals("auto") && type.equals("wifi") && bleAllowed()) {
+                            ui.postDelayed(() -> {
+                                if (session == generation) connect("ble");
+                            }, 850);
+                        } else if (wasReady || connectedBefore) {
+                            ui.postDelayed(reconnect, 4_000);
                         }
                     }
-                    rebuildProfButtons();
-                    line("профиль сохранён: " + nm);
-                })
-                .setNegativeButton("Отмена", null)
-                .show();
-    }
-
-    // ---- голос (встроенный синтезатор целевой ОС) ----
-
-    private String speakOverride = null;
-
-    private String speakSource(boolean ru) {
-        if (speakOverride != null) { String t = speakOverride; speakOverride = null; return t; }
-        String t = keyField.getText().toString().trim();
-        if (!t.isEmpty()) return t;
-        return ru ? "Голосовой синтезатор работает" : "Speech synthesis is working";
-    }
-
-    // ---- фразы озвучки ----
-    private void rebuildTsnipButtons() {
-        if (tsnipBox == null) return;
-        tsnipBox.removeAllViews();
-        android.content.SharedPreferences p = getSharedPreferences("tsnips", MODE_PRIVATE);
-        int n = 0;
-        for (int i = 0; i < 8; i++) {
-            final String s = p.getString("t" + i, null);
-            if (s == null || s.isEmpty()) continue;
-            final int ti = i;
-            Button b = button("🔊 " + s, 0xFF2F3E46);
-            b.setTextColor(0xFFFFD9A0);
-            b.setTextSize(12);
-            b.setOnClickListener(v -> { speakOverride = s; speakWin(true); });
-            b.setOnLongClickListener(v -> {
-                p.edit().remove("t" + ti).apply();
-                rebuildTsnipButtons();
-                return true;
-            });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(38));
-            lp.setMargins(0, dp(2), 0, dp(2));
-            tsnipBox.addView(b, lp);
-            n++;
-        }
-        Button add = button("＋ СОХРАНИТЬ ФРАЗУ ИЗ ПОЛЯ ВВОДА", 0xFF3A4650);
-        add.setTextColor(textMain);
-        add.setTextSize(11);
-        add.setOnClickListener(v -> {
-            String s = keyField.getText().toString().trim();
-            if (s.isEmpty()) { line("поле ввода пустое"); return; }
-            android.content.SharedPreferences pp = getSharedPreferences("tsnips", MODE_PRIVATE);
-            for (int i = 0; i < 8; i++) {
-                if (pp.getString("t" + i, null) == null) {
-                    pp.edit().putString("t" + i, s).apply();
-                    break;
-                }
+                });
             }
-            rebuildTsnipButtons();
-            line("фраза озвучки сохранена");
-        });
-        tsnipBox.addView(add, new LinearLayout.LayoutParams(-1, dp(36)));
-        if (n == 0) tsnipBox.addView(tv("тап = WIN озвучит, долгий тап = удалить", textHint, 10), LP(-1, -2, 2));
+
+            @Override public void reply(Command command, String reply, long milliseconds) {
+                ui.post(() -> {
+                    if (session == generation && ready) onReply(command, reply, milliseconds);
+                });
+            }
+        };
+        link = type.equals("ble") ? new BleLink(this, listener)
+                : new WifiLink(getSystemService(ConnectivityManager.class), host, port, listener);
+        link.start();
     }
 
-    private static String b64(byte[] b) {
-        return android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP);
+    private void scheduleStats() {
+        ui.removeCallbacks(telemetry);
+        if (ready && active) ui.postDelayed(telemetry, 15_000);
     }
 
-    /** Windows: SAPI через PowerShell -EncodedCommand (UTF-16LE base64). */
-    private void speakWin(boolean ru) {
-        String text = speakSource(ru);
-        String voices = ru ? "'Microsoft Irina','Microsoft Pavel','Microsoft Ekaterina'"
-                           : "'Microsoft David','Microsoft Zira','Microsoft Mark'";
-        StringBuilder tries = new StringBuilder();
-        for (String v : voices.split(",")) {
-            tries.append("try{$s.SelectVoice(").append(v).append(")}catch{}");
-        }
-        String script = "Add-Type -AssemblyName System.Speech;"
-                + "$s=New-Object System.Speech.Synthesis.SpeechSynthesizer;"
-                + tries
-                + "$s.Speak('" + text.replace("'", "''") + "')";
-        String enc = b64(script.getBytes(java.nio.charset.Charset.forName("UTF-16LE")));
-        if (enc.length() > 1800) { line("! текст слишком длинный для Win+R"); return; }
-        sendRaw("open powershell -NoProfile -WindowStyle Hidden -enc " + enc);
-        line("говорит WIN " + (ru ? "RU" : "EN"));
+    private void disconnect() {
+        generation++;
+        ready = false;
+        ui.removeCallbacksAndMessages(null);
+        if (link != null) link.close();
+        link = null;
     }
 
-    /** macOS: Spotlight → Terminal → say -v Voice. Текст через base64. */
-    private void speakMac(boolean ru) {
-        String text = speakSource(ru);
-        String voice = ru ? "Milena" : "Samantha";
-        String enc = b64(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        String cmd = "say -v " + voice + " \"$(echo " + enc + " | base64 -d)\"";
-        sendCmd("press", "GUI+SPACE");
-        ui.postDelayed(() -> sendCmd("type", "Terminal"), 900);
-        ui.postDelayed(() -> sendCmd("press", "ENTER"), 1700);
-        ui.postDelayed(() -> sendCmd("type", cmd), 3200);
-        ui.postDelayed(() -> sendCmd("press", "ENTER"), 4000);
-        line("говорит MAC " + (ru ? "RU" : "EN"));
+    private void updateStatus(String detail, boolean available) {
+        phase = detail;
+        ready = available;
+        status.setText(available ? "●  Плата на связи" : "○  Плата не подключена");
+        status.setTextColor(available ? ACCENT : MUTED);
+        statusDetail.setText(detail);
     }
 
-    /** Linux: Ctrl+Alt+T → spd-say, fallback espeak. Текст через base64. */
-    private void speakLin(boolean ru) {
-        String text = speakSource(ru);
-        String lang = ru ? "ru" : "en";
-        String enc = b64(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        String sub = "$(echo " + enc + " | base64 -d)";
-        String cmd = "spd-say -l " + lang + " \"" + sub + "\" 2>/dev/null || espeak -v " + lang + " \"" + sub + "\"";
-        sendCmd("press", "CTRL+ALT+T");
-        ui.postDelayed(() -> sendCmd("type", cmd), 1200);
-        ui.postDelayed(() -> sendCmd("press", "ENTER"), 2000);
-        line("говорит LIN " + (ru ? "RU" : "EN"));
-    }
-
-    // ---- экспорт/импорт настроек ----
-    private void exportSettings() {
+    private boolean run(String raw) {
         try {
-            StringBuilder sb = new StringBuilder("PULT-ESP-BACKUP v1\n");
-            dumpPrefs(sb, "macros");
-            dumpPrefs(sb, "snips");
-            dumpPrefs(sb, "tsnips");
-            dumpPrefs(sb, "profiles");
-            dumpPrefs(sb, "ui");
-            byte[] data = sb.toString().getBytes("UTF-8");
-            if (Build.VERSION.SDK_INT >= 29) {
-                android.content.ContentValues cv = new android.content.ContentValues();
-                cv.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, "pult-backup.txt");
-                cv.put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain");
-                android.net.Uri uri = getContentResolver().insert(
-                        android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
-                if (uri == null) { line("! нет доступа к Downloads"); return; }
-                java.io.OutputStream os = getContentResolver().openOutputStream(uri);
-                os.write(data); os.close();
-                line("бэкап: Downloads/pult-backup.txt (" + data.length + " б)");
-            } else {
-                java.io.File dir = android.os.Environment.getExternalStoragePublicDirectory(
-                        android.os.Environment.DIRECTORY_DOWNLOADS);
-                java.io.File f = new java.io.File(dir, "pult-backup.txt");
-                java.io.FileOutputStream fos = new java.io.FileOutputStream(f);
-                fos.write(data); fos.close();
-                line("бэкап: " + f.getAbsolutePath());
-            }
-        } catch (Throwable t) { line("! экспорт: " + t.getMessage()); }
-    }
-
-    private void dumpPrefs(StringBuilder sb, String scope) {
-        android.content.SharedPreferences p = getSharedPreferences(scope, MODE_PRIVATE);
-        for (Map.Entry<String, ?> e : p.getAll().entrySet()) {
-            sb.append(scope).append('|').append(e.getKey()).append('|').append(e.getValue()).append('\n');
-        }
-    }
-
-    private void importSettings() {
-        try {
-            Intent it = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-            it.addCategory(Intent.CATEGORY_OPENABLE);
-            it.setType("text/*");
-            startActivityForResult(it, 42);
-        } catch (Throwable t) { line("! импорт: " + t.getMessage()); }
-    }
-
-    @Override protected void onActivityResult(int req, int res, Intent data) {
-        super.onActivityResult(req, res, data);
-        if (req != 42 || res != RESULT_OK || data == null || data.getData() == null) return;
-        try {
-            java.io.InputStream is = getContentResolver().openInputStream(data.getData());
-            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
-            byte[] buf = new byte[4096]; int r;
-            while ((r = is.read(buf)) > 0) bos.write(buf, 0, r);
-            is.close();
-            String txt = bos.toString("UTF-8");
-            int n = 0;
-            for (String line0 : txt.split("\n")) {
-                int p1 = line0.indexOf('|'), p2 = line0.indexOf('|', p1 + 1);
-                if (p1 < 0 || p2 < 0) continue;
-                String scope = line0.substring(0, p1);
-                String key = line0.substring(p1 + 1, p2);
-                String val = line0.substring(p2 + 1);
-                if (scope.equals("macros") || scope.equals("snips") || scope.equals("tsnips")
-                        || scope.equals("profiles") || scope.equals("ui")) {
-                    if (scope.equals("ui") && (key.equals("accent") || key.equals("lang"))) {
-                        try {
-                            getSharedPreferences(scope, MODE_PRIVATE).edit()
-                                    .putInt(key, Integer.parseInt(val)).apply();
-                        } catch (Throwable ignored) { }
-                    } else {
-                        getSharedPreferences(scope, MODE_PRIVATE).edit().putString(key, val).apply();
-                    }
-                    n++;
-                }
-            }
-            line("импорт: " + n + " записей — перезапусти приложение");
-        } catch (Throwable t) { line("! импорт: " + t.getMessage()); }
-    }
-
-    // ---------------------------------------------------------------- команды
-
-    // вибрация: тик — команда, двойной — ошибка, длинный — PANIC
-    private void buzz() { vibrate(new long[]{0, 20}); }
-    private void buzzError() { vibrate(new long[]{0, 40, 60, 40}); }
-    private void buzzPanic() { vibrate(new long[]{0, 180}); }
-    private void vibrate(long[] pattern) {
-        try {
-            if (vibrator == null) vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
-            if (vibrator != null && Build.VERSION.SDK_INT >= 26)
-                vibrator.vibrate(android.os.VibrationEffect.createWaveform(pattern, -1));
-        } catch (Throwable ignored) { }
-    }
-
-    private boolean isConnected() {
-        return useBle ? (ble != null && ble.isConnected())
-                      : (client != null && client.isConnected());
-    }
-
-    /** Единая отправка: BLE (текст) или Wi-Fi WS (JSON). */
-    private void dispatch(String cmd, String... args) {
-        if (useBle) {
-            if (ble == null || !ble.isConnected()) { line("! нет BLE-соединения"); return; }
-            StringBuilder b = new StringBuilder(cmd);
-            for (String a : args) b.append(' ').append(a);
-            if (!ble.send(b.toString())) line("! BLE send failed");
-            return;
-        }
-        if (client == null || !client.isConnected()) { line("! нет соединения"); return; }
-        client.sendCmd(cmd, args);
-    }
-
-    private void sendCmd(String cmd, String... args) {
-        recordCmd(cmd, args);
-        dispatch(cmd, args);
-        if (!"move".equals(cmd)) buzz();
-    }
-    private void sendRaw(String line0) {
-        String[] parts = line0.trim().split("\\s+");
-        if (parts.length == 0 || parts[0].isEmpty()) return;
-        String[] args = java.util.Arrays.copyOfRange(parts, 1, parts.length);
-        recordCmd(parts[0], args);
-        dispatch(parts[0], args);
-        buzz();
-    }
-
-    /** Копирует установленный APK в Загрузки — для передачи на другие устройства. */
-    private void shareApk() {
-        try {
-            File in = new File(getApplicationInfo().sourceDir);
-            if (Build.VERSION.SDK_INT >= 29) {
-                ContentValues v = new ContentValues();
-                v.put(MediaStore.Downloads.DISPLAY_NAME, "pult-esp.apk");
-                v.put(MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive");
-                v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/PULT");
-                Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-                try (InputStream is = new FileInputStream(in);
-                     OutputStream os = getContentResolver().openOutputStream(uri)) {
-                    byte[] buf = new byte[16384];
-                    int r;
-                    while ((r = is.read(buf)) > 0) os.write(buf, 0, r);
-                }
-                line("APK сохранён: Загрузки/PULT/pult-esp.apk");
-            } else {
-                File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-                File out = new File(dir, "pult-esp.apk");
-                try (InputStream is = new FileInputStream(in);
-                     OutputStream os = new java.io.FileOutputStream(out)) {
-                    byte[] buf = new byte[16384];
-                    int r;
-                    while ((r = is.read(buf)) > 0) os.write(buf, 0, r);
-                }
-                line("APK: " + out.getAbsolutePath());
-            }
-        } catch (Exception e) {
-            line("! apk: " + e.getMessage());
-        }
-    }
-
-    private void printText(boolean slow) {
-        String text = keyField.getText().toString().trim();
-        if (text.isEmpty()) { line("! введите текст"); return; }
-        sendCmd(slow ? "typed" : "type", slow ? new String[]{text, "12"} : new String[]{text});
-        line((slow ? "плавно: " : "печать: ") + text);
-        keyField.setText("");
-    }
-
-    private void scheduleFlush() {
-        if (!padFlushScheduled) {
-            padFlushScheduled = true;
-            ui.postDelayed(padFlush, 16);
-        }
-    }
-
-    // ---------------------------------------------------------------- сеть
-
-    private void requestLocationAndConnect() {
-        if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)
-                != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION}, 1);
-            return;
-        }
-        connectBoard();
-    }
-
-    @Override public void onRequestPermissionsResult(int rc, String[] p, int[] g) {
-        super.onRequestPermissionsResult(rc, p, g);
-        if (rc == 2) {
-            if (useBle && ble != null &&
-                    checkSelfPermission(android.Manifest.permission.BLUETOOTH_SCAN)
-                    == PackageManager.PERMISSION_GRANTED) {
-                ble.start();
-            }
-            return;
-        }
-        connectBoard();
-    }
-
-    private void connectBoard() {
-        statusView.setText("○ подключаюсь к Wi-Fi " + SSID + "...");
-        line("подключение к " + SSID);
-
-        // уже в сети платы?
-        if (isOnBoardWifi()) {
-            line("уже в сети платы");
-            startWs(HOST, PORT);
-            return;
-        }
-
-        // фоновый дозор: как только телефон попадёт в сеть платы — коннектимся
-        ui.removeCallbacks(wifiWatchdog);
-        ui.postDelayed(wifiWatchdog, 2000);
-
-        if (Build.VERSION.SDK_INT >= 29) {
-            try { connectModern(); } catch (Throwable t) {
-                line("! авто-Wi-Fi ошибка: " + t.getMessage());
-            }
-        } else {
-            try { connectLegacy(); } catch (Throwable t) {
-                line("! авто-Wi-Fi ошибка: " + t.getMessage());
-            }
-        }
-    }
-
-    private void setChannelBtn() {
-        if (bleBtn == null) return;
-        bleBtn.setText(useBle ? "КАНАЛ: BLE" : "КАНАЛ: WIFI");
-        bleBtn.setBackgroundColor(useBle ? 0xFF6A5A8E : 0xFF4A5560);
-    }
-
-    private void switchToBle() {
-        useBle = true;
-        setChannelBtn();
-        if (client != null) client.stop();
-        line("авто: Wi-Fi мёртв — переключаюсь на BLE");
-        startBle();
-    }
-
-    private void switchToWifi() {
-        useBle = false;
-        setChannelBtn();
-        if (ble != null) ble.stop();
-        line("авто: Wi-Fi вернулся — переключаюсь на WIFI");
-        startWs(HOST, PORT);
-    }
-
-    private final Runnable wifiWatchdog = new Runnable() {
-        @Override public void run() {
-            if (!useBle) {
-                if (isOnBoardWifi()) {
-                    wsFailTicks = 0;
-                    if (client == null || !client.isConnected()) {
-                        line("телефон в сети платы — подключаюсь");
-                        startWs(HOST, PORT);
-                    }
-                } else if (++wsFailTicks >= 8) {
-                    // ~24 сек вне сети платы — переходим на BLE (он работает без Wi-Fi)
-                    switchToBle();
-                }
-            } else if (isOnBoardWifi() && (ble == null || !ble.isConnected())) {
-                bleFailTicks++;
-                if (bleFailTicks >= 15) { bleFailTicks = 0; switchToWifi(); }
-            } else {
-                bleFailTicks = 0;
-            }
-            ui.postDelayed(this, 3000);
-        }
-    };
-
-    private boolean isOnBoardWifi() {
-        try {
-            Network n = cm.getActiveNetwork();
-            if (n == null) return false;
-            NetworkCapabilities caps = cm.getNetworkCapabilities(n);
-            if (caps == null || !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return false;
-            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
-            WifiInfo info = wm != null ? wm.getConnectionInfo() : null;
-            String s = info != null ? info.getSSID() : "";
-            return s != null && s.replace("\"", "").equals(SSID);
-        } catch (Throwable t) {
+            return send(Command.parse(raw), true);
+        } catch (IllegalArgumentException error) {
+            notice(error.getMessage(), true);
             return false;
         }
     }
 
-    private void connectModern() {
-        WifiNetworkSpecifier spec;
-        try {
-            spec = new WifiNetworkSpecifier.Builder()
-                    .setSsid(SSID)
-                    .setWpa2Passphrase(PASS)
-                    .build();
-        } catch (Throwable t) {
-            line("! спецификатор Wi-Fi не поддерживается: " + t.getMessage());
-            return;
+    private boolean send(Command command, boolean report) {
+        if (!ready || link == null) {
+            if (report || (command.isMotion() && !motionHint)) {
+                motionHint = command.isMotion();
+                notice("Подключите ESP32 в разделе «Плата».", true);
+            }
+            return false;
         }
-        NetworkRequest req = new NetworkRequest.Builder()
-                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-                .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                .setNetworkSpecifier(spec)
-                .build();
-        try {
-            cm.requestNetwork(req, new ConnectivityManager.NetworkCallback() {
-            @Override public void onAvailable(Network network) {
-                boardNetwork = network;
-                cm.bindProcessToNetwork(network);
-                ui.post(() -> {
-                    statusView.setText("○ Wi-Fi подключён, WS...");
-                    line("Wi-Fi " + SSID + " подключён");
-                    startWs(HOST, PORT);
-                });
-            }
-            @Override public void onUnavailable() {
-                ui.post(() -> {
-                    statusView.setText("! не удалось подключиться к " + SSID);
-                    statusView.setTextColor(0xFFEE6677);
-                    line("! Wi-Fi " + SSID + " недоступна — подключись вручную в настройках");
-                });
-            }
-            @Override public void onLost(Network network) {
-                ui.post(() -> line("! сеть платы потеряна"));
-            }
-            });
-        } catch (Throwable t) {
-            line("! запрос Wi-Fi отклонён: " + t.getMessage());
-            statusView.setText("! подключи телефон к " + SSID + " вручную");
+        motionHint = false;
+        String error = link.send(command);
+        if (error != null) {
+            if (command.name.equals("stats")) setStats(error);
+            if (report) notice(error, true);
+            return false;
         }
-    }
-
-    @SuppressWarnings("deprecation")
-    private void connectLegacy() {
-        WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
-        if (wm == null) { line("! Wi-Fi недоступен"); return; }
-        if (!wm.isWifiEnabled()) { try { wm.setWifiEnabled(true); } catch (Exception ignored) { } }
-        android.net.wifi.WifiConfiguration conf = new android.net.wifi.WifiConfiguration();
-        conf.SSID = "\"" + SSID + "\"";
-        conf.preSharedKey = "\"" + PASS + "\"";
-        conf.allowedKeyManagement.set(android.net.wifi.WifiConfiguration.KeyMgmt.WPA_PSK);
-        int id;
-        try { id = wm.addNetwork(conf); } catch (Exception e) { id = -1; }
-        if (id == -1) {
-            statusView.setText("! подключи телефон к " + SSID + " вручную");
-            line("! авто-Wi-Fi недоступен — выбери " + SSID + " в настройках");
-            ui.postDelayed(this::connectBoard, 3000);
-            return;
-        }
-        wm.disconnect();
-        wm.enableNetwork(id, true);
-        wm.reconnect();
-        ui.postDelayed(this::connectBoard, 4000);
-    }
-
-    private void manualConnect() {
-        String h = hostView.getText().toString().trim();
-        if (h.isEmpty()) h = HOST;
-        startWs(h, PORT);
-    }
-
-    private void startBle() {
-        if (ble != null) ble.stop();
-        ble = new BleClient(this, new BleClient.Listener() {
-            @Override public void onState(String state, String detail) {
-                ui.post(() -> {
-                    if (state.equals("connected")) {
-                        statusView.setText("● BLE подключено: " + detail);
-                        statusView.setTextColor(accent());
-                        ui.postDelayed(statsTick, 3000);
-                        if (pendingCmd != null) {
-                            String c = pendingCmd; pendingCmd = null;
-                            sendRaw(c);
-                        }
-                    } else {
-                        statusView.setText("○ BLE " + state + ": " + detail);
-                        statusView.setTextColor(textSub);
-                    }
-                });
-                line("ble " + state + ": " + detail);
-            }
-            @Override public void onMessage(String text) {
-                line("< " + text);
-                parseStats(text);
-            }
-        });
-        if (Build.VERSION.SDK_INT >= 31) {
-            if (checkSelfPermission(android.Manifest.permission.BLUETOOTH_SCAN)
-                    != PackageManager.PERMISSION_GRANTED
-                    || checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
-                    != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{
-                        android.Manifest.permission.BLUETOOTH_SCAN,
-                        android.Manifest.permission.BLUETOOTH_CONNECT}, 2);
-                return;
-            }
-        }
-        ble.start();
-    }
-
-    private void startWs(String host, int port) {
-        if (client != null) client.stop();
-        client = new WsClient(host, port, "ap", this);
-        client.start();
-    }
-
-    // ---------------------------------------------------------------- WsClient.Listener
-
-    @Override public void onState(String state, String detail) {
-        ui.post(() -> {
-            if (state.equals("connected")) {
-                statusView.setText("● подключено: " + detail);
-                statusView.setTextColor(accent());
-                ui.postDelayed(statsTick, 3000);
-                if (pendingCmd != null) {
-                    String c = pendingCmd; pendingCmd = null;
-                    sendRaw(c);
-                }
-            } else {
-                statusView.setText("○ " + state + ": " + detail);
-                statusView.setTextColor(textSub);
-            }
-        });
-        line(state + ": " + detail);
-    }
-
-    @Override public void onMessage(String text) {
-        line("< " + text);
-        parseStats(text);
-    }
-
-    @Override public void onLatency(double ms) {
-        ui.post(() -> pingView.setText(String.format("ping: %.0f ms", ms)));
-    }
-
-    /** Парсит ответ stats (JSON) и обновляет дашборд. */
-    private void parseStats(String text) {
-        try {
-            Map<String, Object> m = Json.parseObject(text);
-            String inner = Json.str(m.get("reply"));
-            if (inner.isEmpty()) inner = text;
-            Map<String, Object> s = Json.parseObject(inner);
-            if (!s.containsKey("uptime_ms")) return;
-            long upMs = (long) Json.dbl(s.get("uptime_ms"), 0);
-            String info = String.format(
-                    "uptime: %d мин %02d сек\nheap: %s байт | t°: %s°C\nWi-Fi ch: %s | клиентов: %s | ip: %s",
-                    upMs / 60000, (upMs / 1000) % 60,
-                    Json.str(s.get("free_heap")), Json.str(s.get("temp_c")),
-                    Json.str(s.get("channel")), Json.str(s.get("clients")),
-                    Json.str(s.get("ip"))) + "\nrssi: " + Json.str(s.get("rssi"));
-            ui.post(() -> dashView.setText(info));
-        } catch (Throwable ignored) { }
-    }
-
-    private final Runnable statsTick = new Runnable() {
-        @Override public void run() {
-            if (isConnected()) dispatch("stats");
-            ui.postDelayed(this, 10000);
-        }
-    };
-
-    private void line(String s) {
-        if (s.startsWith("!")) buzzError();
-        ui.post(() -> {
-            logView.append(s + "\n");
-            android.text.Editable e = logView.getEditableText();
-            if (e.length() > 20000) e.delete(0, e.length() / 2);
-            // автоскролл вниз
-            logView.post(() -> {
+        if (report && !command.isMotion()) {
+            appendJournal("› " + command.raw());
+            if (recording != null && isRecordable(command) && recording.length() < 100) {
+                long time = SystemClock.uptimeMillis();
+                long delay = lastRecorded == 0 ? 0 : Math.min(time - lastRecorded, 2000);
+                lastRecorded = time;
                 try {
-                    int ty = logView.getLayout() != null
-                            ? logView.getLayout().getLineTop(logView.getLineCount()) - logView.getHeight()
-                            : 0;
-                    logView.scrollTo(0, Math.max(0, ty));
-                } catch (Throwable ignored) { }
-            });
-        });
+                    recording.put(command.json(0).put("delay", delay));
+                    if (recording.length() == 100) notice("Достигнут предел записи · 100 шагов", false);
+                } catch (JSONException ignored) { }
+            }
+        }
+        return true;
     }
 
-    @Override protected void onDestroy() {
-        super.onDestroy();
-        if (client != null) client.stop();
-        if (ble != null) ble.stop();
+    private static boolean isRecordable(Command command) {
+        switch (command.name) {
+            case "stats": case "status": case "ping": case "help": case "panic":
+                return false;
+            default: return true;
+        }
     }
 
-    // ---------------------------------------------------------------- виджеты
-
-    private TextView tv(String text, int color, float size) {
-        TextView t = new TextView(this);
-        t.setText(text);
-        t.setTextColor(color);
-        t.setTextSize(size);
-        return t;
+    private void onReply(Command command, String raw, long duration) {
+        String reply = raw.trim();
+        if (command.isMotion()) return;
+        if (command.name.equals("ping")) {
+            statusDetail.setText(phase + "  ·  " + duration + " мс");
+            return;
+        }
+        if (command.name.equals("stats")) {
+            try {
+                JSONObject values = new JSONObject(reply);
+                long seconds = values.getLong("uptime_ms") / 1000;
+                String temperature = values.optString("temp_c", "—");
+                setStats(String.format(Locale.getDefault(),
+                        "Время работы   %d мин %02d с\nПамять   %s байт\nТемпература   %s °C\n"
+                        + "Канал Wi-Fi   %s     RSSI   %s\nКлиенты   %s     Станции   %s\nIP платы   %s",
+                        seconds / 60, seconds % 60, values.optString("free_heap", "—"), temperature,
+                        values.optString("channel", "—"), values.optString("rssi", "—"),
+                        values.optString("clients", "—"), values.optString("stations", "—"), values.optString("ip", "—")));
+            } catch (JSONException error) {
+                String hint = channel.equals("ble")
+                        ? "Ответ статистики неполный или не поддерживается. Проверьте через Wi-Fi."
+                        : "Плата вернула некорректную статистику. См. журнал.";
+                setStats(hint);
+                appendJournal("‹ stats: " + reply);
+            }
+            return;
+        }
+        boolean error = reply.startsWith("unknown") || reply.startsWith("usage") || reply.startsWith("err");
+        appendJournal("‹ " + (reply.isEmpty() ? "пустой ответ" : reply));
+        if (error) notice(reply, true);
+        else if (!reply.isEmpty() && !reply.equals("ok")) notice(reply, false);
+        else if (command.name.equals("type")) notice("Плата приняла текст", false);
+        else if (command.name.equals("panic")) notice("Плата отпустила клавиши и кнопки", false);
     }
 
-    private LinearLayout.LayoutParams LP(int w, int h, int top) {
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(w, h);
-        p.setMargins(0, top, 0, 0);
-        return p;
+    private void setStats(String value) {
+        latestStats = value;
+        if (statsView != null) statsView.setText(value);
     }
 
-    private int dp(int v) {
-        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
+    private void appendJournal(String line) {
+        if (journal.size() == 35) journal.removeFirst();
+        journal.addLast(line.substring(0, Math.min(line.length(), 280)).replace('\r', ' ').replace('\n', ' '));
+        if (journalView != null) journalView.setText(journalText());
     }
 
-    private LinearLayout card(String title) {
-        LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable gd = new GradientDrawable();
-        gd.setColor(cardBg);
-        gd.setCornerRadius(dp(14));
-        gd.setStroke(dp(1), cardStroke);
-        c.setBackground(gd);
-        c.setPadding(dp(14), dp(12), dp(14), dp(14));
-        TextView t = tv(title, accent(), 12);
-        t.setTypeface(null, Typeface.BOLD);
-        t.setLetterSpacing(0.14f);
-        c.addView(t);
-        return c;
+    private String journalText() {
+        return journal.isEmpty() ? "Ответы платы появятся здесь." : String.join("\n", journal);
     }
 
-    private EditText input(String value, String hint) {
-        EditText e = new EditText(this);
-        e.setText(value);
-        e.setHint(hint);
-        e.setTextColor(textMain);
-        e.setHintTextColor(textHint);
-        e.setTextSize(14);
-        e.setSingleLine(true);
-        GradientDrawable gd = new GradientDrawable();
-        gd.setColor(inputBg);
-        gd.setCornerRadius(dp(10));
-        gd.setStroke(dp(1), cardStroke);
-        e.setBackground(gd);
-        e.setPadding(dp(12), dp(8), dp(12), dp(8));
-        return e;
+    private void notice(String message, boolean error) {
+        feedback.setText(message);
+        feedback.setTextColor(error ? ERROR : ACCENT);
+        feedback.setVisibility(View.VISIBLE);
+        ui.removeCallbacks(hideNotice);
+        ui.postDelayed(hideNotice, 4_000);
     }
 
-    private Button button(String text, int color) {
-        Button b = new Button(this);
-        b.setText(text);
-        b.setTextSize(13);
-        b.setAllCaps(false);
-        b.setTextColor(textMain);
-        GradientDrawable gd = new GradientDrawable();
-        gd.setColor(color);
-        gd.setCornerRadius(dp(10));
-        b.setBackground(gd);
-        return b;
+    private final Runnable hideNotice = () -> feedback.setVisibility(View.GONE);
+
+    private boolean confirmDelete(String title, Runnable remove) {
+        new AlertDialog.Builder(this).setTitle(title).setPositiveButton("Удалить", (dialog, which) -> remove.run())
+                .setNegativeButton("Отмена", null).show();
+        return true;
     }
 
-    private LinearLayout btnRow(String[] labels, String[] cmds) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
+    private LinearLayout section(String title) {
+        LinearLayout result = card();
+        TextView heading = label(title, 18, TEXT);
+        heading.setTypeface(null, Typeface.BOLD);
+        result.addView(heading);
+        heading.setPadding(0, 0, 0, dp(7));
+        add(body, result, 8);
+        return result;
+    }
+
+    private LinearLayout column() {
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        return layout;
+    }
+
+    private LinearLayout row() {
+        LinearLayout layout = new LinearLayout(this);
+        layout.setGravity(Gravity.CENTER_VERTICAL);
+        return layout;
+    }
+
+    private LinearLayout card() {
+        LinearLayout result = column();
+        result.setBackground(shape(PANEL, 17, OUTLINE));
+        result.setPadding(dp(13), dp(10), dp(13), dp(10));
+        return result;
+    }
+
+    private void keys(LinearLayout card, String[] labels, String[] commands) {
+        LinearLayout group = row();
         for (int i = 0; i < labels.length; i++) {
-            Button b = button(labels[i], 0xFF3A4650);
-            b.setTextColor(textMain);
-            final int idx = i;
-            if (cmds != null) {
-                b.setOnClickListener(v -> sendRaw(cmds[idx]));
-            }
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(40), 1f);
-            p.setMargins(dp(2), dp(2), dp(2), dp(2));
-            row.addView(b, p);
+            String command = commands[i];
+            weighted(group, button(labels[i], TEXT, () -> run(command)));
         }
-        return row;
+        add(card, group, 6);
     }
 
-    /** Трекпад: чёрный, тап/двойной/ПКМ/СКМ/скролл, ABS-режим. */
-    private static final class PadView extends View {
-        interface Listener {
-            void onMove(int dx, int dy);
-            void onClick();
-            void onDoubleClick();
-            void onRightClick();
-            void onMiddleClick();
-            void onScroll(float dy);
-            void onAbsMove(float nx, float ny);
-            void onGesture(int dir); // 0=← 1=→ 2=↑ 3=↓ (3 пальца)
-        }
-        private final Listener listener;
-        private final Paint grid = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private float lastX = -100, lastY = -100, curX = -100, curY = -100;
-        private float px1 = -100, py1 = -100;
-        private float downX, downY, lastMidY;
-        private long downTime, lastTap;
-        private boolean multi;
-        private int maxPointers = 1;
-        private boolean abs;
-        private float gestSX, gestSY, gestCX, gestCY;
-        private boolean gestArmed, gestFired;
-
-        void setAbs(boolean b) { abs = b; }
-        void setAccent(int c) { dot.setColor(c); invalidate(); }
-
-        PadView(Context c, Listener l) {
-            super(c);
-            listener = l;
-            grid.setColor(0xFF1A1A1A);
-            grid.setStrokeWidth(1);
-            dot.setColor(0xFF66EEAA);
-            dot.setStyle(Paint.Style.FILL);
-            label.setColor(0xFF2A2A2A);
-            label.setTextSize(24);
-            GradientDrawable gd = new GradientDrawable();
-            gd.setColor(0xFF000000);
-            gd.setCornerRadius(12);
-            setBackground(gd);
-        }
-
-        @Override protected void onDraw(Canvas c) {
-            super.onDraw(c);
-            int w = getWidth(), h = getHeight();
-            for (int x = 0; x < w; x += 32) c.drawLine(x, 0, x, h, grid);
-            for (int y = 0; y < h; y += 32) c.drawLine(0, y, w, y, grid);
-            c.drawLine(w / 2f, 0, w / 2f, h, grid);
-            c.drawLine(0, h / 2f, w, h / 2f, grid);
-            if (curX >= 0) {
-                dot.setAlpha(60);
-                c.drawCircle(curX, curY, 26, dot);
-                dot.setAlpha(255);
-                c.drawCircle(curX, curY, 12, dot);
-            }
-            c.drawText("⊙", w / 2f - 14, h / 2f + 9, label);
-        }
-
-        @Override public boolean onTouchEvent(MotionEvent e) {
-            int action = e.getActionMasked();
-            float x = e.getX(), y = e.getY();
-            long now = System.currentTimeMillis();
-            switch (action) {
-                case MotionEvent.ACTION_DOWN:
-                    getParent().requestDisallowInterceptTouchEvent(true);
-                    downX = lastX = curX = x;
-                    downY = lastY = curY = y;
-                    downTime = now;
-                    multi = false;
-                    maxPointers = 1;
-                    if (abs && getWidth() > 0) listener.onAbsMove(x / getWidth(), y / getHeight());
-                    invalidate();
-                    return true;
-                case MotionEvent.ACTION_POINTER_DOWN:
-                    multi = true;
-                    maxPointers = Math.max(maxPointers, e.getPointerCount());
-                    if (e.getPointerCount() >= 2) { px1 = e.getX(1); py1 = e.getY(1); }
-                    if (e.getPointerCount() >= 3 && !gestArmed) {
-                        gestArmed = true;
-                        gestFired = false;
-                        float sx = 0, sy = 0;
-                        for (int i = 0; i < Math.min(3, e.getPointerCount()); i++) {
-                            sx += e.getX(i); sy += e.getY(i);
-                        }
-                        int n = Math.min(3, e.getPointerCount());
-                        gestSX = sx / n; gestSY = sy / n;
-                    }
-                    return true;
-                case MotionEvent.ACTION_MOVE:
-                    if (e.getPointerCount() >= 3 && gestArmed) {
-                        float cx = 0, cy = 0;
-                        for (int i = 0; i < Math.min(3, e.getPointerCount()); i++) {
-                            cx += e.getX(i); cy += e.getY(i);
-                        }
-                        int n = Math.min(3, e.getPointerCount());
-                        cx /= n; cy /= n;
-                        if (!gestFired) {
-                            float dx = cx - gestSX, dy = cy - gestSY;
-                            if (Math.abs(dx) > 70 || Math.abs(dy) > 70) {
-                                gestFired = true;
-                                if (Math.abs(dx) > Math.abs(dy)) listener.onGesture(dx < 0 ? 0 : 1);
-                                else listener.onGesture(dy < 0 ? 2 : 3);
-                            }
-                        }
-                    } else if (e.getPointerCount() == 2 && multi) {
-                        // два пальца: вертикаль вместе = скролл, иначе = движение курсора
-                        float x1 = e.getX(1), y1 = e.getY(1);
-                        float dx0 = x - lastX, dy0 = y - lastY;
-                        float dx1 = x1 - px1, dy1 = y1 - py1;
-                        lastX = x; lastY = y; px1 = x1; py1 = y1;
-                        boolean vert = Math.signum(dy0) == Math.signum(dy1)
-                                && Math.abs(dy0) + Math.abs(dy1) > Math.abs(dx0) + Math.abs(dx1);
-                        if (vert) {
-                            if (Math.abs(dy0 + dy1) > 8) listener.onScroll((dy0 + dy1) / 2);
-                        } else {
-                            boolean p0 = Math.abs(dx0) + Math.abs(dy0) >= Math.abs(dx1) + Math.abs(dy1);
-                            float mx = p0 ? dx0 : dx1, my = p0 ? dy0 : dy1;
-                            if (mx != 0 || my != 0) listener.onMove((int) mx, (int) my);
-                        }
-                    } else if (abs && getWidth() > 0) {
-                        listener.onAbsMove(x / getWidth(), y / getHeight());
-                        curX = x; curY = y;
-                        invalidate();
-                    } else {
-                        int dx = (int) (x - lastX);
-                        int dy = (int) (y - lastY);
-                        if (dx != 0 || dy != 0) listener.onMove(dx, dy);
-                        lastX = x; lastY = y;
-                        curX = x; curY = y;
-                        invalidate();
-                    }
-                    return true;
-                case MotionEvent.ACTION_UP:
-                    float dist = (float) Math.hypot(x - downX, y - downY);
-                    if (dist < 14 && now - downTime < 350) {
-                        if (maxPointers >= 3) listener.onMiddleClick();
-                        else if (maxPointers == 2) listener.onRightClick();
-                        else if (now - lastTap < 350) listener.onDoubleClick();
-                        else listener.onClick();
-                        lastTap = now;
-                    }
-                    multi = false;
-                    gestArmed = false;
-                    curX = curY = -100;
-                    getParent().requestDisallowInterceptTouchEvent(false);
-                    invalidate();
-                    return true;
-                case MotionEvent.ACTION_CANCEL:
-                    multi = false;
-                    gestArmed = false;
-                    curX = curY = -100;
-                    getParent().requestDisallowInterceptTouchEvent(false);
-                    invalidate();
-                    return true;
-            }
-            return super.onTouchEvent(e);
-        }
-
-        private static float averageY(MotionEvent e) {
-            float sum = 0;
-            int n = Math.min(e.getPointerCount(), 2);
-            for (int i = 0; i < n; i++) sum += e.getY(i);
-            return sum / n;
-        }
+    private void add(LinearLayout box, View child, int top) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(top);
+        box.addView(child, params);
     }
+
+    private void weighted(LinearLayout row, View view) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1);
+        params.setMarginEnd(dp(3));
+        row.addView(view, params);
+    }
+
+    private TextView label(String content, int size, int color) {
+        TextView text = new TextView(this);
+        text.setText(content);
+        text.setTextSize(size);
+        text.setTextColor(color);
+        return text;
+    }
+
+    private EditText input(String hint, String value, int type) {
+        EditText field = new EditText(this);
+        field.setTextColor(TEXT);
+        field.setHintTextColor(MUTED);
+        field.setTextSize(15);
+        field.setPadding(dp(11), dp(10), dp(11), dp(10));
+        field.setBackground(shape(BG, 10, OUTLINE));
+        field.setHint(hint);
+        field.setInputType(type);
+        field.setText(value);
+        return field;
+    }
+
+    private Button button(String text, int color, Runnable action) {
+        Button button = new Button(this);
+        button.setAllCaps(false);
+        button.setText(text);
+        button.setTextSize(13);
+        button.setMinHeight(dp(48));
+        button.setMinimumHeight(dp(48));
+        button.setMinWidth(0);
+        button.setMinimumWidth(0);
+        button.setPadding(dp(5), dp(5), dp(5), dp(5));
+        style(button, CONTROL, color);
+        button.setOnClickListener(v -> action.run());
+        return button;
+    }
+
+    private void style(Button button, int background, int color) {
+        button.setTextColor(color);
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x447AB5B5), shape(background, 10, 0), null));
+    }
+
+    private GradientDrawable shape(int color, int corner, int stroke) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(color);
+        shape.setCornerRadius(dp(corner));
+        if (stroke != 0) shape.setStroke(dp(1), stroke);
+        return shape;
+    }
+
+    private int dp(float value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 }
