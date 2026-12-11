@@ -145,12 +145,11 @@ static bool layoutRu = false;
 
 static void setLayout(bool ru) {
   if (layoutRu == ru) return;
-  Keyboard.pressRaw(0xE2);            // LEFT_ALT down
-  delay(20);
-  Keyboard.pressRaw(0xE1);            // LEFT_SHIFT down
-  delay(60);
-  Keyboard.releaseRaw(0xE1);
-  Keyboard.releaseRaw(0xE2);
+  Keyboard.press(KEY_LEFT_ALT);
+  Keyboard.press(KEY_LEFT_SHIFT);
+  delay(80);
+  Keyboard.release(KEY_LEFT_SHIFT);
+  Keyboard.release(KEY_LEFT_ALT);
   layoutRu = ru;
   delay(150);                         // даём ОС переключиться
 }
@@ -221,6 +220,7 @@ static int ruPunctFor(char c, uint8_t &usage, bool &shift) {
 static void typeSmartText(const char *s, int delayMs) {
   const uint8_t *p = (const uint8_t *)s;
   while (*p) {
+    esp_task_wdt_reset();   // длинный текст не должен убивать watchdog
     uint32_t cp; int len = 1;
     if (*p < 0x80) { cp = *p; }
     else if ((*p & 0xE0) == 0xC0 && p[1]) { cp = ((p[0] & 0x1F) << 6) | (p[1] & 0x3F); len = 2; }
@@ -324,6 +324,8 @@ static bool parseCombo(char *combo, uint8_t *codes, int maxCount, int &count) {
   char *tok = strtok(combo, "+");
   while (tok && count < maxCount) {
     while (*tok == ' ') tok++;
+    char *te = tok + strlen(tok);
+    while (te > tok && te[-1] == ' ') *--te = 0;
     uint8_t code; bool isMod;
     if (keyByName(String(tok), code, isMod)) codes[count++] = code;
     else { out("unknown key: "); outln(tok); return false; }
@@ -381,9 +383,18 @@ static void handleCommand(char *line) {
   else if (!strcmp(line,"TYPE")==0) { if (arg) { typeSmartText(arg, 2); outln("ok"); } else outln("usage: type <text>"); }
   else if (!strcmp(line,"TYPED")==0) {
     if (!arg) { outln("usage: typed <text> [delay]"); return; }
-    char *sp = strchr(arg, ' ');
     int delayMs = 12;
-    if (sp) { *sp++=0; delayMs = constrain(atoi(sp),0,200); }
+    // delay — только ПОСЛЕДНИЙ токен и только если это число 1..200:
+    // "typed hello world 12" -> text="hello world", delay=12
+    // "typed call 911"       -> 911>200, печатается целиком
+    char *last = strrchr(arg, ' ');
+    if (last && last > arg) {
+      char *tail = last + 1;
+      int v = atoi(tail);
+      bool num = v > 0 && v <= 200;
+      for (char *q = tail; num && *q; q++) if (!isdigit((unsigned char)*q)) num = false;
+      if (num) { *last = 0; while (last > arg && last[-1] == ' ') *--last = 0; delayMs = v; }
+    }
     typeSmartText(arg, delayMs);
     outln("ok");
   }
@@ -473,7 +484,13 @@ static void handleCommand(char *line) {
     int dx=0,dy=0,steps=10;
     if (arg && sscanf(arg,"%d %d %d",&dx,&dy,&steps)==3) {
       steps = constrain(steps,1,100);
-      for (int i=0;i<steps;i++) { moveMouse(dx/steps,dy/steps); delay(12); }
+      int sx = 0, sy = 0;
+      for (int i=0;i<steps;i++) {
+        int tx = (int)((int64_t)dx * (i + 1) / steps);
+        int ty = (int)((int64_t)dy * (i + 1) / steps);
+        moveMouse(tx - sx, ty - sy); sx = tx; sy = ty;
+        delay(12);
+      }
       outln("ok");
     } else outln("usage: move_smooth <dx> <dy> <steps>");
   }
@@ -484,10 +501,11 @@ static void handleCommand(char *line) {
   else if (!strcmp(line,"SCROLL")==0) { Mouse.move(0,0,(int8_t)constrain(arg?atoi(arg):0,-127,127)); outln("ok"); }
   else if (!strcmp(line,"DRAG")==0) {
     int dx=0,dy=0; char btn[8]={0};
-    if (arg && sscanf(arg,"%d %d %7s",&dx,&dy,btn)==3) {
-      Mouse.press(mouseButton(btn));
+    int got = arg ? sscanf(arg,"%d %d %7s",&dx,&dy,btn) : 0;
+    if (got >= 2) {
+      Mouse.press(mouseButton(btn[0] ? btn : "l"));
       for (int i=0;i<12;i++) { moveMouse(dx/12,dy/12); delay(12); }
-      Mouse.release(mouseButton(btn));
+      Mouse.release(mouseButton(btn[0] ? btn : "l"));
       outln("ok");
     } else outln("usage: drag <dx> <dy> [l|r|m]");
   }
@@ -711,7 +729,7 @@ static void webSocketEvent(uint8_t num, WStype_t type, uint8_t *payload, size_t 
       if (!(p = jsonKey(msgBuf, "cmd")) || !jsonStr(p, cmd, sizeof(cmd))) return;
       jsonNum(jsonKey(msgBuf, "id"), idb, sizeof(idb));
 
-      char line[600] = {0};
+      char line[1200] = {0};
       strlcpy(line, cmd, sizeof(line));
       if ((p = jsonKey(msgBuf, "args")) && *p == '[') {
         p++;
@@ -824,12 +842,14 @@ static void bleSetup() {
 
 static unsigned long lastBeaconMs = 0;
 static void sendBeacon() {
-  String j = "{\"type\":\"esp32-hid\",\"name\":\"ESP32-S3\",\"ip\":\"";
-  j += WiFi.softAPIP().toString() + "\",\"port\":" + String(WS_PORT) + "}";
+  static char b[160];
+  int n = snprintf(b, sizeof(b),
+    "{\"type\":\"esp32-hid\",\"name\":\"ESP32-S3\",\"ip\":\"%s\",\"port\":%d}",
+    WiFi.softAPIP().toString().c_str(), WS_PORT);
   const char *bcasts[] = {"255.255.255.255", "192.168.4.255"};
   for (int i = 0; i < 2; i++) {
     udp.beginPacket(IPAddress(bcasts[i]), UDP_PORT);
-    udp.write((const uint8_t*)j.c_str(), j.length());
+    udp.write((const uint8_t*)b, (size_t)n);
     udp.endPacket();
   }
 }
@@ -881,7 +901,7 @@ static void handleX() {
   else if (httpServer.hasArg("plain")) c = httpServer.arg("plain");
   else c = httpServer.arg("body");
   if (!c.length()) { httpServer.send(400, "text/plain", "usage: /x?c=press+ctrl%2Bc"); return; }
-  char buf[700];
+  char buf[1200];
   strlcpy(buf, c.c_str(), sizeof(buf));
   replyClear();
   handleCommand(buf);
@@ -912,8 +932,8 @@ input{width:100%;max-width:560px;margin-top:10px;padding:12px;border-radius:10px
 <button onclick="send('press WIN+D')">WIN+D</button><button onclick="send('press CTRL+SHIFT+ESC')">ДИСП.ТК</button><button onclick="send('layout toggle')">РАСКЛАДКА</button><button onclick="send('panic')">PANIC</button>
 </div>
 <input id=txt placeholder="Текст для печати на ПК…">
-<div class=row><button style="flex:1" onclick="send('type '+encodeURIComponent(document.getElementById('txt').value))">ПЕЧАТЬ</button>
-<button style="flex:1" onclick="send('typed '+encodeURIComponent(document.getElementById('txt').value)+' 12')">ПЛАВНО</button></div>
+<div class=row><button style="flex:1" onclick="send('type '+document.getElementById('txt').value)">ПЕЧАТЬ</button>
+<button style="flex:1" onclick="send('typed '+document.getElementById('txt').value+' 12')">ПЛАВНО</button></div>
 <div id=log></div>
 <script>
 var pad=document.getElementById('pad'),log=document.getElementById('log');
@@ -973,6 +993,7 @@ static void sdSetup() {
 
 void setup() {
   Serial.begin(115200);
+  Serial.setTxTimeoutMs(50);   // echo не должен вешать loop, если хост не читает порт
   Keyboard.begin();
   Mouse.begin();
   Consumer.begin();
@@ -1027,7 +1048,7 @@ void setup() {
 // ---------------------------------------------------------------- serial
 // Те же команды, что и по BLE/WS — отладка по USB-кабелю (115200).
 
-static char serBuf[600];
+static char serBuf[1200];
 static size_t serLen = 0;
 
 // Проверка AT-расписания раз в минуту
@@ -1079,9 +1100,11 @@ void loop() {
 
   if (bleCmdPending) {
     bleCmdPending = false;
-    Serial.print("[BLE] > "); Serial.println(bleCmdBuf);
+    char tmp[600];
+    strlcpy(tmp, bleCmdBuf, sizeof(tmp));   // копия: BLE-задача может перезаписать буфер
+    Serial.print("[BLE] > "); Serial.println(tmp);
     replyClear();
-    handleCommand(bleCmdBuf);
+    handleCommand(tmp);
     bleSendReply();
   }
   if (millis() - lastBeaconMs > 1000) {

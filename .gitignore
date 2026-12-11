@@ -11,3 +11,8 @@ Desktop.ini
 
 # версии-снапшоты (бинарники)
 versions/
+
+# ESP-IDF / PlatformIO
+espidf/.pio/
+espidf/managed_components/
+espidf/sdkconfig.esp32*
