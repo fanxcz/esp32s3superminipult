@@ -10,17 +10,6 @@
 ![app](https://img.shields.io/badge/Android-8.0%2B-green)
 ![license](https://img.shields.io/badge/license-MIT-lightgrey)
 
-## Скриншоты
-
-<p align="center">
-  <img src="docs/app.png" width="280" alt="Приложение PULT">
-  &nbsp;&nbsp;
-  <img src="docs/web.png" width="640" alt="Веб-пульт">
-</p>
-
-*Приложение для Android (слева) и веб-пульт в браузере (справа) —
-плату не нужно настраивать, всё работает из коробки.*
-
 ## Возможности
 
 ### Приложение (Android)
