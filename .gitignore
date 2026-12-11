@@ -1,0 +1,13 @@
+# build outputs
+fw_build*/
+apk/build/
+apk/pult-esp.apk
+apk/*.idsig
+pio/.pio/
+
+# OS
+Thumbs.db
+Desktop.ini
+
+# версии-снапшоты (бинарники)
+versions/

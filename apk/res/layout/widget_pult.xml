@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:background="#FF0D1420"
+    android:padding="4dp">
+
+    <Button android:id="@+id/w_lmb"  android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="ЛКМ" android:textSize="12sp" android:background="#FF3A4650" android:textColor="#FFDDDDDD" />
+    <Button android:id="@+id/w_rmb"  android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="ПКМ" android:textSize="12sp" android:background="#FF3A4650" android:textColor="#FFDDDDDD" />
+    <Button android:id="@+id/w_lock" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="WIN+L" android:textSize="12sp" android:background="#FF6A5A8E" android:textColor="#FFEEEEEE" />
+    <Button android:id="@+id/w_panic" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="PANIC" android:textSize="12sp" android:background="#FF8C3A3A" android:textColor="#FFEEEEEE" />
+</LinearLayout>
