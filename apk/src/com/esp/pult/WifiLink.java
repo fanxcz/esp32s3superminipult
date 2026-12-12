@@ -5,7 +5,6 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import java.io.IOException;
 import java.net.Socket;
-import java.util.concurrent.LinkedBlockingDeque;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONObject;
 
@@ -14,12 +13,17 @@ final class WifiLink implements Link {
     private final String host;
     private final int port;
     private final Listener listener;
-    private final LinkedBlockingDeque<Command> queue = new LinkedBlockingDeque<>(32);
+    private final CommandQueue queue = new CommandQueue(32);
     private final Thread worker = new Thread(this::run, "esp-websocket");
     private volatile Socket socket;
     private volatile boolean closed;
     private volatile boolean ready;
 
+    volatile Network network;
+    volatile boolean authorized;
+    private boolean fast;
+    private int sequence;
+    String pin="";
     WifiLink(ConnectivityManager networks, String host, int port, Listener listener) {
         this.networks = networks;
         this.host = host;
@@ -31,19 +35,14 @@ final class WifiLink implements Link {
 
     @Override public String send(Command command) {
         if (!ready || closed) return "Wi-Fi: соединение ещё не готово";
-        if (command.name.equals("panic")) {
-            queue.clear();
-            queue.offerFirst(command);
-            return null;
-        }
-        if (command.isMotion() && queue.size() >= 3) return "Wi-Fi: очередь движения заполнена";
-        return queue.offerLast(command) ? null : "Wi-Fi: очередь заполнена";
+        return queue.offer(command) ? null : "Wi-Fi: очередь заполнена";
     }
 
     private Socket openSocket() throws IOException {
         for (Network network : networks.getAllNetworks()) {
             NetworkCapabilities caps = networks.getNetworkCapabilities(network);
             if (caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                this.network=network;
                 return network.getSocketFactory().createSocket();
             }
         }
@@ -58,11 +57,23 @@ final class WifiLink implements Link {
             WebSocket ws = new WebSocket(candidate, host, port);
             int id = 1;
             Command ping = new Command("ping");
-            Command.checkStatus(exchange(ws, new Command("status"), id++));
+            String status=exchange(ws,new Command("status"),id++);
+            if(status.trim().equals("err: PIN")){
+                if(pin.isEmpty()||network==null)throw new IOException("Проверьте Wi-Fi и PIN в разделе Плата");
+                if(!exchange(ws,new Command("auth",pin),id++).trim().equals("ok")){
+                    Thread.sleep(1650);
+                    if(closed||!exchange(ws,new Command("auth",pin),id++).trim().equals("ok"))
+                        throw new IOException("Проверьте PIN в разделе Плата");
+                }
+                authorized=true;
+                status=exchange(ws,new Command("status"),id++);
+            }
+            Command.checkStatus(status);
+            fast=status.contains("proto=3");
             ready = true;
             listener.state("Wi-Fi · " + host + ":" + port, true, false);
             while (!closed) {
-                Command command = queue.pollFirst(4, TimeUnit.SECONDS);
+                Command command = queue.poll(4000);
                 if (command == null) command = ping;
                 long start = System.nanoTime();
                 String reply = exchange(ws, command, id++);
@@ -78,7 +89,12 @@ final class WifiLink implements Link {
     }
 
     private String exchange(WebSocket ws, Command command, int id) throws Exception {
-        ws.sendText(command.json(id).toString());
+        byte[] packet=fast ? MotionPacket.make(command.name,command.args,sequence) : null;
+        if(packet!=null){
+            id=sequence;
+            sequence=(sequence+1)&65535;
+            ws.frame(2,packet);
+        }else ws.sendText(command.json(id).toString());
         for (int count = 0; count < 16; count++) {
             JSONObject message = new JSONObject(ws.readText());
             if (message.optInt("id", -1) == id) return message.optString("reply");

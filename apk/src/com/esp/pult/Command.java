@@ -8,6 +8,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 final class Command {
+    final long created=System.nanoTime();
     final String name;
     final String[] args;
 
@@ -32,7 +33,7 @@ final class Command {
         String[] parts = line.trim().split("\\s+", 2);
         String name = parts[0].toLowerCase(Locale.ROOT);
         if (parts.length == 1) return new Command(name);
-        if (name.equals("move") || name.equals("move_smooth") || name.equals("drag")
+        if (name.equals("move") || name.equals("game") || name.equals("move_smooth") || name.equals("drag")
                 || name.equals("typed") || name.equals("at") || name.equals("setnet")
                 || name.equals("settime") || name.equals("sdwrite")) {
             int limit = name.equals("sdwrite") ? 2 : name.equals("at") ? 2 : 8;
@@ -66,5 +67,23 @@ final class Command {
 
     String raw() { return args.length == 0 ? name : name + " " + String.join(" ", args); }
     byte[] bytes() { return raw().getBytes(StandardCharsets.UTF_8); }
+    Command mergeMotion(Command next) {
+        if (!isMotion() || !name.equals(next.name) || args.length != next.args.length) return null;
+        int expected = name.equals("move") ? 2 : 1;
+        if (args.length != expected) return null;
+        String[] result = new String[expected];
+        int limit = name.equals("move") ? 4096 : 127;
+        for (int i = 0; i < expected; i++) {
+            try {
+                long sum = (long) Integer.parseInt(args[i]) + Integer.parseInt(next.args[i]);
+                if (sum < -limit || sum > limit) return null;
+                result[i] = Long.toString(sum);
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return new Command(name, result);
+    }
+
     boolean isMotion() { return name.equals("move") || name.equals("scroll"); }
 }

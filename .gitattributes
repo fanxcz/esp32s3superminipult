@@ -1,1 +1,5 @@
 *.bat text eol=crlf
+
+*.bin binary
+*.apk binary
+*.zip binary

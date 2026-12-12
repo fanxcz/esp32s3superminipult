@@ -1,7 +1,8 @@
 param(
     [ValidateSet('auto', 'apk', 'install', 'all', 'firmware', 'flash')]
     [string]$Mode = 'auto',
-    [string]$UploadPort = ''
+    [string]$UploadPort = '',
+    [string]$Layout = ''
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
@@ -102,6 +103,7 @@ function Build-Apk {
     $env:JAVA_HOME = Find-Jdk
     $sdk = Find-Sdk
     Install-SdkPackages $sdk -NeedAdb:($Mode -eq 'auto' -or $Mode -eq 'install')
+    $assets = if ($Mode -eq 'all') { Join-Path $dist 'firmware' } else { Join-Path $root 'firmware\prebuilt' }
     $apkRoot = Join-Path $root 'apk'
     $bt = Join-Path $sdk 'build-tools\34.0.0'
     $androidJar = Join-Path $sdk 'platforms\android-34\android.jar'
@@ -114,7 +116,7 @@ function Build-Apk {
     $base = Join-Path $stage 'base.apk'
     $aligned = Join-Path $stage 'aligned.apk'
     $signed = Join-Path $stage 'signed.apk'
-    $output = Join-Path $dist 'Pult-ESP32-v2.apk'
+    $output = Join-Path $dist 'Pult-ESP32-v3.4.apk'
     $keystore = Join-Path $root 'signing\debug.jks'
     if (-not (Test-Path -LiteralPath $keystore)) {
         $signing = Join-Path $tools 'development-signing'
@@ -132,7 +134,7 @@ function Build-Apk {
         Write-Host '[1/5] Android resources'
         Invoke-Tool (Join-Path $bt 'aapt2.exe') @('compile', '--dir', (Join-Path $apkRoot 'res'), '-o', $resources)
         Invoke-Tool (Join-Path $bt 'aapt2.exe') @('link', '-I', $androidJar, '--manifest',
-            (Join-Path $apkRoot 'AndroidManifest.xml'), '--java', $generated, '-o', $base, $resources)
+            (Join-Path $apkRoot 'AndroidManifest.xml'), '--java', $generated, '-A', $assets, '-o', $base, $resources)
         Write-Host '[2/5] Java'
         $sources = @(Get-ChildItem -LiteralPath (Join-Path $apkRoot 'src'), $generated -Recurse -Filter '*.java' |
             ForEach-Object { $_.FullName })
@@ -208,7 +210,7 @@ function Build-Firmware {
         if (-not $coreReady) { Invoke-Tool $cli @('core', 'install', "esp32:esp32@$core") }
         if (-not $libReady) { Invoke-Tool $cli @('lib', 'install', 'WebSockets@2.7.2') }
     }
-    $fqbn = 'esp32:esp32:esp32s3:USBMode=default,CDCOnBoot=cdc,UploadMode=cdc,PSRAM=opi,FlashSize=4M,PartitionScheme=min_spiffs'
+    $fqbn = 'esp32:esp32:esp32s3:USBMode=default,CDCOnBoot=default,UploadMode=cdc,PSRAM=disabled,FlashSize=4M,PartitionScheme=min_spiffs'
     $sketch = Join-Path $root 'firmware\esp32_hid'
     $output = Join-Path $dist 'firmware'
     $stage = Join-Path $dist ('.firmware-' + [Guid]::NewGuid().ToString('N'))
@@ -247,18 +249,94 @@ function Flash-Firmware {
         $cli = Get-ChildItem -LiteralPath $flashTool -Recurse -Filter 'esptool.exe' | Select-Object -First 1
     }
     if (-not $cli) { throw 'esptool.exe is missing after setup.' }
+    if (-not $Layout) {
+        $Layout = (Read-Host 'Choose FULL (651.5 KiB with OTA) or STORAGE (2 MiB, USB updates only)').Trim().ToUpperInvariant()
+    }
+    if ($Layout -notin @('FULL','STORAGE')) {throw 'Cancelled'}
     $bins = @($files | ForEach-Object { Join-Path $images $_ })
-    Invoke-Tool $cli.FullName @('--chip', 'esp32s3', '--port', $UploadPort, '--baud', '460800',
-        '--before', 'default-reset', '--after', 'hard-reset', 'write-flash',
-        '--flash-mode', 'keep', '--flash-freq', 'keep', '--flash-size', 'keep',
-        '0x0', $bins[0], '0x8000', $bins[1], '0xe000', $bins[2], '0x10000', $bins[3])
-    Write-Host "Firmware installed on $UploadPort." -ForegroundColor Green
+    $bins[1] = Join-Path $root "layouts\$Layout.bin"
+    if ((Get-Item -LiteralPath $bins[3]).Length -gt 0x190000) {throw 'Application too large for 1600 KiB partition'}
+    $table = [IO.File]::ReadAllBytes($bins[1])
+    if ($table.Length -ne 3072) {throw 'Bad layout file'}
+    $backupFolder = Join-Path $root 'backups'
+    New-Item -ItemType Directory -Force $backupFolder | Out-Null
+    $backup = Join-Path $backupFolder ("ESP32S3-{0}-{1}.bin" -f (Get-Date -Format yyyyMMdd-HHmmss),[Guid]::NewGuid().ToString('N').Substring(0,6))
+    Write-Host "Step 1: saving a private 4 MiB backup to $backup"
+    $baseArgs = @('--chip','esp32s3','--port',$UploadPort,'--baud','115200','--before','no-reset')
+    $parts = $backup + '.parts'
+    New-Item -ItemType Directory -Path $parts | Out-Null
+    $rom = $false
+    $size = 262144
+    for ($i=0; $i -lt 16; $i++) {
+        $rom = $false
+        $offset = $i * $size
+        $chunk = Join-Path $parts ("{0:D2}.bin" -f $i)
+        $ok = $false
+        for ($attempt=1; $attempt -le 3; $attempt++) {
+            Write-Host ("Backup {0}/16 at 0x{1:X6}, attempt {2}, ROM={3}" -f ($i+1),$offset,$attempt,$rom)
+            $options = if ($rom) { @('--no-stub','--after','no-reset') } else { @('--after','no-reset-stub') }
+            $readArgs = $baseArgs + $options + @('read-flash','--flash-size','4MB',"$offset","$size",$chunk)
+            & $cli.FullName @readArgs
+            if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $chunk) -and (Get-Item -LiteralPath $chunk).Length -eq $size) {
+                $ok=$true
+                break
+            }
+            if (Test-Path -LiteralPath $chunk) {Remove-Item -LiteralPath $chunk -Force}
+            if ($attempt -lt 3) {
+                Write-Host "Previous blocks saved. Hold BOOT, tap RESET and release BOOT on the SAME board." -ForegroundColor Yellow
+                Write-Host "No RESET? Reconnect this board while holding BOOT, then release BOOT."
+                $answer = Read-Host "After $UploadPort reappears press Enter to retry in slow ROM mode, or type Q to quit"
+                if ($answer -eq 'Q') {throw 'Cancelled before writing.'}
+                $rom=$true
+            }
+        }
+        if (-not $ok) {throw "Backup failed at block $($i+1). No flash writes performed."}
+    }
+    $stream=[IO.File]::Open($backup+'.partial',[IO.FileMode]::CreateNew,[IO.FileAccess]::Write)
+    try {
+        for ($j=0; $j -lt 16; $j++){
+            $data=[IO.File]::ReadAllBytes((Join-Path $parts ("{0:D2}.bin" -f $j)))
+            if ($data.Length -ne $size) {throw 'Incomplete block. No flash writes performed.'}
+            $stream.Write($data,0,$data.Length)
+        }
+    } finally { $stream.Dispose() }
+    Invoke-Tool $cli.FullName ($baseArgs + @('--after','no-reset','verify-flash','0x0',($backup+'.partial')))
+    [IO.File]::Move($backup+'.partial',$backup)
+    Write-Host 'Backup complete: 16/16. Keep this file private.' -ForegroundColor Green
+    $old = [IO.File]::ReadAllBytes($backup)
+    if ($old.Length -ne 4194304) {throw 'Backup incomplete. Flash was not modified.'}
+    $same = $true
+    for ($i=0; $i -lt $table.Length; $i++) {
+        if ($old[0x8000+$i] -ne $table[$i]) { $same = $false; break }
+    }
+    $extra = @()
+    if (-not $same) {
+        Write-Host "New layout $Layout will ERASE the internal PULT drive and replace the old firmware." -ForegroundColor Yellow
+        if ((Read-Host 'Type ERASE to continue or press Enter to cancel') -cne 'ERASE') {throw 'No changes made'}
+        $blank = Join-Path $dist "$Layout.blank"
+        $length = if ($Layout -eq 'STORAGE') {0x250000} else {0xc0000}
+        $start = if ($Layout -eq 'STORAGE') {'0x1a0000'} else {'0x330000'}
+        $block = [byte[]](@(255) * 4096)
+        $file = [IO.File]::Create($blank)
+        try {
+            for ($n=0; $n -lt $length; $n+=4096) { $file.Write($block,0,4096) }
+        } finally { $file.Dispose() }
+        $extra = @($start,$blank)
+    } else {Write-Host 'Same layout: preserving PULT data.'}
+    Write-Host 'Step 2: On the SAME board hold BOOT, tap RESET and release BOOT again.'
+    Write-Host 'No RESET? Reconnect this board with BOOT held, then release BOOT.'
+    [void](Read-Host "After the same port $UploadPort reappears press Enter. If it changed, cancel with Ctrl+C")
+    $writeArgs = $baseArgs + @('--after','hard-reset','write-flash',
+        '--flash-mode','keep','--flash-freq','keep','--flash-size','keep',
+        '0x0',$bins[0],'0x8000',$bins[1],'0xe000',$bins[2],'0x10000',$bins[3]) + $extra
+    Invoke-Tool $cli.FullName $writeArgs
+    Write-Host "Installed $Layout on $UploadPort. Reconnect USB without BOOT." -ForegroundColor Green
 }
 
 try {
     New-Item -ItemType Directory -Force $dist, $tools | Out-Null
-    if ($Mode -in @('auto', 'apk', 'install', 'all')) { Build-Apk }
     if ($Mode -in @('firmware', 'all')) { Build-Firmware }
+    if ($Mode -in @('auto', 'apk', 'install', 'all')) { Build-Apk }
     if ($Mode -eq 'flash') { Flash-Firmware }
     exit 0
 } catch {

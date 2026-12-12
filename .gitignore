@@ -21,3 +21,12 @@ espidf/sdkconfig.esp32*
 /signing/*.jks
 
 /firmware/esp32_hid/build/
+
+/backups/
+*.jks
+*.keystore
+*.idsig
+*.partial
+*.bin.parts/
+*.pem
+*.key

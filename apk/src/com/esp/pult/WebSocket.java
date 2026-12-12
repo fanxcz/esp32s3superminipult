@@ -70,7 +70,7 @@ final class WebSocket {
         frame(1, text.getBytes(StandardCharsets.UTF_8));
     }
 
-    private void frame(int opcode, byte[] payload) throws IOException {
+    void frame(int opcode, byte[] payload) throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream(payload.length + 8);
         bytes.write(0x80 | opcode);
         if (payload.length < 126) {

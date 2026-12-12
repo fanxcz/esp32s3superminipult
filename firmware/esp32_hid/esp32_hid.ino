@@ -16,8 +16,15 @@
 */
 
 #include "USB.h"
+#include "USBHIDGamepad.h"
+#include <Update.h>
+#include "esp_ota_ops.h"
+static char imageHash[65]={};
+#include "USBCDC.h"
 #include "USBHIDKeyboard.h"
 #include "USBHIDMouse.h"
+#include "RelativeMouse.h"
+#include "MouseCommands.h"
 #include "USBHIDConsumerControl.h"
 #include <WiFi.h>
 #include <WiFiUdp.h>
@@ -25,6 +32,8 @@
 #include <BLE.h>
 #include "esp_wifi.h"
 #include "esp_task_wdt.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/portmacro.h"
 #include <WebServer.h>
 #include <Preferences.h>
 #include <SPI.h>
@@ -41,21 +50,40 @@ static const uint16_t UDP_PORT = 8767;
 // SD-карта (SPI): CS=10 SCK=12 MOSI=11 MISO=13
 static const int SD_CS = 10, SD_SCK = 12, SD_MOSI = 11, SD_MISO = 13;
 static bool sdReady = false;
+#include "Drive.h"
 
 WebServer httpServer(80);
 Preferences prefs;
 
+RelativeMouse Mouse;  // First: configure the shared HID interface for report protocol.
 USBHIDKeyboard Keyboard;
-USBHIDMouse Mouse;
+USBHIDGamepad Game;
+static bool rgbEnabled;
+static String pinCode;
+static bool unlocked[256]={};
+static uint32_t lastTry,gameTime,frames,missing;
+static bool gameLive;
+static uint16_t sequenceId[256];
+static bool sequenced[256];
+static void neutral(){
+  gameLive=!Game.send(0,0,0,0,0,0,0,0);
+  gameTime=millis();
+}
 USBHIDConsumerControl Consumer;
 WebSocketsServer webSocket = WebSocketsServer(WS_PORT);
 WiFiUDP udp;
+#if ARDUINO_USB_CDC_ON_BOOT
+#define Console Serial
+#else
+static USBCDC Console(0);
+#endif
+
 
 static char wsReply[2048];
 static size_t wsReplyLen = 0;
-// echo ответов в USB-Serial: по умолчанию выкл — иначе Serial.print
+// echo ответов в USB-Serial: по умолчанию выкл — иначе Console.print
 // может заблокироваться, если ПК не читает порт, и уронить HID-команды.
-// Включается командой ECHO ON или автоматически при вводе в Serial.
+// Включается командой ECHO ON или автоматически при вводе в Console.
 static bool serEcho = false;
 
 // ---------------------------------------------------------------- утилиты
@@ -67,7 +95,7 @@ static void out(const char *s) {
     wsReplyLen += n;
     wsReply[wsReplyLen] = 0;
   }
-  if (serEcho) Serial.print(s);
+  if (serEcho) Console.print(s);
 }
 static void outln(const char *s) { out(s); out("\n"); }
 static void replyClear() { wsReply[0] = 0; wsReplyLen = 0; }
@@ -258,17 +286,6 @@ static void typeSmartText(const char *s, int delayMs) {
   }
 }
 
-static void moveMouse(int dx, int dy) {
-  while (dx != 0 || dy != 0) {
-    int8_t sx = (int8_t)constrain(dx, -127, 127);
-    int8_t sy = (int8_t)constrain(dy, -127, 127);
-    Mouse.move(sx, sy, 0);
-    dx -= sx;
-    dy -= sy;
-    delay(1);
-  }
-}
-
 static bool keyByName(const String &raw, uint8_t &code, bool &isModifier) {
   String n = raw; n.toUpperCase(); isModifier = false;
   if (n=="CTRL"||n=="CONTROL") { code=KEY_LEFT_CTRL;  isModifier=true; return true; }
@@ -294,6 +311,11 @@ static bool keyByName(const String &raw, uint8_t &code, bool &isModifier) {
   if (n=="PRINTSCREEN"||n=="PRTSC"||n=="PRTSCR"||n=="PRINT") { code=KEY_PRINT_SCREEN; return true; }
   if (n=="SCROLLLOCK"||n=="SCRLOCK") { code=KEY_SCROLL_LOCK; return true; }
   if (n=="PAUSE"||n=="BREAK")  { code=KEY_PAUSE; return true; }
+  if(n.length()==3 && n.startsWith("KP") && isdigit(n[2])){code=n[2]=='0'?KEY_KP_0:KEY_KP_1+n[2]-'1';return true;}
+  if(n=="KPDOT"){code=KEY_KP_DOT;return true;}
+  if(n=="KPENTER"){code=KEY_KP_ENTER;return true;}
+  if(n=="KPPLUS"){code=KEY_KP_PLUS;return true;}
+  if(n=="KPMINUS"){code=KEY_KP_MINUS;return true;}
   if (n=="NUMLOCK"||n=="NUMLCK") { code=KEY_NUM_LOCK; return true; }
   if (n=="MENU"||n=="APPS")    { code=KEY_MENU; return true; }
   if (n.length()>=2 && n[0]=='F') {
@@ -319,34 +341,49 @@ static void tapConsumer(uint16_t usage) {
   Consumer.release();
 }
 
-static bool parseCombo(char *combo, uint8_t *codes, int maxCount, int &count) {
+static bool parseCombo(const char *combo, uint8_t *codes, int maxCount, int &count) {
+  char buffer[96];
+  if (!combo || strlen(combo) >= sizeof(buffer)) {
+    outln("err: key combination too long");
+    return false;
+  }
+  strlcpy(buffer, combo, sizeof(buffer));
   count = 0;
-  char *tok = strtok(combo, "+");
-  while (tok && count < maxCount) {
-    while (*tok == ' ') tok++;
-    char *te = tok + strlen(tok);
-    while (te > tok && te[-1] == ' ') *--te = 0;
-    uint8_t code; bool isMod;
-    if (keyByName(String(tok), code, isMod)) codes[count++] = code;
-    else { out("unknown key: "); outln(tok); return false; }
-    tok = strtok(nullptr, "+");
+  for (char *token = buffer; token;) {
+    char *next = strchr(token, '+');
+    if (next) *next++ = 0;
+    while (*token == ' ' || *token == '\t') ++token;
+    char *end = token + strlen(token);
+    while (end > token && (end[-1] == ' ' || end[-1] == '\t')) *--end = 0;
+    if (!*token || count == maxCount) {
+      outln("err: invalid key combination");
+      return false;
+    }
+    uint8_t code;
+    bool modifier;
+    if (!keyByName(String(token), code, modifier)) {
+      out("unknown key: "); outln(token);
+      return false;
+    }
+    codes[count++] = code;
+    token = next;
   }
   return count > 0;
 }
 
-static void pressCombo(char *combo) {
+static void pressCombo(const char *combo) {
   uint8_t codes[10]; int count = 0;
   if (!parseCombo(combo, codes, 10, count)) return;
   for (int i=0;i<count-1;i++) Keyboard.press(codes[i]);
-  delay(10);
+  delay(12);
   Keyboard.press(codes[count-1]);
-  delay(10);
+  delay(25);
   Keyboard.release(codes[count-1]);
   for (int i=count-2;i>=0;i--) Keyboard.release(codes[i]);
   outln("ok");
 }
 
-static void holdCombo(char *combo, bool down) {
+static void holdCombo(const char *combo, bool down) {
   uint8_t codes[10]; int count = 0;
   if (!parseCombo(combo, codes, 10, count)) return;
   if (down) for (int i=0;i<count;i++) Keyboard.press(codes[i]);
@@ -354,15 +391,23 @@ static void holdCombo(char *combo, bool down) {
   outln("ok");
 }
 
-static uint8_t mouseButton(const char *name) {
-  if (!name) return MOUSE_LEFT;
-  String n(name); n.toUpperCase();
-  if (n=="R"||n=="RIGHT") return MOUSE_RIGHT;
-  if (n=="M"||n=="MIDDLE") return MOUSE_MIDDLE;
-  return MOUSE_LEFT;
-}
-
 // ---------------------------------------------------------------- команды
+
+static uint32_t lastPointerInput = 0;
+
+static bool needsUsbHost(const char *command) {
+  static const char *const names[] = {
+    "TYPE", "TYPED", "LAYOUT", "PRESS", "KEY", "KEYDOWN", "HOLD",
+    "MOVE", "MOVE_SMOOTH", "CLICK", "DCLICK", "DOWN", "SCROLL", "DRAG",
+    "VOLUP", "VOLDOWN", "MUTE", "PLAY", "PLAYPAUSE", "PAUSE", "NEXT", "PREV",
+    "STOPMEDIA", "BRIGHTNESS_UP", "BRIGHTNESS_DOWN",
+    "LOCK", "DESKTOP", "TASKMGR", "ALT_TAB", "PASTE", "OPEN"
+  };
+  for (const char *name : names) {
+    if (!strcmp(command, name)) return true;
+  }
+  return false;
+}
 
 static void handleCommand(char *line) {
   while (*line==' '||*line=='\t') line++;
@@ -372,6 +417,41 @@ static void handleCommand(char *line) {
   char *arg = strchr(line, ' ');
   if (arg) { *arg++=0; while (*arg==' ') arg++; }
   for (char *p = line; *p; p++) *p = (char)toupper((unsigned char)*p); // команда -> UPPER, arg сохраняет регистр
+
+  if (!USB && needsUsbHost(line)) {
+    outln("err: usb host");
+    return;
+  }
+
+  if(!strcmp(line,"GAME")){
+    const char *q=arg; int a[5];
+    for(int i=0;i<5;i++){
+      if(!MouseCommands::integer(q,a[i]) || a[i]<(i==4?0:-127) || a[i]>(i==4?65535:127)){outln("err: game");return;}
+    }
+    if(*q){outln("err: game");return;}
+    gameTime=millis(); gameLive=true;
+    bool ok=USB && Game.send(a[0],a[1],a[2],a[3],0,0,0,a[4]);
+    if(ok)gameLive=a[0]||a[1]||a[2]||a[3]||a[4];
+    outln(ok?"ok":"err: game USB");return;
+  }
+  if(!strcmp(line,"PAN")){
+    int n;const char *q=arg;
+    if(!MouseCommands::integer(q,n)||*q){outln("err: pan");return;}
+    outln(Mouse.pan(MouseCommands::clamp(n,-127,127))?"ok":"err: usb mouse report");return;
+  }
+  if (const char *reply = MouseCommands::run(Mouse, [](unsigned ms) { delay(ms); }, line, arg)) {
+    if (!strcmp(reply, "ok")) lastPointerInput = millis();
+    outln(reply);
+    return;
+  }
+  if (!strcmp(line, "MOUSE_DIAG")) {
+    char report[128];
+    snprintf(report, sizeof(report), "USB=%s HID=%s mouse_sent=%lu mouse_errors=%lu FW=3.3",
+             USB ? "connected" : "disconnected", Mouse.ready() ? "ready" : "waiting",
+             static_cast<unsigned long>(Mouse.sentCount()), static_cast<unsigned long>(Mouse.errorCount()));
+    outln(report);
+    return;
+  }
 
   if      (strcmp(line, "PING") == 0) outln("pong");
   else if (strcmp(line, "ECHO") == 0) {
@@ -475,48 +555,17 @@ static void handleCommand(char *line) {
   else if (strcmp(line, "KEYDOWN") == 0||strcmp(line, "HOLD") == 0) { if (arg) holdCombo(arg,true); else outln("usage: keydown CTRL"); }
   else if (strcmp(line, "KEYUP") == 0) { if (arg) holdCombo(arg,false); else outln("usage: keyup CTRL"); }
   else if (strcmp(line, "RELEASE") == 0) { Keyboard.releaseAll(); outln("ok"); }
-  else if (strcmp(line, "MOVE") == 0) {
-    int dx=0,dy=0;
-    if (arg && sscanf(arg,"%d %d",&dx,&dy)==2) { moveMouse(dx,dy); outln("ok"); }
-    else outln("usage: move <dx> <dy>");
-  }
-  else if (strcmp(line, "MOVE_SMOOTH") == 0) {
-    int dx=0,dy=0,steps=10;
-    if (arg && sscanf(arg,"%d %d %d",&dx,&dy,&steps)==3) {
-      steps = constrain(steps,1,100);
-      int sx = 0, sy = 0;
-      for (int i=0;i<steps;i++) {
-        int tx = (int)((int64_t)dx * (i + 1) / steps);
-        int ty = (int)((int64_t)dy * (i + 1) / steps);
-        moveMouse(tx - sx, ty - sy); sx = tx; sy = ty;
-        delay(12);
-      }
-      outln("ok");
-    } else outln("usage: move_smooth <dx> <dy> <steps>");
-  }
-  else if (strcmp(line, "CLICK") == 0) { Mouse.click(mouseButton(arg)); outln("ok"); }
-  else if (strcmp(line, "DCLICK") == 0) { Mouse.click(mouseButton(arg)); delay(40); Mouse.click(mouseButton(arg)); outln("ok"); }
-  else if (strcmp(line, "DOWN") == 0) { Mouse.press(mouseButton(arg)); outln("ok"); }
-  else if (strcmp(line, "UP") == 0) { Mouse.release(mouseButton(arg)); outln("ok"); }
-  else if (strcmp(line, "SCROLL") == 0) { Mouse.move(0,0,(int8_t)constrain(arg?atoi(arg):0,-127,127)); outln("ok"); }
-  else if (strcmp(line, "DRAG") == 0) {
-    int dx=0,dy=0; char btn[8]={0};
-    int got = arg ? sscanf(arg,"%d %d %7s",&dx,&dy,btn) : 0;
-    if (got >= 2) {
-      Mouse.press(mouseButton(btn[0] ? btn : "l"));
-      for (int i=0;i<12;i++) { moveMouse(dx/12,dy/12); delay(12); }
-      Mouse.release(mouseButton(btn[0] ? btn : "l"));
-      outln("ok");
-    } else outln("usage: drag <dx> <dy> [l|r|m]");
-  }
-  else if (strcmp(line, "PANIC") == 0) {
+  else if (!strcmp(line, "PANIC")) {
     Keyboard.releaseAll();
-    Mouse.release(MOUSE_LEFT|MOUSE_RIGHT|MOUSE_MIDDLE);
-    outln("ok");
+    neutral();
+    const bool mouseReleased = Mouse.release(MOUSE_ALL);
+    Consumer.release();
+    outln(mouseReleased ? "ok" : "err: usb mouse report");
   }
   else if (strcmp(line, "STATUS") == 0) {
     out("ssid="); out(g_ssid); out(" ip=");
     outln(WiFi.softAPIP().toString().c_str());
+    outln("proto=3");
     out("stations="); outln(String(WiFi.softAPgetStationNum()).c_str());
   }
   else if (strcmp(line, "VOLUP") == 0) { tapConsumer(CONSUMER_CONTROL_VOLUME_INCREMENT); outln("ok"); }
@@ -531,12 +580,23 @@ static void handleCommand(char *line) {
   else if (strcmp(line, "BRIGHTNESS_DOWN") == 0) { tapConsumer(CONSUMER_CONTROL_BRIGHTNESS_DECREMENT); outln("ok"); }
   else if (strcmp(line, "STATS") == 0) {
     String j = "{\"uptime_ms\":" + String(millis());
+    j += ",\"fw\":\"3.3\"";
+    j += ",\"frames\":" + String(frames) + ",\"gaps\":" + String(missing);
+    j += ",\"hid_sent\":" + String(Mouse.sentCount()) + ",\"hid_err\":" + String(Mouse.errorCount());
+    j += ",\"reset\":" + String((int)esp_reset_reason()) + ",\"slot\":\"" + String(esp_ota_get_running_partition()->label) + "\"";
+    j += ",\"pin_set\":" + String(pinCode.length()?1:0) + ",\"image\":\"" + String(imageHash) + "\"";
+    j += ",\"disk\":\"" + String(externalDisk?"microSD":"PULT") + "\",\"blocks\":" + String(sectors);
+    j += ",\"io_errors\":" + String(ioErrors) + ",\"ejected\":" + String(ejected?1:0);
+    j += ",\"ota_kib\":" + String(esp_partition_find_first(ESP_PARTITION_TYPE_APP,ESP_PARTITION_SUBTYPE_APP_OTA_1,nullptr)?esp_ota_get_running_partition()->size/1024:0);
+    j += USB ? ",\"usb\":true" : ",\"usb\":false";
     j += ",\"free_heap\":" + String(ESP.getFreeHeap());
     j += ",\"min_heap\":" + String(ESP.getMinFreeHeap());
     j += ",\"temp_c\":" + String(temperatureRead(), 1);
     j += ",\"clients\":" + String(webSocket.connectedClients());
     j += ",\"channel\":" + String(WiFi.channel());
-    j += ",\"rssi\":" + String(WiFi.RSSI());
+    wifi_sta_list_t clients{};
+    if(esp_wifi_ap_get_sta_list(&clients)==ESP_OK && clients.num==1)
+      j += ",\"rssi\":" + String(clients.sta[0].rssi);
     j += ",\"stations\":" + String(WiFi.softAPgetStationNum());
     j += ",\"ip\":\"" + WiFi.softAPIP().toString() + "\"}";
     outln(j.c_str());
@@ -545,7 +605,7 @@ static void handleCommand(char *line) {
   else if (strcmp(line, "DESKTOP") == 0) { pressCombo("WIN+D"); }
   else if (strcmp(line, "TASKMGR") == 0) { pressCombo("CTRL+SHIFT+ESC"); }
   else if (strcmp(line, "ALT_TAB") == 0) { pressCombo("ALT+TAB"); }
-  else if (strcmp(line, "PASTE") == 0) { pressCombo("CTRL+V"); outln("ok"); }
+  else if (strcmp(line, "PASTE") == 0) { pressCombo("CTRL+V"); }
   else if (strcmp(line, "OPEN") == 0) {
     if (arg) {
       pressCombo("WIN+R"); delay(350);
@@ -699,7 +759,25 @@ static void jsonNum(const char *p, char *dst, size_t cap) {
 
 static void webSocketEvent(uint8_t num, WStype_t type, uint8_t *payload, size_t length) {
   switch (type) {
+    case WStype_DISCONNECTED:
+      unlocked[num]=false;
+      return;
+    case WStype_BIN: {
+      if(!unlocked[num]||length!=7||payload[0]!=3)return;
+      uint16_t id=payload[1]|(payload[2]<<8);
+      int16_t x=payload[3]|(payload[4]<<8),y=payload[5]|(payload[6]<<8);
+      if(sequenced[num])missing+=uint16_t(id-sequenceId[num]-1);
+      sequenceId[num]=id; sequenced[num]=true; frames++;
+      char line[48],response[128];
+      snprintf(line,sizeof(line),"move %d %d",x,y);
+      replyClear();handleCommand(line);
+      if(wsReplyLen && wsReply[wsReplyLen-1]=='\n')wsReply[--wsReplyLen]=0;
+      snprintf(response,sizeof(response),"{\"id\":%u,\"reply\":\"%s\"}",id,wsReply);
+      webSocket.sendTXT(num,(uint8_t*)response,strlen(response));return;
+    }
     case WStype_CONNECTED: {
+      sequenced[num]=false;
+      unlocked[num]=!pinCode.length();
       char hello[96];
       snprintf(hello, sizeof(hello), "{\"event\":\"hello\",\"ssid\":\"%s\"}", g_ssid);
       webSocket.sendTXT(num, (uint8_t *)hello, strlen(hello));
@@ -738,14 +816,21 @@ static void webSocketEvent(uint8_t num, WStype_t type, uint8_t *payload, size_t 
           if (*p == ']' || !*p) break;
           if (*p == '"') {
             char ab[256];
-            jsonStr(p, ab, sizeof(ab));
+            p = jsonStr(p, ab, sizeof(ab));
             strlcat(line, " ", sizeof(line));
             strlcat(line, ab, sizeof(line));
           } else p++;
         }
       }
       replyClear();
-      handleCommand(line);
+      if(!unlocked[num]){
+        if(!strncmp(line,"auth ",5) && (!lastTry || millis()-lastTry>=1500)){
+          lastTry=millis();
+          unlocked[num]=pinCode.equals(line+5);
+        }
+        outln(unlocked[num]?"ok":"err: PIN");
+      } else if(!strncmp(line,"auth ",5))outln("ok");
+      else handleCommand(line);
 
       // ответ: {"id":N,"ok":true,"reply":"<escaped>"} — в статический буфер
       static char outBuf[2600];
@@ -790,7 +875,8 @@ static BLEServer bleServer;
 static BLECharacteristic bleTx;
 static volatile bool bleClientConnected = false;
 static char bleCmdBuf[600];
-static volatile bool bleCmdPending = false;
+static bool bleCmdPending = false;
+static portMUX_TYPE bleCmdLock = portMUX_INITIALIZER_UNLOCKED;
 
 static void bleSendReply() {
   if (!bleClientConnected) return;
@@ -806,11 +892,11 @@ static void bleSetup() {
   bleServer = BLE.createServer();
   bleServer.onConnect([](BLEServer &s, const BLEConnInfo &c) {
     bleClientConnected = true;
-    Serial.println("[BLE] client connected");
+    Console.println("[BLE] client connected");
   });
   bleServer.onDisconnect([](BLEServer &s, const BLEConnInfo &c, uint8_t r) {
     bleClientConnected = false;
-    Serial.println("[BLE] client disconnected");
+    Console.println("[BLE] client disconnected");
   });
   BLEService svc = bleServer.createService(BLEUUID("6e400001-b5a3-f393-e0a9-e50e24dcca9e"));
   BLECharacteristic rx = svc.createCharacteristic(
@@ -823,9 +909,13 @@ static void bleSetup() {
     if (!d || !len) return;
     String v((const char *)d, len);
     while (v.length() && (v[v.length()-1]=='\n' || v[v.length()-1]=='\r')) v.remove(v.length()-1);
-    if (!v.length() || bleCmdPending) return;
-    strlcpy(bleCmdBuf, v.c_str(), sizeof(bleCmdBuf));
-    bleCmdPending = true;
+    if (!v.length()) return;
+    portENTER_CRITICAL(&bleCmdLock);
+    if (!bleCmdPending) {
+      strlcpy(bleCmdBuf, v.c_str(), sizeof(bleCmdBuf));
+      bleCmdPending = true;
+    }
+    portEXIT_CRITICAL(&bleCmdLock);
   });
   bleTx = svc.createCharacteristic(
       BLEUUID("6e400003-b5a3-f393-e0a9-e50e24dcca9e"),
@@ -836,7 +926,7 @@ static void bleSetup() {
   adv.setScanResponse(true);
   adv.setInterval(100, 200);   // реже анонсы = меньше радиопомех для Wi-Fi
   BLE.startAdvertising();
-  Serial.println("[BLE] advertising as ESP32-HID");
+  Console.println("[BLE] advertising as ESP32-HID");
 }
 
 // ---------------------------------------------------------------- UDP-маяк
@@ -889,6 +979,7 @@ static void applyAp() {
 static String htmlEsc(const String &s) {
   String r = s;
   r.replace("&", "&amp;");
+  r.replace("'", "&#39;");
   r.replace("<", "&lt;");
   r.replace(">", "&gt;");
   r.replace("\"", "&quot;");
@@ -896,9 +987,14 @@ static String htmlEsc(const String &s) {
 }
 
 // HTTP API: GET /x?c=<cmd> или POST /x (text/plain body = команда)
+static bool permitted(){
+  if(!pinCode.length() || httpServer.authenticate("pult",pinCode.c_str()))return true;
+  httpServer.requestAuthentication();return false;
+}
 static void handleX() {
+  if(!permitted())return;
   String c;
-  if (httpServer.method() == HTTP_GET) c = httpServer.arg("c");
+  if (httpServer.method() == HTTP_GET) {httpServer.send(405,"text/plain","Use POST");return;}
   else if (httpServer.hasArg("plain")) c = httpServer.arg("plain");
   else c = httpServer.arg("body");
   if (!c.length()) { httpServer.send(400, "text/plain", "usage: /x?c=press+ctrl%2Bc"); return; }
@@ -938,21 +1034,52 @@ input{width:100%;max-width:560px;margin-top:10px;padding:12px;border-radius:10px
 <div id=log></div>
 <script>
 var pad=document.getElementById('pad'),log=document.getElementById('log');
-function send(c){fetch('/x?c='+encodeURIComponent(c)).then(function(r){return r.text()}).then(function(t){log.textContent=t}).catch(function(){log.textContent='нет связи'})}
+function send(c){fetch('/x',{method:'POST',headers:{'Content-Type':'text/plain'},body:c}).then(function(r){return r.text()}).then(function(t){log.textContent=t}).catch(function(){log.textContent='нет связи'})}
 var lx=0,ly=0,ax=0,ay=0,last=0,downX=0,downY=0,downT=0;
 pad.addEventListener('pointerdown',function(e){pad.setPointerCapture(e.pointerId);lx=e.clientX;ly=e.clientY;ax=0;ay=0;downX=e.clientX;downY=e.clientY;downT=Date.now()});
 pad.addEventListener('pointermove',function(e){if(!e.buttons)return;ax+=e.clientX-lx;ay+=e.clientY-ly;lx=e.clientX;ly=e.clientY;var n=performance.now();if(n-last>40){send('move '+Math.round(ax*1.6)+' '+Math.round(ay*1.6));ax=0;ay=0;last=n}});
 pad.addEventListener('pointerup',function(e){var d=Math.hypot(e.clientX-downX,e.clientY-downY);if(d<12&&Date.now()-downT<350)send('click l')});
 </script></body></html>)rawliteral";
 
+static bool hasOTA(){
+    return esp_partition_find_first(ESP_PARTITION_TYPE_APP,ESP_PARTITION_SUBTYPE_APP_OTA_1,nullptr)!=nullptr;
+}
+static bool uploading=false,finished=false;
 static void webSetup() {
+  httpServer.on("/ota",HTTP_GET,[]{
+    if(!permitted())return;
+    if(!hasOTA()){httpServer.send(409,"text/plain","STORAGE: USB only");return;}
+    if(!pinCode.length()){httpServer.send(403,"text/plain","Set USB PIN first");return;}
+    httpServer.send(200,"text/html; charset=utf-8","<meta name=viewport content='width=device-width'><h2>ESP32-S3 OTA</h2>Выберите esp32_hid.ino.bin. Удерживайте BOOT при нажатии кнопки отправки и отпустите через секунду. Не нажимайте RESET.<form action=/ota method=post enctype=multipart/form-data><input required type=file name=image accept=.bin><button>Обновить</button></form>");
+  });
+  httpServer.on("/ota",HTTP_POST,[]{
+    if(!hasOTA()){httpServer.send(409,"text/plain","STORAGE: USB only");return;}
+    if(!pinCode.length()){httpServer.send(403,"text/plain","PIN required");return;}
+    if(!permitted())return;
+    bool ok=finished;finished=false;
+    httpServer.send(ok?200:400,"text/plain",ok?"Updated. Restarting":"Failed. Check BOOT and image");
+    if(ok){delay(800);ESP.restart();}
+  },[]{
+    auto &u=httpServer.upload();
+    esp_task_wdt_reset();
+    if(u.status==UPLOAD_FILE_START){
+      finished=false;
+      uploading=hasOTA() && pinCode.length() && httpServer.authenticate("pult",pinCode.c_str()) && digitalRead(0)==LOW && u.filename.endsWith(".bin") && Update.begin(UPDATE_SIZE_UNKNOWN);
+    }else if(uploading){
+      if(u.status==UPLOAD_FILE_WRITE && Update.write(u.buf,u.currentSize)==u.currentSize)return;
+      if(u.status==UPLOAD_FILE_END)finished=Update.end(true);
+      else Update.abort();
+      uploading=false;
+    }
+  });
   httpServer.on("/", HTTP_GET, [] {
+    if(!permitted())return;
     String h = "<!doctype html><meta name=viewport content='width=device-width'>"
       "<title>ESP32-HID</title><body style='font-family:sans-serif;background:#111;color:#ddd;max-width:420px;margin:24px auto'>"
-      "<h2>ESP32-HID AP</h2>"
+      "<h2>ESP32-HID 3.3</h2><p><a style='color:#8cf' href=/remote>Пульт</a> · <a style='color:#8cf' href=/ota>OTA</a></p>"
       "<form method=POST action=/save>"
       "SSID:<br><input name=ssid value='" + htmlEsc(g_ssid) + "' style='width:100%;padding:8px'><br><br>"
-      "Пароль (мин. 8):<br><input name=pass type=password value='" + htmlEsc(g_pass) + "' style='width:100%;padding:8px'><br><br>"
+      "Пароль (мин. 8):<br><input name=pass type=password required style='width:100%;padding:8px'><br><br>"
       "Канал (1-13):<br><input name=chan type=number value='" + String(g_channel) + "' min=1 max=13 style='width:100%;padding:8px'><br><br>"
       "<button style='padding:10px 20px'>Сохранить и перезапустить AP</button></form>"
       "<p style='color:#888'>После сохранения телефон отключится от старой сети — подключись к новой.</p>"
@@ -960,6 +1087,7 @@ static void webSetup() {
     httpServer.send(200, "text/html; charset=utf-8", h);
   });
   httpServer.on("/stats", HTTP_GET, [] {
+    if(!permitted())return;
     String j = "{\"ssid\":\"" + htmlEsc(g_ssid) + "\",\"ip\":\"" + WiFi.softAPIP().toString()
       + "\",\"channel\":" + String(WiFi.channel()) + ",\"stations\":" + String(WiFi.softAPgetStationNum())
       + ",\"uptime_ms\":" + String(millis()) + ",\"heap\":" + String(ESP.getFreeHeap()) + "}";
@@ -968,9 +1096,11 @@ static void webSetup() {
   httpServer.on("/x", HTTP_GET, handleX);
   httpServer.on("/x", HTTP_POST, handleX);
   httpServer.on("/remote", HTTP_GET, [] {
+    if(!permitted())return;
     httpServer.send(200, "text/html; charset=utf-8", REMOTE_HTML);
   });
   httpServer.on("/save", HTTP_POST, [] {
+    if(!permitted())return;
     String s = httpServer.arg("ssid"), p = httpServer.arg("pass"), c = httpServer.arg("chan");
     if (s.length() < 1 || s.length() > 32) { httpServer.send(400, "text/plain", "bad ssid"); return; }
     if (p.length() < 8 || p.length() > 64) { httpServer.send(400, "text/plain", "bad pass"); return; }
@@ -983,29 +1113,47 @@ static void webSetup() {
     applyAp();
   });
   httpServer.begin();
-  Serial.println("[HTTP] config on :80");
+  Console.println("[HTTP] config on :80");
 }
 
 static void sdSetup() {
   SPI.begin(SD_SCK, SD_MISO, SD_MOSI, SD_CS);
   sdReady = SD.begin(SD_CS, SPI, 4000000);
-  Serial.printf("[SD] %s\n", sdReady ? "OK" : "not found");
+  Console.printf("[SD] %s\n", sdReady ? "OK" : "not found");
 }
 
 void setup() {
-  Serial.begin(115200);
-  Serial.setTxTimeoutMs(50);   // echo не должен вешать loop, если хост не читает порт
+  Serial0.begin(115200);
+  uint8_t digest[32];
+  if(esp_partition_get_sha256(esp_ota_get_running_partition(),digest)==ESP_OK){
+    for(int i=0;i<32;i++)snprintf(imageHash+i*2,3,"%02x",digest[i]);
+  }
+  Serial0.println("[PULT 3.3] setup");
+  Console.begin(115200);
+  Console.setTxTimeoutMs(50);   // echo не должен вешать loop, если хост не читает порт
+  pinMode(0, INPUT_PULLUP);
+  prefs.begin("access",false);
+  externalDisk=prefs.getBool("sdDisk",false);
+  rgbEnabled=prefs.getBool("rgb",false);
+  pinCode=prefs.getString("pin","");
+  prefs.end();
+  sdSetup();
+  driveStart();
+  Game.begin();
   Keyboard.begin();
   Mouse.begin();
   Consumer.begin();
+  USB.firmwareVersion(0x0303);
+  USB.productName("Pult ESP32 3.3");
   USB.begin();
+  Serial0.println("[PULT 3.3] USB report protocol configured");
 
   // watchdog: если loop зависнет больше 15 сек — автоматический рестарт
   esp_task_wdt_config_t wdt_cfg = {};
   wdt_cfg.timeout_ms = 15000;
   wdt_cfg.idle_core_mask = 0;
   wdt_cfg.trigger_panic = true;
-  esp_task_wdt_init(&wdt_cfg);
+  if(esp_task_wdt_init(&wdt_cfg)==ESP_ERR_INVALID_STATE)esp_task_wdt_reconfigure(&wdt_cfg);
   esp_task_wdt_add(NULL);
 
   loadNetConfig();
@@ -1016,34 +1164,30 @@ void setup() {
     prefs.end();
     if (ep > 1000000000) { time_t t = (time_t)ep; time(&t); }
   }
-  WiFi.mode(WIFI_AP);
-  WiFi.softAP(g_ssid, g_pass, g_channel, 0, 4);
-  esp_wifi_set_ps(WIFI_PS_NONE);            // без power-save: стабильнее связь
-
-  // Регуляторика + мощность: без страны чип работает на минималках
-  wifi_country_t cc;
-  memset(&cc, 0, sizeof(cc));
-  cc.cc[0] = 'R'; cc.cc[1] = 'U'; cc.cc[2] = 0;
-  cc.schan = 1; cc.nchan = 13;
-  cc.max_tx_power = 20;                     // dBm — макс для ESP32-S3
-  cc.policy = WIFI_COUNTRY_POLICY_MANUAL;
-  esp_wifi_set_country(&cc);
-  WiFi.setTxPower(WIFI_POWER_19_5dBm);
+  bool apStarted = WiFi.mode(WIFI_AP) && WiFi.softAP(g_ssid, g_pass, g_channel, 0, 4);
+  if (!apStarted) {
+    strlcpy(g_ssid, DEF_SSID, sizeof(g_ssid));
+    strlcpy(g_pass, DEF_PASS, sizeof(g_pass));
+    g_channel = 6;
+    apStarted = WiFi.mode(WIFI_AP) && WiFi.softAP(g_ssid, g_pass, g_channel, 0, 4);
+  }
+  Console.printf("[Wi-Fi] %s: %s (%s)\n", apStarted ? "AP ready" : "AP failed",
+                g_ssid, WiFi.softAPIP().toString().c_str());
+  esp_wifi_set_ps(WIFI_PS_NONE);
   udp.begin(UDP_PORT);
   webSocket.begin();
   webSocket.onEvent(webSocketEvent);
-  bleSetup();
+  if (!pinCode.length()) bleSetup();
   webSetup();
-  sdSetup();
+
 
   delay(200);
-  Serial.println();
-  Serial.println("=== ESP32 HID AP ===");
-  Serial.print("SSID: "); Serial.println(g_ssid);
-  Serial.print("PASS: "); Serial.println(g_pass);
-  Serial.print("CH:   "); Serial.println(g_channel);
-  Serial.print("IP:   "); Serial.println(WiFi.softAPIP().toString());
-  Serial.println("WS :8765 | HTTP :80 | UDP :8767 | BLE ESP32-HID");
+  Console.println();
+  Console.println("=== ESP32 HID AP ===");
+  Console.print("SSID: "); Console.println(g_ssid);
+  Console.print("CH:   "); Console.println(g_channel);
+  Console.print("IP:   "); Console.println(WiFi.softAPIP().toString());
+  Console.println("WS :8765 | HTTP :80 | UDP :8767 | BLE ESP32-HID");
 }
 
 // ---------------------------------------------------------------- serial
@@ -1070,7 +1214,7 @@ static void checkSchedule() {
       String cmdpart = s.substring(6);
       char buf[300];
       strlcpy(buf, cmdpart.c_str(), sizeof(buf));
-      Serial.printf("[AT] %s -> %s\n", hm, buf);
+      Console.printf("[AT] %s -> %s\n", hm, buf);
       replyClear();
       handleCommand(buf);
     }
@@ -1081,35 +1225,62 @@ static void checkSchedule() {
 void loop() {
   esp_task_wdt_reset();
   webSocket.loop();
+  if(gameLive && millis()-gameTime>700) neutral();
+  Mouse.syncIfReady();
+  if (Mouse.isPressed(MOUSE_ALL) && millis() - lastPointerInput > 12000) Mouse.release(MOUSE_ALL);
   httpServer.handleClient();
   checkSchedule();
 
-  while (Serial.available()) {
-    char c = (char)Serial.read();
+  while (Console.available()) {
+    char c = (char)Console.read();
     serEcho = true;   // по USB кто-то пишет — включаем echo ответов
     if (c == '\n') {
       serBuf[serLen] = 0;
       serLen = 0;
       if (serBuf[0]) {
         replyClear();
-        handleCommand(serBuf);   // out() сам печатает ответ в Serial
+        if(!strcmp(serBuf,"DISK SD")||!strcmp(serBuf,"DISK INTERNAL")){
+          prefs.begin("access",false);prefs.putBool("sdDisk",!strcmp(serBuf,"DISK SD"));prefs.end();
+          Console.println("Disk mode saved. Eject and reconnect.");
+        }else if(!strcmp(serBuf,"RGB ON")||!strcmp(serBuf,"RGB OFF")){
+          rgbEnabled=!strcmp(serBuf,"RGB ON");
+          prefs.begin("access",false);prefs.putBool("rgb",rgbEnabled);prefs.end();
+          rgbLedWrite(48,0,0,0);Console.println("RGB saved");
+        }else if(!strncmp(serBuf,"PIN ",4)){
+          String next=serBuf+4;
+          if(next=="OFF") next="";
+          if(!next.length() || (next.length()==8 && strspn(next.c_str(),"0123456789")==8)){
+            prefs.begin("access",false);
+            prefs.putString("pin",next);
+            prefs.end();
+            Console.println("PIN saved");delay(250);ESP.restart();
+          }else Console.println("Invalid PIN");
+        }else handleCommand(serBuf);   // out() сам печатает ответ в Serial
       }
     } else if (c != '\r' && serLen < sizeof(serBuf) - 1) {
       serBuf[serLen++] = c;
     }
   }
 
-  if (bleCmdPending) {
+  char bleCommand[sizeof(bleCmdBuf)];
+  portENTER_CRITICAL(&bleCmdLock);
+  const bool received = bleCmdPending;
+  if (received) {
+    strlcpy(bleCommand, bleCmdBuf, sizeof(bleCommand));
     bleCmdPending = false;
-    char tmp[600];
-    strlcpy(tmp, bleCmdBuf, sizeof(tmp));   // копия: BLE-задача может перезаписать буфер
-    Serial.print("[BLE] > "); Serial.println(tmp);
+  }
+  portEXIT_CRITICAL(&bleCmdLock);
+  if (received) {
     replyClear();
-    handleCommand(tmp);
+    handleCommand(bleCommand);
     bleSendReply();
   }
   if (millis() - lastBeaconMs > 1000) {
     lastBeaconMs = millis();
     sendBeacon();
+    if(rgbEnabled){
+      bool connected=webSocket.connectedClients()||bleClientConnected;
+      rgbLedWrite(48,USB?0:14,USB&&connected?14:0,USB&&!connected?14:0);
+    }
   }
 }

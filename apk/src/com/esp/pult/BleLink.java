@@ -22,7 +22,6 @@ import android.os.Looper;
 import android.os.ParcelUuid;
 import android.os.SystemClock;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayDeque;
 import java.util.UUID;
 
 @SuppressLint("MissingPermission")
@@ -34,7 +33,7 @@ final class BleLink implements Link {
     private final Context context;
     private final Listener listener;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private final ArrayDeque<Command> queue = new ArrayDeque<>();
+    private final CommandQueue queue = new CommandQueue(24);
     private BluetoothLeScanner scanner;
     private BluetoothGatt gatt;
     private BluetoothGattCharacteristic rx;
@@ -140,7 +139,7 @@ final class BleLink implements Link {
                     return;
                 }
                 ready = true;
-                queue.add(new Command("ping"));
+                queue.offer(new Command("ping"));
                 drain();
             });
         }
@@ -209,10 +208,7 @@ final class BleLink implements Link {
         if (command.bytes().length > Math.min(512, mtu - 3)) {
             return "Команда длиннее лимита BLE (" + (mtu - 3) + " байт). Используйте Wi-Fi";
         }
-        if (command.name.equals("panic")) queue.clear();
-        if (command.isMotion() && queue.size() >= 2) return "BLE: очередь движения заполнена";
-        if (queue.size() >= 24) return "BLE: очередь заполнена";
-        queue.add(command);
+        if (!queue.offer(command)) return "BLE: очередь заполнена";
         drain();
         return null;
     }
