@@ -42,7 +42,7 @@ public final class MainActivity extends Activity {
     private static final int ERROR = 0xFFFFB8AB, OUTLINE = 0xFF354D5D;
     private static final String DEFAULT_HOST = "192.168.4.1";
     private static final int DEFAULT_PORT = 8765;
-    private static final String[] TABS = {Lang.t("Пульт","Remote"), Lang.t("Ввод","Input"), Lang.t("Макросы","Macros"), Lang.t("Плата","Board"), Lang.t("Режимы","Modes")};
+    private final String[] TABS = {Lang.t("Пульт","Remote"), Lang.t("Ввод","Input"), Lang.t("Макросы","Macros"), Lang.t("Плата","Board"), Lang.t("Режимы","Modes")};
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ArrayDeque<String> journal = new ArrayDeque<>();
     private final Object playback = new Object();
@@ -126,7 +126,7 @@ public final class MainActivity extends Activity {
         root.setBackgroundColor(BG);
         root.setPadding(dp(13), dp(6), dp(13), dp(4));
         LinearLayout header = row();
-        TextView title = label(Lang.t("Пульт  3.5","Pult  3.5"), 23, TEXT);
+        TextView title = label(Lang.t("Пульт  3.6","Pult  3.6"), 23, TEXT);
         title.setTypeface(null, Typeface.BOLD);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         header.addView(button(Lang.t("Сброс HID","Reset HID"), ERROR, () -> {
@@ -342,7 +342,7 @@ public final class MainActivity extends Activity {
     private int otaLimit=-1;
     private String layoutInfo(){
         if(otaLimit==0)return Lang.t("STORAGE · 2 МиБ · обновление через USB","STORAGE · 2 MiB · USB updates");
-        if(otaLimit==1600)return Lang.t("FULL · 651,5 КиБ · OTA до 1600 КиБ","FULL · 651.5 KiB · Wi-Fi OTA");
+        if(otaLimit==1600)return Lang.t("FULL · 651,5 КиБ · OTA до 1600 КиБ","FULL · 651.5 KiB · OTA up to 1600 KiB");
         return Lang.t("Изменение размера диска — только через USB","Resizing erases the drive. Back up files first.");
     }
     private String diskStatus=Lang.t("Для сведений о диске нужна прошивка 3.2","Connect to view drive information");
@@ -590,7 +590,7 @@ public final class MainActivity extends Activity {
     }
 
     private static String speedText(int progress) {
-        return String.format(Locale.getDefault(), Lang.t("Чувствительность ×%.1f","Sensitivity"), 0.5f + progress / 10f);
+        return String.format(Locale.getDefault(), Lang.t("Чувствительность ×%.1f","Sensitivity ×%.1f"), 0.5f + progress / 10f);
     }
 
     private void updateHoldButton() {
@@ -631,7 +631,7 @@ public final class MainActivity extends Activity {
         weighted(actions, button(Lang.t("Отправить","Send"), ACCENT, () -> {
             String text = textField.getText().toString();
             if (text.trim().isEmpty()) notice(Lang.t("Введите текст","Enter text"), false);
-            else if (text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0) notice(Lang.t("Отправляйте по одной строке","Send in chunks of"), false);
+            else if (text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0) notice(Lang.t("Отправляйте по одной строке","Send one line at a time"), false);
             else run("type " + text);
         }));
         weighted(actions, button(Lang.t("Сохранить фразу","Save phrase"), TEXT, this::savePhrase));
@@ -856,7 +856,7 @@ public final class MainActivity extends Activity {
             add(options,label(Lang.t("Последние измерения · до 300 в памяти","Recent samples · up to 300 in memory"),12,MUTED),7);
             add(options,range,2);
             add(options,label(Lang.t("RTT — время ответа на запрос статистики. Сигнал выводится с 3.1 при одном клиенте Wi-Fi. Ошибки и пропуски считаются с запуска платы.","RTT measures the time to fetch board statistics."),12,MUTED),6);
-            for(int i=0;i<Monitor.names.length;i++){
+            for(int i=0;i<monitor.names.length;i++){
                 LinearLayout tile=card();
                 tile.addView(monitor.new Plot(this,i),new LinearLayout.LayoutParams(-1,dp(144)));
                 add(body,tile,8);
@@ -871,7 +871,7 @@ public final class MainActivity extends Activity {
                 if(pings>0)return;
                 pings=10;totalPing=0;worst=0;send(new Command("ping"),false);
             }),4);
-            add(c,button(Lang.t("Сохранить отчёт без текста команд","Save report without command text"),TEXT,()->export(Lang.t("Пульт 3.5 · ","Pult 3.5 · ")+channel+"\n"+diag+"\n"+latestStats+"\n"+live.getText()+"\n"+String.join("\n",events),false)),4);
+            add(c,button(Lang.t("Сохранить отчёт без текста команд","Save report without command text"),TEXT,()->export(Lang.t("Пульт 3.6 · ","Pult 3.6 · ")+channel+"\n"+diag+"\n"+latestStats+"\n"+live.getText()+"\n"+String.join("\n",events),false)),4);
             LinearLayout logs=section(Lang.t("События сеанса","Session events"));
             logEvents=label(String.join("\n",events),12,MUTED);
             logEvents.setTextIsSelectable(true);add(logs,logEvents,4);
@@ -1076,7 +1076,7 @@ public final class MainActivity extends Activity {
     }
     private void device() {
         toolsPanel();if(panel!=0)return;
-        LinearLayout updates=section("Pult 3.5 · GitHub");
+        LinearLayout updates=section("Pult 3.6 · GitHub");
         add(updates,button(Lang.t("Проверить обновления","Check for updates"),ACCENT,()->checkUpdate(true)),3);
         setting(updates,Lang.t("Проверять раз в день","Check daily"),"autoUpdate",true,v->{});
         LinearLayout theme=section(Lang.t("Оформление","Appearance"));
@@ -1094,7 +1094,7 @@ public final class MainActivity extends Activity {
             if(!entered.isEmpty()&&!entered.matches("[0-9]{8}")){notice(Lang.t("PIN состоит из восьми цифр","Enter eight digits"),true);return;}
             pin=entered;desired=true;mode="wifi";prefs.edit().putString("mode",mode).apply();connect("wifi");
         }),4);
-        add(security,label(Lang.t("PIN задаётся через Set-PIN.bat и хранится в приложении до закрытия приложения или смены темы. Веб-пульт и OTA доступны по адресу http://","Set PIN via Set-PIN.bat. Keep it private.")+host+"/",13,MUTED),6);
+        add(security,label(Lang.t("PIN задаётся через Set-PIN.bat и хранится в приложении до закрытия приложения или смены темы. Веб-пульт и OTA доступны по адресу http://","Set a PIN with Set-PIN.bat. Re-enter it after closing the app or changing themes. Web remote and OTA at http://")+host+"/",13,MUTED),6);
         LinearLayout connection = section(Lang.t("Подключение","Connection"));
         add(connection, label(Lang.t("Wi-Fi: подключите телефон к ESP32-HID-AP в настройках. Заводской пароль — 12345678. Если Android спросит, оставаться ли в сети без интернета, выберите «Да».","Join ESP32-HID-AP in Wi-Fi settings. Default password 12345678. Stay connected without internet."), 13, MUTED), 0);
         add(connection, button(Lang.t("Открыть настройки Wi-Fi","Wi-Fi settings"), TEXT,
@@ -1124,7 +1124,7 @@ public final class MainActivity extends Activity {
             disconnect();
             updateStatus(Lang.t("Отключено","Disconnected"), false);
         }), 5);
-        add(connection, label(Lang.t("В режиме «Авто» приложение пробует Bluetooth после ошибки Wi-Fi, если разрешение уже выдано.","Auto tries Bluetooth if Wi-Fi fails."), 13, MUTED), 8);
+        add(connection, label(Lang.t("В режиме «Авто» приложение пробует Bluetooth после ошибки Wi-Fi, если разрешение уже выдано.","Auto tries Bluetooth if Wi-Fi fails and Bluetooth permission has already been granted."), 13, MUTED), 8);
 
         LinearLayout profiles = section(Lang.t("Профили","Profiles"));
         SharedPreferences store = getSharedPreferences("profiles", MODE_PRIVATE);

@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <tile xmlns:android="http://schemas.android.com/apk/res/android"
     android:icon="@android:drawable/ic_popup_sync"
-    android:label="PULT ESP32" />
+    android:label="@string/app_name" />

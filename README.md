@@ -1,77 +1,75 @@
-# Пульт для ESP32-S3 SuperMini
+**English** · [Русский](README.ru.md)
 
-**Android 3.5 · Прошивка 3.3 · Flash 4 МиБ**
+# Pult for ESP32-S3 SuperMini
 
-Для обновления телефона установите Pult-ESP32-v3.5.apk. Прошивка 3.3 остаётся прежней. ZIP нужен только для чистой установки STORAGE и удаляет файлы диска PULT.
+Use your Android phone as a wireless trackpad, keyboard, slide remote or gamepad. Plug the ESP32-S3 into your computer over USB. Your phone talks to the board over Wi-Fi or Bluetooth LE. The computer sees USB input devices and a small drive called **PULT**.
 
-В разделе «Режимы → Геймпад» добавлены последовательная нумерация кнопок, мёртвая зона и инверсия Y. Для игр без поддержки USB HID попробуйте режим WASD. XInput не поддерживается.
+**[Download the Android 3.6 APK](https://github.com/fanxcz/esp32s3superminipult/releases/download/v3.6/Pult-ESP32-v3.6.apk)** · [Release notes](https://github.com/fanxcz/esp32s3superminipult/releases/tag/v3.6) · [SHA-256 checksums](SHA256SUMS) · [Builds and tests](https://github.com/fanxcz/esp32s3superminipult/actions/workflows/build.yml)
 
-English UI follows the phone language. Install the APK to update Android. The optional STORAGE installer erases the PULT drive.
+**Already running firmware 3.3?** Install just the APK on Android 8 or later. Your board and files stay as they are. [Skip to connection setup](#connect-your-phone).
 
-Телефон передаёт команды по Wi-Fi или Bluetooth LE. Плата подключается к компьютеру по USB как клавиатура, мышь, HID-геймпад и накопитель PULT. Можно хранить презентацию на плате и переключать слайды с телефона.
-
-## Скачать
-
-[Релиз 3.5](https://github.com/fanxcz/esp32s3superminipult/releases/tag/v3.5) · [Сборки и тесты](https://github.com/fanxcz/esp32s3superminipult/actions/workflows/build.yml)
-
-| Файл | Когда нужен |
-| --- | --- |
-| [Android 3.5 APK](https://github.com/fanxcz/esp32s3superminipult/raw/refs/heads/main/artifacts/Pult-ESP32-v3.5.apk) | Обновление приложения на Android 8 и новее. Если плата уже работает на 3.3, перепрошивка не нужна |
-| [Установщик STORAGE для Windows](https://github.com/fanxcz/esp32s3superminipult/raw/refs/heads/main/artifacts/PULT-3.3-Direct.zip) | Быстрая установка с пустым диском на 2 МиБ. **Удаляет все файлы PULT без резервной копии** |
-| [Проект и установщики FULL и STORAGE](https://github.com/fanxcz/esp32s3superminipult/archive/refs/heads/main.zip) | Установка с резервной копией, диагностика и сборка из исходников |
-
-[Контрольные суммы SHA-256](SHA256SUMS) · [История изменений](CHANGELOG.md)
-
-## Интерфейс Android 3.5
-
-Снимки из эмулятора Android 9 без подключённой платы. На русскоязычном телефоне подписи будут на русском.
-
-| Трекпад | Геймпад | Проверка обновлений |
+| Trackpad | Gamepad | Settings |
 | --- | --- | --- |
-| ![Мышь](docs/remote.png) | ![Стики и кнопки](docs/sticks.png) | ![Настройки платы](docs/board.png) |
+| ![Trackpad and mouse buttons](docs/remote.png) | ![Two sticks, 12 buttons and calibration controls](docs/sticks.png) | ![Update checks and themes](docs/board.png) |
 
-Если кнопки в игре перепутаны, откройте в Windows `joy.cpl`, выберите контроллер и откройте «Свойства». В приложении включите «Кнопки подряд 1–12» и проверьте номера при нажатии A, B, X и Y. Если курсор стика дрожит у центра, включите мёртвую зону.
+Screenshots from Pult 3.5 on an Android 9 emulator with the board disconnected. In 3.6, Russian phones use Russian and all other phones default to English. On Android 13 or later, select English or Russian in the system language settings for Pult.
 
-## Выбор разметки
+## Set up a new board
 
-| Режим | Под файлы на пустом диске | Обновление платы |
-| --- | ---: | --- |
-| FULL | 651,5 КиБ | USB и Wi-Fi, образ до 1600 КиБ |
-| STORAGE | 2 МиБ | Только USB |
+You need an ESP32-S3 SuperMini with **4 MiB flash**, a USB data cable connected to the native USB port, and a Windows PC for the included installers. Once set up, the board uses standard USB HID. The computer does not need a Pult desktop app.
 
-Перетащите презентацию на `Check-Presentation.bat`, чтобы сравнить её размер с ёмкостью диска. Служебные файлы ОС могут занять часть места. Перед редактированием скопируйте документ на компьютер.
+[Download the project ZIP with both Windows installers](https://github.com/fanxcz/esp32s3superminipult/archive/refs/heads/main.zip) and extract it. Choose a layout before you flash.
 
-## Первая установка на Windows
+| Layout | Space for files on an empty drive | Firmware updates | Run this file |
+| --- | ---: | --- | --- |
+| FULL | 651.5 KiB | USB or Wi-Fi, up to 1,600 KiB per app image | `Flash-FULL.bat` |
+| STORAGE | 2 MiB | USB only | `Flash-STORAGE.bat` |
 
-1. Убедитесь, что у вас ESP32-S3 с 4 МиБ Flash и USB с передачей данных. Скопируйте нужные файлы с PULT и безопасно извлеките диск. Смена разметки очищает накопитель.
-2. Распакуйте архив. Для установки с резервной копией запустите `Flash-FULL.bat` или `Flash-STORAGE.bat`. В отдельном архиве быстрой установки запускается `START.bat`. Первый запуск скачивает esptool.
-3. Удерживая BOOT, кратко нажмите RESET и отпустите BOOT. Если RESET нет, переподключите USB с зажатой BOOT и отпустите её. Укажите появившийся COM-порт. **В быстрой версии ввод порта сразу запускает запись.**
-4. В версии с резервным копированием дождитесь проверки 16 блоков. При смене разметки введите `ERASE` для подтверждения. Повторите BOOT и RESET по запросу на той же плате. Резервные копии в `backups` могут содержать пароли и личные файлы. Храните их локально.
-5. После завершения переподключите USB без BOOT. Если ОС предлагает форматирование, отмените его и проверьте состояние накопителя в приложении. Перед отключением, сбросом и обновлением безопасно извлекайте PULT.
+**Changing layouts erases the drive.** Copy your files to the PC and safely eject PULT first. Both scripts above save a backup. Keep the `backups` folder private because it may contain passwords and personal files.
 
-## Связь и защита
+1. Run the selected script. The first run downloads esptool.
+2. Hold **BOOT**, tap **RESET**, then release **BOOT**. If there is no RESET button, reconnect USB while holding BOOT, then release it.
+3. Select the COM port that appeared in download mode. Wait for all 16 backup blocks to pass verification. If prompted, repeat the button sequence on the same board. Type `ERASE` only when ready to change layouts.
+4. After the write completes, reconnect USB without holding BOOT. If Windows offers to format PULT, cancel and check the drive status in the app.
 
-- В обычном режиме USB запустите `Set-PIN.bat`, выберите порт, операцию `PIN` и задайте восемь цифр. При включённом PIN отключается BLE. Без PIN устройства в сети и находящиеся рядом BLE-клиенты могут управлять компьютером.
-- Подключитесь к сети платы. Заводское имя `ESP32-HID-AP`, пароль `12345678`. Останьтесь в сети без интернета. Замените заводской пароль на [странице настроек](http://192.168.4.1/). При включённом PIN логин браузера `pult`, пароль — ваш PIN. При обновлении старые настройки могут сохраниться.
-- Установите APK и откройте **Плата → Связь**. Адрес по умолчанию `192.168.4.1`, порт `8765`. Введите PIN. Есть [веб-пульт](http://192.168.4.1/remote).
-- Используйте только доверенную локальную сеть. HTTP и WebSocket работают без TLS. PIN не шифрует трафик и не защищает USB-диск. Не открывайте порты в интернет.
-- Для FULL откройте **Плата → Прошивка**, выберите совместимый образ приложения и зажмите BOOT перед отправкой. Отпустите при появлении прогресса. Не отключайте питание. Проверка SHA-256 подтверждает целостность файла, но не его происхождение.
+**Optional clean install:** The separate [STORAGE installer](https://github.com/fanxcz/esp32s3superminipult/releases/download/v3.6/PULT-3.3-Direct.zip) skips the backup and **erases all PULT files**. Extract it and run `START.bat`. Entering the COM port starts writing immediately.
 
-## Проверка и режимы
+## Connect your phone
 
-- **Мышь.** Запустите `Test-Mouse.bat` и поставьте курсор в центр экрана. Проверка двигает его по четырём направлениям.
-- **Геймпад.** В Windows откройте `joy.cpl` → свойства контроллера. Закройте игру и запустите тест в **Режимы → Геймпад**. Это стандартный USB HID без XInput. Для игр с клавиатурным управлением доступен режим WASD с короткими повторными нажатиями.
-- **Эфир.** В **Режимы → Эфир и USB-накопитель** выберите сеть и подтвердите показ экрана Android. Зритель открывает ссылку в браузере. Нужен сетевой доступ к телефону через роутер, точку доступа или частную VPN. Изоляция клиентов может блокировать просмотр. Эфир идёт без звука. Все, у кого есть ссылка и доступ к сети, могут смотреть до остановки.
-- **Диагностика.** В разделе **Плата** доступны графики, проверка отклика, отчёт и экспорт CSV.
-- **microSD.** Для дополнительного SPI-модуля с логикой 3,3 В используйте CS 10, MOSI 11, SCK 12, MISO 13. Подключайте при отключённом питании. Выберите `SD` в `Disk-Mode.bat`, извлеките диск и переподключите плату. Для возврата выберите `INTERNAL`.
+1. With the board in normal USB mode, run `Set-PIN.bat` from the project ZIP. Select the port and `PIN`, then set eight digits. A PIN disables Bluetooth LE. Without a PIN, nearby BLE clients or devices on the network may control your computer.
+2. Join **ESP32-HID-AP** on the phone. The factory password is `12345678`. Stay connected when Android reports no internet. Existing boards may retain earlier settings.
+3. Open [board settings](http://192.168.4.1/) and change the default Wi-Fi password. If prompted, sign in as `pult` with your PIN. Reconnect after changing the password.
+4. In Pult, open **Board → Connection**. Use `192.168.4.1`, port `8765`, and your PIN. Open **Remote** and move one finger across the trackpad. You can also use the [browser remote](http://192.168.4.1/remote) on the board network.
 
-## Разработка
+Use a trusted local network. HTTP and WebSocket traffic is unencrypted. The PIN does not protect drive contents. Keep the board ports off the public internet.
 
-- `build_all.bat apk` собирает Android с готовой прошивкой. `build_all.bat firmware` собирает Arduino. `build_all.bat all` собирает оба компонента. Результаты находятся в `dist`. Нужны Windows x64, интернет и принятие лицензий SDK.
-- Локальная сборка получает собственный отладочный ключ. Для установки поверх опубликованного APK требуется та же подпись. Закрытый ключ в проект не входит.
-- Актуальные исходники находятся в `apk/` и `firmware/esp32_hid/`. Каталоги `espidf/` и `pio/` оставлены для старых реализаций. Для восстановления быстрого ZIP из проверенных бинарников запустите `python installer/pack.py`.
-- На Linux с Python 3, g++, glibc 2.38+, mtools и JDK 17 выполните `ANDROID_JAR=/путь/к/android-34/android.jar bash tests/run.sh`. Проверки используют программные модели USB, диска и HTTP. Реальное распознавание геймпада, эфир на разных моделях телефонов и OTA требуют тестирования на устройствах.
+## Everyday controls
 
-## Обновления Android
+- **Presentations.** Drag a file onto `Check-Presentation.bat` to check its size. System files can reduce free space. Copy the presentation to the host before editing. Use **Modes → Slides** to present.
+- **Gamepad.** Open `joy.cpl` on Windows and select the controller properties. Close the game, then run **Modes → Gamepad → Test sticks and buttons**. Try **Sequential buttons 1–12** if the game maps buttons incorrectly. Enable the 20% dead zone for drift. The controller uses USB HID. Games requiring XInput may need the WASD keyboard mode, which sends repeated taps.
+- **Screen sharing.** Under **Modes → Live and USB drive**, select a network and approve Android screen capture. Open the link in a browser on a device that can reach the phone. This shares the phone screen without audio. No ESP32 is required. Anyone with the link and network access can watch until you stop.
+- **Diagnostics.** Open **Board → Charts** or **Debug** for latency, USB errors and CSV export. On Windows, center the pointer and run `Test-Mouse.bat` to check all four directions.
+- **Optional microSD.** Disconnect power before wiring a 3.3 V SPI module. Use CS 10, MOSI 11, SCK 12 and MISO 13. Select `SD` in `Disk-Mode.bat`, eject the drive and reconnect the board. Select `INTERNAL` to switch back.
 
-В «Плата → Связь» есть ручная проверка версии и переключатель ежедневной проверки. При запуске с интернетом приложение запрашивает только публичный updates.json на GitHub. Оно не отправляет PIN, команды или адрес платы. Установку новой версии подтверждает пользователь. На английском языке системы интерфейс открывается на английском, в остальных случаях на русском.
+## Troubleshooting
+
+| Symptom | Try this |
+| --- | --- |
+| No serial data | Repeat the BOOT sequence, recheck the COM port and use a data cable. The port can change in download mode. |
+| Backup stops midway | Follow the retry prompt on the same board. ROM mode can take several minutes per block. |
+| No Wi-Fi after flashing | Unplug and reconnect without BOOT. Check for a previously configured network name. |
+| Viewer cannot connect | Use the same reachable network or private VPN. Guest networks may isolate clients. Select the network again after switching Wi-Fi. |
+| App cannot check for updates | The board hotspot may have no internet. Try **Board → Connection → Check for updates** on an internet connection. |
+
+## Updates and development
+
+The app can check GitHub for [version information](updates.json) once a day when opened with internet access. Turn this off under **Board → Connection**. The check sends no PIN, board address or commands. You decide when to install an APK.
+
+For **FULL** firmware updates, safely eject PULT, connect over Wi-Fi with a PIN and open **Board → Firmware**. Choose a trusted ESP32-S3 application image. Hold BOOT before sending and release it when progress starts. Keep power connected. STORAGE requires USB.
+
+- Windows x64 builds require internet access and SDK license acceptance. Run `build_all.bat apk`, `build_all.bat firmware` or `build_all.bat all`. Output goes to `dist`. Local signing keys differ from the published APK key.
+- Android sources live in [apk](apk/). The current Arduino firmware lives in [firmware/esp32_hid](firmware/esp32_hid/). The espidf and pio folders contain legacy implementations. Run `python installer/pack.py` to rebuild the clean installer.
+- On Linux, install Python 3, g++, glibc 2.38+, mtools, JDK 17 and Android SDK 34. Set `ANDROID_HOME`, then run `bash tests/run.sh` and `bash ci/android.sh` with build tools 34.0.0. The CI APK is unsigned. Use the signed release APK on your phone.
+- Automated tests model USB, storage and HTTP. Verify physical USB enumeration, game compatibility and firmware updates on real hardware.
+
+[Changelog](CHANGELOG.md) · [Report a problem](https://github.com/fanxcz/esp32s3superminipult/issues)

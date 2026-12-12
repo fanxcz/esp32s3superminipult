@@ -36,5 +36,5 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v3.5 >/dev/null 2>&1; then exit 0; fi
-          gh release create v3.5 --target "$GITHUB_SHA" --title "Pult 3.5 · ESP32-S3" --notes-file ci/release.md artifacts/Pult-ESP32-v3.5.apk artifacts/PULT-3.3-Direct.zip SHA256SUMS
+          if gh release view v3.6 >/dev/null 2>&1; then exit 0; fi
+          gh release create v3.6 --target "$GITHUB_SHA" --title "Pult 3.6 · ESP32-S3" --notes-file ci/release.md artifacts/Pult-ESP32-v3.6.apk artifacts/PULT-3.3-Direct.zip SHA256SUMS

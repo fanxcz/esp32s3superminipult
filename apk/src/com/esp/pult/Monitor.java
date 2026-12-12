@@ -7,8 +7,8 @@ import java.util.*;
 import org.json.JSONObject;
 
 final class Monitor {
-    static final String[] names={Lang.t("Отклик платы","Response time"),Lang.t("Температура чипа","Chip temperature"),Lang.t("Свободная память","Free heap"),Lang.t("Движение по Wi-Fi","Wi-Fi movement"),Lang.t("Сигнал клиента","Client signal"),Lang.t("Отчёты мыши USB","USB mouse reports"),Lang.t("Ошибки USB","USB errors"),Lang.t("Пропуски пакетов","Dropped packets")};
-    static final String[] unit={Lang.t("мс","ms"),"°C",Lang.t("КиБ","KiB"),Lang.t("пак/с","pkt/s"),Lang.t("дБм","dBm"),Lang.t("отч/с","reports/s"),Lang.t("шт","count"),Lang.t("шт","count")};
+    final String[] names={Lang.t("Отклик платы","Response time"),Lang.t("Температура чипа","Chip temperature"),Lang.t("Свободная память","Free heap"),Lang.t("Движение по Wi-Fi","Wi-Fi movement"),Lang.t("Сигнал клиента","Client signal"),Lang.t("Отчёты мыши USB","USB mouse reports"),Lang.t("Ошибки USB","USB errors"),Lang.t("Пропуски пакетов","Dropped packets")};
+    final String[] unit={Lang.t("мс","ms"),"°C",Lang.t("КиБ","KiB"),Lang.t("пак/с","pkt/s"),Lang.t("дБм","dBm"),Lang.t("отч/с","reports/s"),Lang.t("шт","count"),Lang.t("шт","count")};
     static final int[] colors={0xff72e6c6,0xffffad83,0xff86c6ff,0xffc7a2ff,0xff96df8a,0xfff6d575,0xffff8888,0xffee9acd};
     final ArrayList<double[]> rows=new ArrayList<>();
     final List<Plot> views=new ArrayList<>();
