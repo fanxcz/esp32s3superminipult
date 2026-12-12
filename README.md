@@ -7,9 +7,12 @@
 В разделе «Режимы → Геймпад» добавлены последовательная нумерация кнопок, мёртвая зона и инверсия Y. Для игр без поддержки USB HID попробуйте режим WASD. XInput не поддерживается.
 
 English UI follows the phone language. Install the APK to update Android. The optional STORAGE installer erases the PULT drive.
+
 Телефон передаёт команды по Wi-Fi или Bluetooth LE. Плата подключается к компьютеру по USB как клавиатура, мышь, HID-геймпад и накопитель PULT. Можно хранить презентацию на плате и переключать слайды с телефона.
 
 ## Скачать
+
+[Релиз 3.5](https://github.com/fanxcz/esp32s3superminipult/releases/tag/v3.5) · [Сборки и тесты](https://github.com/fanxcz/esp32s3superminipult/actions/workflows/build.yml)
 
 | Файл | Когда нужен |
 | --- | --- |
@@ -18,6 +21,16 @@ English UI follows the phone language. Install the APK to update Android. The op
 | [Проект и установщики FULL и STORAGE](https://github.com/fanxcz/esp32s3superminipult/archive/refs/heads/main.zip) | Установка с резервной копией, диагностика и сборка из исходников |
 
 [Контрольные суммы SHA-256](SHA256SUMS) · [История изменений](CHANGELOG.md)
+
+## Интерфейс Android 3.5
+
+Снимки из эмулятора Android 9 без подключённой платы. На русскоязычном телефоне подписи будут на русском.
+
+| Трекпад | Геймпад | Проверка обновлений |
+| --- | --- | --- |
+| ![Мышь](docs/remote.png) | ![Стики и кнопки](docs/sticks.png) | ![Настройки платы](docs/board.png) |
+
+Если кнопки в игре перепутаны, откройте в Windows `joy.cpl`, выберите контроллер и откройте «Свойства». В приложении включите «Кнопки подряд 1–12» и проверьте номера при нажатии A, B, X и Y. Если курсор стика дрожит у центра, включите мёртвую зону.
 
 ## Выбор разметки
 
