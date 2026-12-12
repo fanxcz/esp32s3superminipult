@@ -1,14 +1,24 @@
 **English** · [Русский](README.ru.md) · [Report a bug](https://github.com/fanxcz/esp32s3superminipult/issues/new?template=bug-en.yml) · [Suggest a feature](https://github.com/fanxcz/esp32s3superminipult/issues/new?template=feature-en.yml)
 
-# Pult for ESP32-S3 SuperMini
+# Pult 4.0 for ESP32-S3 SuperMini
 
 **[Setup website · QR codes and USB installer](https://fanxcz.github.io/esp32s3superminipult/)**
 
 Use your Android phone as a wireless trackpad, keyboard, slide remote or gamepad. Plug the ESP32-S3 into your computer over USB. Your phone talks to the board over Wi-Fi or Bluetooth LE. The computer sees USB input devices and a small drive called **PULT**.
 
-**[Download the Android 4.0 APK](https://github.com/fanxcz/esp32s3superminipult/releases/download/v4.0/Pult-ESP32-v4.0.apk)** · [Release notes](https://github.com/fanxcz/esp32s3superminipult/releases/tag/v4.0) · [SHA-256 checksums](SHA256SUMS) · [Builds and tests](https://github.com/fanxcz/esp32s3superminipult/actions/workflows/build.yml)
+**[Download the Android 4.0 APK](https://github.com/fanxcz/esp32s3superminipult/releases/download/v4.0/Pult-Android-4.0.apk)** · [Release notes](https://github.com/fanxcz/esp32s3superminipult/releases/tag/v4.0) · [SHA-256 checksums](SHA256SUMS) · [Builds and tests](https://github.com/fanxcz/esp32s3superminipult/actions/workflows/build.yml)
 
 **Already running firmware 3.3?** Install just the APK on Android 8 or later. Your board and files stay as they are. [Skip to connection setup](#connect-your-phone).
+
+## EN / RU typing and seven shortcut panels
+
+If Hello appears as Руддщ, use **Input → Fix swapped EN / RU once**. This sends Alt+Shift to the host without changing the board state. Delete the incorrect text and retry.
+
+For automatic switching, extract [Pult-Input-4.0.zip](https://github.com/fanxcz/esp32s3superminipult/releases/download/v4.0/Pult-Input-4.0.zip), run Input-4.0.bat, leave it open and enable Windows sync under Input. Focus the PC editor and send Hello Мир 123. Use standard US and Russian keyboards with Caps Lock off. F23 and F24 are reserved until you close the helper. Supports single lines up to 512 characters via Send. Games and elevated windows may block switching.
+
+[Browse 42 actions](https://fanxcz.github.io/esp32s3superminipult/Pult-Deck-4.0.html) · [Download HTML remote](https://github.com/fanxcz/esp32s3superminipult/releases/download/v4.0/Pult-Deck-4.0.html)
+
+Open the downloaded file locally on the board network and enter the PIN if configured. If the browser blocks local connections, copy an action into Panels in the app. Shortcuts affect the active window. Assign F13–F18 in OBS hotkey settings first.
 
 | First run | Home | Panel builder |
 | --- | --- | --- |
@@ -22,7 +32,7 @@ Android 9 emulator, board offline. Pult follows the phone language, with English
 - Open **Panels** and select a template for slides, browsing or editing. Confirm before replacing a page. Hold a tile to change its action, size or position.
 - **Board → Settings backup** exports appearance, input and gamepad preferences. Import replaces these settings after confirmation. It excludes PINs, macros, custom buttons and network profiles.
 - [Open the factory Wi-Fi QR](site/wifi.png) on another screen and scan it with your phone. If the password changed, connect manually.
-- [Download Pult-Web.zip](https://github.com/fanxcz/esp32s3superminipult/releases/download/v4.0/Pult-Web.zip) and extract it. Run **START-WEB.bat** on Windows. On Linux or macOS run `python3 -m http.server 8080 --bind 127.0.0.1` inside the extracted folder and open http://127.0.0.1:8080 in desktop Chrome or Edge. The installer loads ESP Web Tools over the internet. **Flashing installs STORAGE and erases PULT files without backup.**
+- [Download Pult-Web-4.0.zip](https://github.com/fanxcz/esp32s3superminipult/releases/download/v4.0/Pult-Web-4.0.zip) and extract it. Run **START-WEB.bat** on Windows. On Linux or macOS run `python3 -m http.server 8080 --bind 127.0.0.1` inside the extracted folder and open http://127.0.0.1:8080 in desktop Chrome or Edge. The installer loads ESP Web Tools over the internet. **Flashing installs STORAGE and erases PULT files without backup.**
 
 ## Set up a new board
 
@@ -42,7 +52,7 @@ You need an ESP32-S3 SuperMini with **4 MiB flash**, a USB data cable connected 
 3. Select the COM port that appeared in download mode. Wait for all 16 backup blocks to pass verification. If prompted, repeat the button sequence on the same board. Type `ERASE` only when ready to change layouts.
 4. After the write completes, reconnect USB without holding BOOT. If Windows offers to format PULT, cancel and check the drive status in the app.
 
-**Optional clean install:** The separate [STORAGE installer](https://github.com/fanxcz/esp32s3superminipult/releases/download/v4.0/PULT-3.3-Direct.zip) skips the backup and **erases all PULT files**. Extract it and run `START.bat`. Entering the COM port starts writing immediately.
+**Optional clean install:** The separate [STORAGE installer](https://github.com/fanxcz/esp32s3superminipult/releases/download/v4.0/Pult-Firmware-4.0-Direct.zip) skips the backup and **erases all PULT files**. Extract it and run `START.bat`. Entering the COM port starts writing immediately.
 
 ## Connect your phone
 

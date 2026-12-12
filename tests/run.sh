@@ -25,6 +25,7 @@ java -ea -cp "$tmp" com.esp.pult.PreferencesTest
 java -cp "$tmp" com.esp.pult.OtaTest "$bins/esp32_hid.ino.bin" "$bins/esp32_hid.ino.bootloader.bin"
 timeout 20 java -cp "$tmp" com.esp.pult.ScreenTest
 jarfile="${ANDROID_JAR:-${ANDROID_HOME:-}/platforms/android-34/android.jar}"
-javac -d "$tmp" "$src"/{Command,CommandQueue,PadKeys}.java tests/PadTest.java -sourcepath "$tmp" -classpath "$tmp:$jarfile"
+javac -d "$tmp" "$src"/{Command,CommandQueue,PadKeys,TextPlan}.java tests/{PadTest,TextPlanTest}.java -sourcepath "$tmp" -classpath "$tmp:$jarfile"
 java -ea -cp "$tmp:$jarfile" com.esp.pult.PadTest
+java -ea -cp "$tmp:$jarfile" com.esp.pult.TextPlanTest
 sha256sum -c SHA256SUMS

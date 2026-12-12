@@ -16,7 +16,7 @@ try {
             $name = $Matches[1]
             if (!$name) { $name = 'index.html' }
             while ($reader.ReadLine()) {}
-            if ($name -notin @('index.html','android.png','wifi.png','manifest.json','app.bin','boot.bin','boot_app0.bin','empty.bin','table.bin')) {
+            if ($name -notin @('index.html','Pult-Deck-4.0.html','android.png','wifi.png','manifest.json','app.bin','boot.bin','boot_app0.bin','empty.bin','table.bin')) {
                 $reply = [Text.Encoding]::ASCII.GetBytes("HTTP/1.1 404 Not Found`r`nConnection: close`r`n`r`n")
                 $stream.Write($reply,0,$reply.Length)
                 continue

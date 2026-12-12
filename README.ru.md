@@ -1,12 +1,12 @@
 [English](README.md) · **Русский** · [Сообщить об ошибке](https://github.com/fanxcz/esp32s3superminipult/issues/new?template=bug-ru.yml) · [Предложить функцию](https://github.com/fanxcz/esp32s3superminipult/issues/new?template=feature-ru.yml)
 
-# Пульт для ESP32-S3 SuperMini
+# Пульт 4.0 для ESP32-S3 SuperMini
 
 **[Сайт проекта · QR-коды и установка по USB](https://fanxcz.github.io/esp32s3superminipult/)**
 
-**Android 4.0 · Прошивка 3.3 · Flash 4 МиБ**
+**Android 4.0 · Комплект прошивки 4.0 · Flash 4 МиБ**
 
-Для обновления телефона установите Pult-ESP32-v4.0.apk. Прошивка 3.3 остаётся прежней. ZIP нужен только для чистой установки STORAGE и удаляет файлы диска PULT.
+Для обновления телефона установите Pult-Android-4.0.apk. Прошивка 3.3 остаётся прежней. ZIP нужен только для чистой установки STORAGE и удаляет файлы диска PULT.
 
 В разделе «Режимы → Геймпад» доступны последовательная нумерация кнопок, мёртвая зона и инверсия Y. Для игр без поддержки USB HID попробуйте режим WASD. XInput не поддерживается.
 
@@ -20,11 +20,21 @@
 
 | Файл | Когда нужен |
 | --- | --- |
-| [Android 4.0 APK](https://github.com/fanxcz/esp32s3superminipult/raw/refs/heads/main/artifacts/Pult-ESP32-v4.0.apk) | Обновление приложения на Android 8 и новее. Если плата уже работает на 3.3, перепрошивка не нужна |
-| [Установщик STORAGE для Windows](https://github.com/fanxcz/esp32s3superminipult/raw/refs/heads/main/artifacts/PULT-3.3-Direct.zip) | Быстрая установка с пустым диском на 2 МиБ. **Удаляет все файлы PULT без резервной копии** |
+| [Android 4.0 APK](https://github.com/fanxcz/esp32s3superminipult/raw/refs/heads/main/artifacts/Pult-Android-4.0.apk) | Обновление приложения на Android 8 и новее. Если плата уже работает на 3.3, перепрошивка не нужна |
+| [Установщик STORAGE для Windows](https://github.com/fanxcz/esp32s3superminipult/raw/refs/heads/main/artifacts/Pult-Firmware-4.0-Direct.zip) | Быстрая установка с пустым диском на 2 МиБ. **Удаляет все файлы PULT без резервной копии** |
 | [Проект и установщики FULL и STORAGE](https://github.com/fanxcz/esp32s3superminipult/archive/refs/heads/main.zip) | Установка с резервной копией, диагностика и сборка из исходников |
 
 [Контрольные суммы SHA-256](SHA256SUMS) · [История изменений](CHANGELOG.md)
+
+## Ввод EN / RU и семь панелей
+
+Если вместо Hello получается Руддщ, нажмите **Ввод → Исправить EN ↔ RU один раз**. Кнопка переключает раскладку на ПК через Alt+Shift, не меняя состояние платы. Уже набранное удалите вручную.
+
+Для автоматического выбора языка распакуйте [Pult-Input-4.0.zip](https://github.com/fanxcz/esp32s3superminipult/releases/download/v4.0/Pult-Input-4.0.zip) и запустите Input-4.0.bat на ПК. Оставьте окно открытым, включите автосмену в разделе «Ввод», выберите поле на ПК и отправьте Hello Мир 123. Нужны стандартные EN (США) и RU, выключенный Caps Lock. Помощник использует F23 и F24 до закрытия окна. Режим предназначен для кнопки «Отправить», до 512 символов в одной строке. В играх и окнах администратора переключение может не сработать.
+
+[Каталог 42 команд](https://fanxcz.github.io/esp32s3superminipult/Pult-Deck-4.0.html) · [Скачать HTML-пульт](https://github.com/fanxcz/esp32s3superminipult/releases/download/v4.0/Pult-Deck-4.0.html)
+
+Для прямого управления откройте скачанный HTML локально в сети платы. Введите PIN, если он задан. Если браузер блокирует подключение, скопируйте команду в «Панели» приложения. Команды отправляются активному окну. Для OBS вручную назначьте F13–F18 в настройках горячих клавиш.
 
 ## Интерфейс Android 4.0
 
@@ -38,7 +48,7 @@
 
 В разделе **Плата → Копия настроек** сохраняются оформление, жесты и параметры геймпада. Импорт заменяет эти настройки после подтверждения. PIN, сетевые профили, команды панелей и макросы в файл не попадают.
 
-[Скачайте Pult-Web.zip](https://github.com/fanxcz/esp32s3superminipult/releases/download/v4.0/Pult-Web.zip), распакуйте и запустите **START-WEB.bat**. Для веб-установки нужны интернет и Chrome или Edge на компьютере. **Установка через браузер очищает диск PULT без резервной копии и записывает разметку STORAGE.**
+[Скачайте Pult-Web-4.0.zip](https://github.com/fanxcz/esp32s3superminipult/releases/download/v4.0/Pult-Web-4.0.zip), распакуйте и запустите **START-WEB.bat**. Для веб-установки нужны интернет и Chrome или Edge на компьютере. **Установка через браузер очищает диск PULT без резервной копии и записывает разметку STORAGE.**
 
 Если кнопки в игре перепутаны, откройте в Windows `joy.cpl`, выберите контроллер и откройте «Свойства». В приложении включите «Кнопки подряд 1–12» и проверьте номера при нажатии A, B, X и Y. Если курсор стика дрожит у центра, включите мёртвую зону.
 

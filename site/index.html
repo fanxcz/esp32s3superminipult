@@ -1,21 +1,48 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pult · ESP32-S3 SuperMini</title>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pult 4.0 — ESP32-S3 SuperMini</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% 5%,#233d4b,transparent 52%),#09121e;color:#eef6ff;font:17px/1.55 system-ui}main{max-width:1020px;margin:auto;padding:28px 5vw 60px}nav,section{display:flex;align-items:center;gap:22px;justify-content:space-between}nav{font-weight:750;letter-spacing:1px}nav b,h2,a{color:#8ef0cb}h1{font-size:clamp(44px,7vw,87px);letter-spacing:-.055em;line-height:1;margin:24px 0}section{padding:52px 0}p{color:#bed0e0;max-width:52ch}article,figure{padding:24px;border:1px solid #375063;background:#122231;border-radius:26px;margin:0}figure{text-align:center;min-width:215px;font-size:14px}img{width:166px;border-radius:12px}button,.cta{cursor:pointer;background:#8ef0cb;color:#09121e;padding:14px 19px;border:none;border-radius:14px;display:inline-block;text-decoration:none;font:bold 16px system-ui}button:disabled{opacity:.5}nav button{background:#203746;color:white}h2{margin:0}label{display:block;color:#ffcb98;margin:20px 0}input{width:20px;height:20px;vertical-align:middle}footer{margin-top:24px}a{overflow-wrap:anywhere}@media(max-width:650px){section{flex-direction:column;align-items:start;padding:32px 0}figure{display:flex;align-items:center;text-align:left;gap:18px;width:100%;padding:14px}img{width:110px}}
+*{box-sizing:border-box}body{margin:0;color:#142a28;background:#f7f6f1;font:17px/1.53 system-ui,sans-serif}
+main{width:min(100% - 36px,1040px);margin:auto}nav,footer{display:flex;align-items:center;gap:22px;padding:20px 0;border-bottom:2px solid}
+nav strong{font:900 23px monospace;letter-spacing:-1px;margin-right:auto}nav strong:before{content:"";display:inline-block;width:15px;height:15px;background:#d7552b;margin-right:10px}
+a{color:#095d54;text-underline-offset:4px}button,.primary{background:#0e5049;color:white;font:600 16px system-ui;cursor:pointer;padding:14px 19px;text-decoration:none;display:inline-block;border:0;border-radius:3px}
+#lang{padding:7px 10px;background:transparent;color:inherit;border:1px solid}
+header{display:grid;grid-template-columns:1fr 250px;align-items:center;gap:44px;padding:42px 0}
+h1{font-size:clamp(36px,5vw,62px);letter-spacing:-.05em;line-height:1.04;margin:16px 0;max-width:18ch}
+p{margin:12px 0 20px;max-width:62ch}small,figcaption,code,.num{font:14px/1.5 ui-monospace,monospace}
+figure{margin:0;text-align:center;border-left:1px solid #bdc5bd;padding:12px}
+img{width:168px;max-width:100%;display:block;margin:auto}figcaption{margin-top:8px}
+section{display:grid;grid-template-columns:62px 1fr 250px;gap:16px;padding:28px 0;border-top:1px solid #aeb9b0}
+.num{color:#ae3f1f;font-weight:bold;font-size:19px}h2{font-size:25px;line-height:1.18;margin:0 0 14px;letter-spacing:-.025em}
+aside{padding:0 14px;font-size:15px}aside a{display:block;padding:9px 0;border-bottom:1px solid #ced3ca}
+summary{font-weight:bold;cursor:pointer;padding:9px 0}label{display:block;color:#892f13;background:#ffe5d4;padding:12px;margin:12px 0}input{width:19px;height:19px;vertical-align:middle}
+footer{border:0;border-top:2px solid;justify-content:space-between;font-size:14px}button:disabled{opacity:.55}
+@media(max-width:730px){header,section{display:block;padding:24px 0}figure{display:flex;align-items:center;text-align:left;gap:14px;margin-top:16px;padding:0;border:0}img{margin:0;width:114px}aside{padding:0}.num{display:block;margin-bottom:8px}nav{gap:12px}nav strong{font-size:19px}nav a{font-size:14px}footer{flex-wrap:wrap}}
 </style>
-<main><nav><b>◉ PULT / S3</b><a href="https://github.com/fanxcz/esp32s3superminipult">GitHub</a><button id="lang">Русский</button></nav>
-<section><div><small>ANDROID 8+ &nbsp; / &nbsp; ESP32-S3 SUPERMINI</small>
-<h1 data-ru="Пульт в вашем телефоне">Your phone, your remote.</h1>
-<p data-ru="Подключите плату по USB к компьютеру. Управляйте мышью, слайдами и играми по Wi-Fi. Для обновления телефона с платой 3.3 достаточно APK.">Plug the board into your computer. Control the pointer, slides and games over Wi-Fi. Already on firmware 3.3? Just update the Android app.</p>
-<a class="cta" href="https://github.com/fanxcz/esp32s3superminipult/releases/latest" data-ru="Скачать для Android ↗">Get the Android APK ↗</a></div>
-<figure><img src="android.png" alt="GitHub Releases QR"><figcaption data-ru="Сканируйте камерой телефона">Scan to open releases</figcaption></figure></section>
-<article><h2 data-ru="Установка с нуля · STORAGE 3.3">Clean installation · STORAGE 3.3</h2>
-<p data-ru="Только ESP32-S3 с 4 МиБ Flash. Диск 2 МиБ, обновления платы только через USB. Сохраните файлы и извлеките диск. Откройте страницу в Chrome или Edge на компьютере. Зажмите BOOT, нажмите RESET и отпустите BOOT. Выберите порт платы. После записи переподключите USB без BOOT.">For a 4 MiB ESP32-S3 only. Includes a 2 MiB drive and USB-only updates. Copy your files and eject PULT. Use desktop Chrome or Edge. Hold BOOT, tap RESET and release BOOT. Select the board port. Reconnect USB without BOOT after flashing.</p>
+<main>
+<nav><strong>PULT 4.0</strong><a href="https://github.com/fanxcz/esp32s3superminipult">GitHub</a><button id="lang">Русский</button></nav>
+<header><div><small>ESP32-S3 SuperMini &nbsp; / &nbsp; Android 8+</small>
+<h1 data-ru="Пульт для компьютера">A PC remote for Android</h1>
+<p data-ru="Подключите ESP32-S3 к USB компьютера. Телефон заменит мышь, клавиатуру и пульт для слайдов. На компьютер ничего устанавливать не нужно.">Plug the ESP32-S3 into your computer. Use your phone as a trackpad, keyboard or slide clicker. No desktop software required.</p>
+<a class="primary" href="https://github.com/fanxcz/esp32s3superminipult/releases/download/v4.0/Pult-Android-4.0.apk" data-ru="Скачать APK 4.0">Download APK 4.0</a>
+<p><small data-ru="Плата уже работает? Достаточно установить APK.">Already set up? Just install the APK.</small></p></div>
+<figure><img src="android.png" alt="GitHub Releases QR"><figcaption data-ru="Открыть релизы на телефоне">Open releases on your phone</figcaption></figure></header>
+<section><span class="num">01</span><div><h2 data-ru="Подключение по Wi-Fi">Connect over Wi-Fi</h2>
+<p data-ru="Сканируйте код камерой телефона или выберите ESP32-HID-AP. Заводской пароль — 12345678. Останьтесь в сети без интернета. В приложении нажмите «Плата → Найти плату».">Scan the code or join ESP32-HID-AP with the factory password 12345678. Stay connected without internet. In Pult, tap Board → Find board.</p>
+<p data-ru="Если меняли пароль, подключитесь вручную. Смените заводской пароль и задайте PIN через Set-PIN.bat.">Join manually if you changed the password. Change the default password and set a PIN with Set-PIN.bat.</p></div>
+<figure><img src="wifi.png" alt="Wi-Fi QR"><figcaption>ESP32-HID-AP</figcaption></figure></section>
+<section><span class="num">02</span><div><h2 data-ru="Панели для разных программ">Shortcut panels</h2>
+<p data-ru="Листайте PDF, ставьте метки при монтаже, переключайте сцены OBS или управляйте музыкой. В каталоге 42 кнопки для семи сценариев.">Turn PDF pages, mark a video timeline, switch OBS scenes or control music. Browse 42 actions across seven panels.</p>
+<p data-ru="Выберите команду и вставьте её в «Панели» приложения. Для прямого управления скачайте HTML и откройте локально в сети платы.">Pick a command and paste it into Panels in the app. For direct control, download the HTML file and open it locally on the board network.</p></div>
+<aside><a href="Pult-Deck-4.0.html" data-ru="Каталог команд">Browse commands</a><a href="Pult-Deck-4.0.html" download data-ru="Скачать пульт HTML">Download HTML remote</a></aside></section>
+<section><span class="num">03</span><div><h2 data-ru="Установка на новую плату">Set up a new board</h2>
+<p data-ru="Комплект Pult 4.0 для ESP32-S3 с 4 МиБ Flash. STORAGE выделяет 2 МиБ под файлы. Обновление платы только по USB. Для обновлений по Wi-Fi выберите FULL в инструкции.">Pult 4.0 for the 4 MiB ESP32-S3. STORAGE gives you a 2 MiB drive and USB updates. For Wi-Fi updates choose FULL in the guide.</p>
+<details><summary data-ru="Чистая установка через браузер">Clean install from your browser</summary>
+<p data-ru="Сохраните файлы и извлеките диск. Откройте страницу в Chrome или Edge на компьютере. Зажмите BOOT, нажмите RESET и отпустите BOOT. Выберите порт платы. После записи переподключите USB без BOOT.">Back up files and eject PULT. Use desktop Chrome or Edge. Hold BOOT, tap RESET and release BOOT. Choose the board port. Reconnect USB without BOOT after flashing.</p>
 <label><input type="checkbox" id="ack"> <span data-ru="Я понимаю, что файлы PULT будут удалены без резервной копии.">I understand that all PULT files will be erased without a backup.</span></label>
-<div id="install"></div><p id="msg" role="status"></p>
-<a id="guide" href="https://github.com/fanxcz/esp32s3superminipult#readme" data-ru="Инструкция и установка с резервной копией →">Setup guide and installation with backup →</a></article>
-<section><div><h2 data-ru="Первое подключение">First connection</h2><p data-ru="Сканируйте QR-код для заводской сети ESP32-HID-AP. Если пароль изменён, подключитесь вручную. В приложении откройте «Плата» и запустите поиск. Смените заводской пароль и задайте PIN через Set-PIN.bat.">Scan the QR code for the factory ESP32-HID-AP network. Join manually if you changed the password. Open Board and search for the device. Change the default Wi-Fi password and set a PIN with Set-PIN.bat.</p></div><figure><img src="wifi.png" alt="Wi-Fi QR"><figcaption>ESP32-HID-AP</figcaption></figure></section>
+<div id="install"></div><p id="msg" role="status"></p></details></div>
+<aside><a id="guide" data-ru="Инструкция и резервная копия">Guide and backup</a><a href="https://github.com/fanxcz/esp32s3superminipult/releases/tag/v4.0" data-ru="Файлы для Windows">Windows downloads</a></aside></section>
+<footer><span>fanxcz / Pult 4.0</span><a href="https://github.com/fanxcz/esp32s3superminipult/issues" data-ru="Сообщить об ошибке">Report an issue</a></footer>
 </main>
 <script>
 const $=id=>document.getElementById(id),items=[...document.querySelectorAll('[data-ru]')];items.forEach(el=>el.dataset.en=el.textContent);

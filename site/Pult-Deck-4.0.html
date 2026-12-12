@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src ws://192.168.4.1:8765">
+<title>Pult Deck 4.0</title>
+<style>
+*{box-sizing:border-box}body{max-width:740px;margin:auto;background:#18211e;color:#f4f3ea;padding:18px;font:16px/1.45 system-ui}header,form,nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{justify-content:space-between}b{letter-spacing:2px}p{color:#c0cdc6}button,input,select{font:inherit;font-weight:600;background:#2c3934;border:1px solid #48564e;color:inherit;padding:12px;border-radius:6px;min-height:48px;min-width:0}button,select{cursor:pointer;touch-action:manipulation}button:active{transform:translateY(2px)}input{width:128px}select{flex:1;background:#f9c565;color:#17221e}output{display:block;color:#ffda90;min-height:48px;padding:12px 0;overflow-wrap:anywhere}main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}main button{height:104px;font-size:18px;overflow-wrap:anywhere}small{display:block;color:#acc4b7;font:13px monospace;margin-top:8px}#stop{color:#ffb392}a{color:#ffd787}section{border-top:1px solid #526158;margin-top:22px;padding-top:14px}#copy{width:auto;min-height:0}label{cursor:pointer}form[hidden]{display:none}
+</style>
+<header><b>PULT / DECK 4.0</b><button id="lang"></button></header>
+<p id="info"></p>
+<form id="link" autocomplete="off"><input id="pin" type="password" inputmode="numeric" placeholder="PIN" aria-label="PIN" pattern="[0-9]{8}" maxlength="8"><button id="join"></button><button type="button" id="stop">Reset HID</button></form>
+<output id="result" aria-live="polite"></output>
+<nav><select id="group" aria-label="Mode"></select><label><input id="copy" type="checkbox"> <span id="label"></span></label></nav>
+<p id="tip"></p><main></main><section id="help"></section>
+<script>
+const $=s=>document.getElementById(s);
+let ru=navigator.language.startsWith('ru'),socket=null,ready=false,seq=0,pending=null;
+const t=(en,r)=>ru?r:en;
+const local=['file:','content:'].includes(location.protocol)||['127.0.0.1','localhost'].includes(location.hostname);
+const sets=[
+['Music','Музыка','System media keys','Системные медиаклавиши',[
+['Play / pause','Пауза / пуск','play'],['Mute','Без звука','mute'],['Previous','Предыдущий','prev'],['Next','Следующий','next'],['Volume −','Тише','voldown'],['Volume +','Громче','volup']]],
+['Reader','Чтение','Focus your PDF or document first.','Сначала откройте PDF или документ.',[
+['Page back','Назад','PAGEUP'],['Page forward','Вперёд','PAGEDOWN'],['Start','Начало','CTRL+HOME'],['End','Конец','CTRL+END'],['Find','Поиск','CTRL+F'],['Exit search','Закрыть поиск','ESC']]],
+['Editing','Монтаж','For editors with J/K/L transport shortcuts. Select the timeline.','Для редакторов с управлением J/K/L. Выберите таймлайн.',[
+['Rewind','Назад','J'],['Forward','Вперёд','L'],['Pause','Пауза','K'],['Marker','Метка','M'],['Frame −','Кадр −','LEFT'],['Frame +','Кадр +','RIGHT']]],
+['OBS Studio','OBS Studio','Assign these keys in OBS Settings → Hotkeys before use.','Сначала назначьте эти клавиши в OBS → Настройки → Горячие клавиши.',[
+['Scene 1','Сцена 1','F13'],['Scene 2','Сцена 2','F14'],['Scene 3','Сцена 3','F15'],['Mic','Микрофон','F16'],['Replay','Повтор','F17'],['Transition','Переход','F18']]],
+['Meetings','Видеозвонки','Zoom desktop for Windows. Focus the meeting and check your shortcuts.','Для Zoom на Windows. Выберите окно звонка и проверьте сочетания.',[
+['Microphone','Микрофон','ALT+A'],['Camera','Камера','ALT+V'],['Chat','Чат','ALT+H'],['Raise hand','Поднять руку','ALT+Y'],['Participants','Участники','ALT+U'],['Full screen','Полный экран','ALT+F']]],
+['Windows','Windows','Windows desktop shortcuts','Сочетания для рабочего стола Windows',[
+['Snap left','Окно влево','WIN+LEFT'],['Snap right','Окно вправо','WIN+RIGHT'],['Desktop −','Рабочий стол −','CTRL+WIN+LEFT'],['Desktop +','Рабочий стол +','CTRL+WIN+RIGHT'],['Task view','Обзор окон','WIN+TAB'],['Screenshot','Снимок области','WIN+SHIFT+S']]],
+['Photos','Фотографии','Select the photo viewer on your computer.','Выберите окно просмотра фотографий на компьютере.',[
+['Previous','Назад','LEFT'],['Next','Далее','RIGHT'],['First','Первая','HOME'],['Last','Последняя','END'],['Full screen','Полный экран','F11'],['Exit','Выход','ESC']]]
+];
+function say(s){$('result').textContent=s}
+function disconnect(msg){
+ const old=socket;socket=null;ready=false;
+ if(old)old.close();
+ if(pending)clearTimeout(pending.timer);pending=null;
+ $('join').textContent=t('Connect','Подключить');$('pin').value='';say(msg);
+}
+function send(line){
+ if(!socket||socket.readyState!==1||pending)return;
+ const [cmd,...args]=line.split(' '),id=++seq;
+ pending={id,cmd,timer:setTimeout(()=>disconnect(t('No reply','Нет ответа')),4000)};
+ socket.send(JSON.stringify({id,cmd,args}));
+}
+function connect(e){
+ e.preventDefault();
+ if(!local)return;
+ if(socket){disconnect(t('Disconnected','Отключено'));return}
+ const pin=$('pin').value;$('pin').value='';
+ try{socket=new WebSocket('ws://192.168.4.1:8765/')}catch{disconnect(t('Browser blocked connection','Браузер заблокировал подключение'));return}
+ const ws=socket;
+ const deadline=setTimeout(()=>{if(socket===ws&&!ready)disconnect(t('Timeout','Истекло время ожидания'))},10000);
+ say(t('Connecting…','Подключение…'));
+ ws.onopen=()=>{if(socket===ws)send(pin?'auth '+pin:'status');ws.onopen=null};
+ ws.onmessage=e=>{
+  if(socket!==ws||!pending)return;
+  let m;try{m=JSON.parse(e.data)}catch{return}
+  if(m.id!==pending.id||typeof m.reply!=='string')return;
+  const cmd=pending.cmd;clearTimeout(pending.timer);pending=null;
+  const answer=m.reply.trim();
+  if(answer==='err: PIN')return disconnect(t('Check PIN','Проверьте PIN'));
+  if(cmd==='auth'){if(answer==='ok')send('status');else disconnect('PIN?');return}
+  if(cmd==='status'){
+   if(!answer.startsWith('ssid='))return disconnect(t('Unknown device','Неизвестное устройство'));
+   clearTimeout(deadline);ready=true;$('join').textContent=t('Disconnect','Отключить');say(t('Connected','Подключено'));return
+  }
+  say(answer==='ok'?t('Board confirmed','Плата подтвердила'):answer.slice(0,90));
+ };
+ ws.onclose=()=>{clearTimeout(deadline);if(socket===ws)disconnect(t('Check board Wi-Fi','Проверьте Wi-Fi платы'))};
+}
+function draw(){
+ const set=sets[$('group').selectedIndex],main=document.querySelector('main');
+ $('tip').textContent=set[ru?3:2];main.replaceChildren();
+ for(const [en,r,key] of set[4]){
+  const cmd=/^[A-Z]/.test(key)?'press '+key:key;
+  const b=document.createElement('button'),small=document.createElement('small');
+  b.textContent=t(en,r);small.textContent=cmd;b.append(small);
+  b.onclick=async()=>{
+   if($('copy').checked||!local){
+    try{await navigator.clipboard.writeText(cmd);say(t('Copied · ','Скопировано · ')+cmd)}catch{prompt(t('Copy command','Скопируйте команду'),cmd)}
+   }else if(!ready)say(t('Connect to the board first','Сначала подключите плату'));
+   else if(pending)say(t('Wait for a reply','Дождитесь ответа'));else send(cmd);
+  };main.append(b)
+ }
+}
+function render(){
+ document.documentElement.lang=ru?'ru':'en';$('lang').textContent=t('Русский','English');
+ $('link').hidden=!local;$('copy').checked=!local;$('copy').disabled=!local;
+ $('info').textContent=local?t('Join ESP32-HID-AP. Use only a trusted network. PIN is optional and sent without encryption.','Подключитесь к ESP32-HID-AP. Используйте доверенную сеть. PIN необязателен и передаётся без шифрования.'):t('Copy a command into Pult → Panels. For direct control, download this file and open it locally.','Скопируйте команду в Пульт → Панели. Для прямого управления скачайте файл и откройте локально.');
+ $('help').textContent=t('Keys go to the active computer window. Shortcuts depend on the app. If local WebSocket access is blocked, copy commands into Android.','Клавиши отправляются в активное окно ПК. Сочетания зависят от программы. Если браузер блокирует WebSocket, скопируйте команды в Android.');
+ $('join').textContent=ready?t('Disconnect','Отключить'):t('Connect','Подключить');
+ $('label').textContent=t('Copy','Копировать');const n=$('group').selectedIndex;
+ $('group').replaceChildren(...sets.map(s=>new Option(s[ru?1:0])));$('group').selectedIndex=Math.max(n,0);draw();
+}
+$('link').onsubmit=connect;$('stop').onclick=()=>{if(ready&&!pending)send('panic')};
+$('lang').onclick=()=>{ru=!ru;render()};$('group').onchange=draw;window.onpagehide=()=>disconnect('');render();
+</script></html>

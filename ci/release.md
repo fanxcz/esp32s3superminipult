@@ -1,18 +1,18 @@
-**Android 8+ · ESP32-S3 SuperMini · Firmware 3.3**
+**Pult 4.0 · Android 8+ · ESP32-S3 SuperMini 4 MiB**
 
-Install **Pult-ESP32-v4.0.apk** over your previous release. No reflash needed for firmware 3.3.
-
-- Redesigned home screen, shortcuts, three-step setup and Wi-Fi beacon discovery with address confirmation.
-- Custom panels with action picker and three presets. Fast trackpad interval reduced from 10 to 8 ms. Duplicate stick samples are skipped.
-- Settings export and import for appearance, gestures and gamepad. Private data, addresses, macros and panel commands are excluded.
-- Six interface languages. German, Spanish, French and simplified Chinese are beta translations with some English fallback.
-
-**Pult-Web.zip** includes the setup site and factory Wi-Fi QR. Extract and run START-WEB.bat on Windows. On Linux or macOS run `python3 -m http.server 8080 --bind 127.0.0.1` in the extracted folder and open http://127.0.0.1:8080 in desktop Chrome or Edge. Internet is required for ESP Web Tools. Both web flashing and **PULT-3.3-Direct.zip** perform clean STORAGE installation and **erase PULT files without backup**. Use only a 4 MiB ESP32-S3.
+- **Pult-Android-4.0.apk** — current Android build 41. Install over build 40. Use Input → Fix swapped EN / RU once when Hello appears as Руддщ.
+- **Pult-Input-4.0.zip** — optional Windows layout helper. Extract and run Input-4.0.bat, enable Windows sync under Input, and focus your editor. Requires standard US and Russian keyboards, Caps Lock off and F23/F24 available. Close the console to stop.
+- **Pult-Deck-4.0.html** — 42 shortcuts for music, PDF, video editing, OBS, Zoom, Windows and photos. Download and open locally on board Wi-Fi. [Browse and copy commands](https://fanxcz.github.io/esp32s3superminipult/Pult-Deck-4.0.html).
+- **Pult-Web-4.0.zip** and **Pult-Firmware-4.0-Direct.zip** — clean STORAGE installers. **Flashing erases the drive without a backup.** Firmware binary unchanged, reported version 3.3. No flashing needed for the typing fix.
 
 **Русский**
 
-Обновите приложение файлом **Pult-ESP32-v4.0.apk**. Прошивку 3.3 менять не нужно.
+Скачайте **Pult-Android-4.0.apk** (сборка 41). Если вместо Hello получается Руддщ, в разделе «Ввод» нажмите «Исправить EN ↔ RU один раз» и повторите ввод.
 
-На главном экране появились быстрые переходы и обучение. Поиск платы работает в её сети Wi-Fi. Добавлены шаблоны панелей, выбор действий, экспорт и импорт настроек, четыре языка в тестовом режиме. Уменьшен интервал отправки движений и исключены повторные координаты стиков.
+Для автосмены раскладки распакуйте **Pult-Input-4.0.zip**, запустите **Input-4.0.bat** и оставьте окно открытым. Включите автосмену в приложении и выберите поле ввода на ПК. Нужны стандартные раскладки EN (США) и RU, свободные F23/F24 и выключенный Caps Lock.
 
-Чтобы открыть сайт локально, распакуйте **Pult-Web.zip** и запустите **START-WEB.bat**. Для установки через браузер нужны интернет и Chrome или Edge на компьютере. **Оба способа чистой установки STORAGE удаляют файлы PULT без резервной копии.** Используйте только ESP32-S3 с 4 МиБ Flash.
+**Pult-Deck-4.0.html** содержит семь панелей. [Каталог команд](https://fanxcz.github.io/esp32s3superminipult/Pult-Deck-4.0.html).
+
+Оба установщика STORAGE очищают накопитель без резервной копии. Версия комплекта 4.0, внутри тот же образ 3.3. Для исправления ввода перепрошивка не нужна.
+
+[Инструкция](https://github.com/fanxcz/esp32s3superminipult/blob/main/README.ru.md) · [English guide](https://github.com/fanxcz/esp32s3superminipult)

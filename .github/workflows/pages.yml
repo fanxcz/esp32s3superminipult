@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['site/**', 'ci/site.py', '.github/workflows/pages.yml', 'artifacts/PULT-3.3-Direct.zip']
+    paths: ['site/**', 'ci/site.py', '.github/workflows/pages.yml', 'artifacts/Pult-Firmware-4.0-Direct.zip']
 permissions:
   contents: read
   pages: write

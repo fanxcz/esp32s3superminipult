@@ -25,9 +25,15 @@ jobs:
         with:
           name: unsigned-android
           path: dist/unsigned.apk
+  input:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: .\Input-4.0.ps1 -CheckOnly
   release:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.repository == 'fanxcz/esp32s3superminipult'
-    needs: build
+    needs: [build, input]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -38,5 +44,13 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS
           python3 ci/site.py
-          if gh release view v4.0 >/dev/null 2>&1; then exit 0; fi
-          gh release create v4.0 --target "$GITHUB_SHA" --title "Pult 4.0 · ESP32-S3" --notes-file ci/release.md artifacts/Pult-ESP32-v4.0.apk artifacts/PULT-3.3-Direct.zip dist/Pult-Web.zip SHA256SUMS
+          zip -q dist/Pult-Input-4.0.zip Input-4.0.bat Input-4.0.ps1
+          files=(artifacts/Pult-Android-4.0.apk artifacts/Pult-Firmware-4.0-Direct.zip site/Pult-Deck-4.0.html dist/Pult-Web-4.0.zip dist/Pult-Input-4.0.zip)
+          sha256sum "${files[@]}" | sed 's@  .*/@  @' > dist/Pult-4.0-SHA256SUMS.txt
+          files+=(dist/Pult-4.0-SHA256SUMS.txt)
+          assets=$(gh release view v4.0 --json assets --jq '.assets[].name')
+          if grep -qx 'Pult-4.0-SHA256SUMS.txt' <<< "$assets"; then exit 0; fi
+          for file in "${files[@]}"; do
+            if ! grep -Fxq "$(basename "$file")" <<< "$assets"; then gh release upload v4.0 "$file"; fi
+          done
+          gh release edit v4.0 --title "Pult 4.0 · ESP32-S3 SuperMini" --notes-file ci/release.md

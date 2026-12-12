@@ -182,6 +182,7 @@ public final class MainActivity extends Activity {
     }
 
     private void select(int screen) {
+        if(screen!=1)cancelText();
         if (screen == tab){if(screen==3){panel=0;render();}return;}
         var keyboard = getSystemService(android.view.inputmethod.InputMethodManager.class);
         if (keyboard != null) keyboard.hideSoftInputFromWindow(body.getWindowToken(), 0);
@@ -632,6 +633,30 @@ public final class MainActivity extends Activity {
         add(card, toggle, 2);
     }
 
+    private final ArrayDeque<Command> textQueue=new ArrayDeque<>();
+    private Command textPending;
+    private final Runnable textStep=this::nextText;
+    private final Runnable textTimeout=()->{cancelText();notice(Lang.t("Печать остановлена · нет ответа","Typing stopped · timeout"),true);};
+    private void cancelText(){
+        textQueue.clear();textPending=null;
+        ui.removeCallbacks(textStep);ui.removeCallbacks(textTimeout);
+    }
+    private void nextText(){
+        if(!active||!ready||tab!=1){cancelText();return;}
+        textPending=textQueue.poll();
+        if(textPending==null){notice(Lang.t("Плата приняла текст","Text accepted"),false);return;}
+        if(!send(textPending,true)){cancelText();return;}
+        ui.postDelayed(textTimeout,6000);
+    }
+    private void sendWindowsText(String s){
+        if(!ready){notice(Lang.t("Подключите плату","Connect the board"),true);return;}
+        if(textPending!=null||!textQueue.isEmpty())return;
+        try{textQueue.addAll(TextPlan.make(s));}
+        catch(IllegalArgumentException ex){
+            notice(Lang.t("До 512 знаков: английский, русский, цифры и ASCII","Up to 512 characters: English, Russian, digits and ASCII"),true);return;
+        }
+        nextText();
+    }
     private void typing() {
         LinearLayout num=section("NumPad · USB 3.0");
         for(String line:new String[]{"789","456","123"}){
@@ -650,10 +675,17 @@ public final class MainActivity extends Activity {
             String text = textField.getText().toString();
             if (text.trim().isEmpty()) notice(Lang.t("Введите текст","Enter text"), false);
             else if (text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0) notice(Lang.t("Отправляйте по одной строке","Send one line at a time"), false);
+            else if(prefs.getBoolean("windowsLayout",false))sendWindowsText(text);
             else run("type " + text);
         }));
         weighted(actions, button(Lang.t("Сохранить фразу","Save phrase"), TEXT, this::savePhrase));
         add(card, actions, 6);
+        add(card,button(Lang.t("Исправить EN ↔ RU один раз","Fix swapped EN / RU once"),ACCENT,()->{
+            cancelText();run("press ALT+SHIFT");
+        }),5);
+        setting(card,Lang.t("Windows · автосмена с Input-4.0.bat","Windows · sync with Input-4.0.bat"),"windowsLayout",false,v->cancelText());
+        add(card,label(Lang.t("Если Hello печатается как Руддщ, исправьте раскладку один раз и повторите ввод. Для автосмены запустите Input-4.0.bat на ПК, включите переключатель и выберите поле ввода на ПК. Нужны EN (США) и RU, Caps Lock выключен.","If Hello appears as Руддщ, fix the layout once and retry. For automatic switching, run Input-4.0.bat on Windows, enable sync and focus the target field. Use US and Russian keyboards with Caps Lock off."),13,MUTED),4);
+        add(card,button(Lang.t("Остановить печать","Stop typing"),ERROR,()->{cancelText();run("panic");}),4);
         add(card, label(Lang.t("В прошивке из GitHub кириллица использует русскую раскладку ПК и Alt+Shift.","Cyrillic requires Russian keyboard layout and Alt+Shift on the PC."), 13, MUTED), 7);
         LinearLayout phrases = section(Lang.t("Сохранённые фразы","Saved phrases"));
         SharedPreferences store = getSharedPreferences("snips", MODE_PRIVATE);
@@ -1446,6 +1478,7 @@ public final class MainActivity extends Activity {
     }
 
     private void disconnect() {
+        cancelText();
         generation++;
         ready = false;
         ui.removeCallbacksAndMessages(null);
@@ -1455,7 +1488,7 @@ public final class MainActivity extends Activity {
 
     private void updateStatus(String detail, boolean available) {
         if(!available){
-            pings=0;padAccepted=0;ui.removeCallbacksAndMessages(padTest);ui.removeCallbacks(repeatGame);
+            cancelText();pings=0;padAccepted=0;ui.removeCallbacksAndMessages(padTest);ui.removeCallbacks(repeatGame);
             axes=new int[4];buttons=0;previousCombo="";
         }
         if(padAck!=null)padAck.setText(available?Lang.t("Плата подключена","Board connected"):Lang.t("Нет связи с платой","Board offline"));
@@ -1482,6 +1515,7 @@ public final class MainActivity extends Activity {
     }
 
     private boolean send(Command command, boolean report) {
+        if(command.name.equals("panic"))cancelText();
         if (!ready || link == null) {
             if (report || (command.isMotion() && !motionHint)) {
                 motionHint = command.isMotion();
@@ -1526,6 +1560,15 @@ public final class MainActivity extends Activity {
     private void onReply(Command command, String raw, long duration) {
         String reply = raw.trim();
         replies++;
+        if(command==textPending){
+            ui.removeCallbacks(textTimeout);
+            textPending=null;
+            boolean ok=command.name.equals("layout")?reply.equals("layout="+command.args[0]):reply.equals("ok");
+            if(!ok){cancelText();notice(Lang.t("Печать остановлена","Typing stopped")+" · "+reply,true);return;}
+            if(textQueue.isEmpty()){notice(Lang.t("Плата приняла текст","Text accepted"),false);return;}
+            ui.postDelayed(textStep,command.name.equals("press")&&command.args[0].startsWith("F")?350:12);
+            return;
+        }
         if(reply.startsWith("err")||reply.startsWith("usage")||reply.startsWith("unknown")||reply.isEmpty()){
             errors++;event(command.name+Lang.t(" · ошибка ответа · "," · reply error · ")+duration+Lang.t(" мс"," ms"));
         }
