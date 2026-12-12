@@ -1,0 +1,37 @@
+name: Suggest a feature
+description: Describe a new use case or improvement.
+body:
+- type: markdown
+  attributes:
+    value: '**Public issue.** Remove PINs, passwords, MAC addresses, screen sharing links and personal text. Never upload
+      flash backups or signing keys.'
+- type: dropdown
+  id: area
+  attributes:
+    label: Affected feature
+    description: Choose the closest match.
+    options:
+    - Setup or flashing
+    - Wi-Fi or Bluetooth
+    - Trackpad or keyboard
+    - Gamepad
+    - Screen sharing
+    - USB drive or microSD
+    - Android interface or translation
+    - Other
+  validations:
+    required: true
+- type: textarea
+  id: goal
+  attributes:
+    label: What are you trying to do?
+    description: Include the device or platform you use.
+  validations:
+    required: true
+- type: textarea
+  id: change
+  attributes:
+    label: Suggested behavior
+    description: Give an example of a successful result.
+  validations:
+    required: true

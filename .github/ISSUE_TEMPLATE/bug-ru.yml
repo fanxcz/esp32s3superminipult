@@ -1,0 +1,53 @@
+name: Сообщить об ошибке
+description: Опишите проблему и шаги для её повторения.
+body:
+- type: markdown
+  attributes:
+    value: '**Обсуждение публичное.** Удалите PIN, пароли, MAC-адреса, ссылки на эфир и личный текст. Не прикладывайте копии
+      флеш-памяти или ключи подписи.'
+- type: dropdown
+  id: area
+  attributes:
+    label: Раздел
+    description: Выберите подходящий вариант.
+    options:
+    - Установка или прошивка
+    - Wi-Fi или Bluetooth
+    - Трекпад или клавиатура
+    - Геймпад
+    - Эфир
+    - USB-диск или microSD
+    - Интерфейс Android или перевод
+    - Другое
+  validations:
+    required: true
+- type: textarea
+  id: versions
+  attributes:
+    label: Устройства и версии
+    description: Укажите известные данные. Для ошибок перевода добавьте язык телефона.
+    placeholder: Пульт 3.6, Android 14, ESP32-S3 3.3, STORAGE, Wi-Fi, Windows 11
+  validations:
+    required: true
+- type: textarea
+  id: steps
+  attributes:
+    label: Как повторить
+    description: Начните со способа подключения. Какие кнопки нажимали?
+  validations:
+    required: true
+- type: textarea
+  id: result
+  attributes:
+    label: Что ожидали и что произошло
+    description: Для геймпада в Windows укажите, виден ли контроллер в joy.cpl.
+  validations:
+    required: true
+- type: textarea
+  id: log
+  attributes:
+    label: Текст ошибки
+    description: Вставьте только нужные строки без личных данных.
+    render: text
+  validations:
+    required: false

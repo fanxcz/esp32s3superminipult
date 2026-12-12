@@ -1,0 +1,53 @@
+name: Report a bug
+description: Help reproduce a problem in Pult.
+body:
+- type: markdown
+  attributes:
+    value: '**Public issue.** Remove PINs, passwords, MAC addresses, screen sharing links and personal text. Never upload
+      flash backups or signing keys.'
+- type: dropdown
+  id: area
+  attributes:
+    label: Affected feature
+    description: Choose the closest match.
+    options:
+    - Setup or flashing
+    - Wi-Fi or Bluetooth
+    - Trackpad or keyboard
+    - Gamepad
+    - Screen sharing
+    - USB drive or microSD
+    - Android interface or translation
+    - Other
+  validations:
+    required: true
+- type: textarea
+  id: versions
+  attributes:
+    label: Devices and versions
+    description: List what you know. Include the phone language for translation problems.
+    placeholder: Pult 3.6, Android 14, ESP32-S3 3.3, STORAGE, Wi-Fi, Windows 11
+  validations:
+    required: true
+- type: textarea
+  id: steps
+  attributes:
+    label: Steps to reproduce
+    description: Start with how you connected. Which buttons did you press?
+  validations:
+    required: true
+- type: textarea
+  id: result
+  attributes:
+    label: Expected and actual result
+    description: For gamepad issues, say whether joy.cpl detects the controller on Windows.
+  validations:
+    required: true
+- type: textarea
+  id: log
+  attributes:
+    label: Relevant error message
+    description: Paste only the relevant lines after removing private data.
+    render: text
+  validations:
+    required: false

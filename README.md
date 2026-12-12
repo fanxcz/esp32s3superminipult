@@ -1,4 +1,4 @@
-**English** · [Русский](README.ru.md)
+**English** · [Русский](README.ru.md) · [Report a bug](https://github.com/fanxcz/esp32s3superminipult/issues/new?template=bug-en.yml) · [Suggest a feature](https://github.com/fanxcz/esp32s3superminipult/issues/new?template=feature-en.yml)
 
 # Pult for ESP32-S3 SuperMini
 
@@ -72,4 +72,4 @@ For **FULL** firmware updates, safely eject PULT, connect over Wi-Fi with a PIN 
 - On Linux, install Python 3, g++, glibc 2.38+, mtools, JDK 17 and Android SDK 34. Set `ANDROID_HOME`, then run `bash tests/run.sh` and `bash ci/android.sh` with build tools 34.0.0. The CI APK is unsigned. Use the signed release APK on your phone.
 - Automated tests model USB, storage and HTTP. Verify physical USB enumeration, game compatibility and firmware updates on real hardware.
 
-[Changelog](CHANGELOG.md) · [Report a problem](https://github.com/fanxcz/esp32s3superminipult/issues)
+[Changelog](CHANGELOG.md)

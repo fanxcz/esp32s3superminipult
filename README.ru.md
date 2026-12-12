@@ -1,4 +1,4 @@
-[English](README.md) · **Русский**
+[English](README.md) · **Русский** · [Сообщить об ошибке](https://github.com/fanxcz/esp32s3superminipult/issues/new?template=bug-ru.yml) · [Предложить функцию](https://github.com/fanxcz/esp32s3superminipult/issues/new?template=feature-ru.yml)
 
 # Пульт для ESP32-S3 SuperMini
 
