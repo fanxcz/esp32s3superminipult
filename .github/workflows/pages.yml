@@ -1,0 +1,27 @@
+name: Pult website
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['site/**', 'ci/site.py', '.github/workflows/pages.yml', 'artifacts/PULT-3.3-Direct.zip']
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sha256sum -c SHA256SUMS && python3 ci/site.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/web
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/deploy-pages@v4
+        id: deploy

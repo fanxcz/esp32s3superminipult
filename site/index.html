@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pult · ESP32-S3 SuperMini</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% 5%,#233d4b,transparent 52%),#09121e;color:#eef6ff;font:17px/1.55 system-ui}main{max-width:1020px;margin:auto;padding:28px 5vw 60px}nav,section{display:flex;align-items:center;gap:22px;justify-content:space-between}nav{font-weight:750;letter-spacing:1px}nav b,h2,a{color:#8ef0cb}h1{font-size:clamp(44px,7vw,87px);letter-spacing:-.055em;line-height:1;margin:24px 0}section{padding:52px 0}p{color:#bed0e0;max-width:52ch}article,figure{padding:24px;border:1px solid #375063;background:#122231;border-radius:26px;margin:0}figure{text-align:center;min-width:215px;font-size:14px}img{width:166px;border-radius:12px}button,.cta{cursor:pointer;background:#8ef0cb;color:#09121e;padding:14px 19px;border:none;border-radius:14px;display:inline-block;text-decoration:none;font:bold 16px system-ui}button:disabled{opacity:.5}nav button{background:#203746;color:white}h2{margin:0}label{display:block;color:#ffcb98;margin:20px 0}input{width:20px;height:20px;vertical-align:middle}footer{margin-top:24px}a{overflow-wrap:anywhere}@media(max-width:650px){section{flex-direction:column;align-items:start;padding:32px 0}figure{display:flex;align-items:center;text-align:left;gap:18px;width:100%;padding:14px}img{width:110px}}
+</style>
+<main><nav><b>◉ PULT / S3</b><a href="https://github.com/fanxcz/esp32s3superminipult">GitHub</a><button id="lang">Русский</button></nav>
+<section><div><small>ANDROID 8+ &nbsp; / &nbsp; ESP32-S3 SUPERMINI</small>
+<h1 data-ru="Пульт в вашем телефоне">Your phone, your remote.</h1>
+<p data-ru="Подключите плату по USB к компьютеру. Управляйте мышью, слайдами и играми по Wi-Fi. Для обновления телефона с платой 3.3 достаточно APK.">Plug the board into your computer. Control the pointer, slides and games over Wi-Fi. Already on firmware 3.3? Just update the Android app.</p>
+<a class="cta" href="https://github.com/fanxcz/esp32s3superminipult/releases/latest" data-ru="Скачать для Android ↗">Get the Android APK ↗</a></div>
+<figure><img src="android.png" alt="GitHub Releases QR"><figcaption data-ru="Сканируйте камерой телефона">Scan to open releases</figcaption></figure></section>
+<article><h2 data-ru="Установка с нуля · STORAGE 3.3">Clean installation · STORAGE 3.3</h2>
+<p data-ru="Только ESP32-S3 с 4 МиБ Flash. Диск 2 МиБ, обновления платы только через USB. Сохраните файлы и извлеките диск. Откройте страницу в Chrome или Edge на компьютере. Зажмите BOOT, нажмите RESET и отпустите BOOT. Выберите порт платы. После записи переподключите USB без BOOT.">For a 4 MiB ESP32-S3 only. Includes a 2 MiB drive and USB-only updates. Copy your files and eject PULT. Use desktop Chrome or Edge. Hold BOOT, tap RESET and release BOOT. Select the board port. Reconnect USB without BOOT after flashing.</p>
+<label><input type="checkbox" id="ack"> <span data-ru="Я понимаю, что файлы PULT будут удалены без резервной копии.">I understand that all PULT files will be erased without a backup.</span></label>
+<div id="install"></div><p id="msg" role="status"></p>
+<a id="guide" href="https://github.com/fanxcz/esp32s3superminipult#readme" data-ru="Инструкция и установка с резервной копией →">Setup guide and installation with backup →</a></article>
+<section><div><h2 data-ru="Первое подключение">First connection</h2><p data-ru="Сканируйте QR-код для заводской сети ESP32-HID-AP. Если пароль изменён, подключитесь вручную. В приложении откройте «Плата» и запустите поиск. Смените заводской пароль и задайте PIN через Set-PIN.bat.">Scan the QR code for the factory ESP32-HID-AP network. Join manually if you changed the password. Open Board and search for the device. Change the default Wi-Fi password and set a PIN with Set-PIN.bat.</p></div><figure><img src="wifi.png" alt="Wi-Fi QR"><figcaption>ESP32-HID-AP</figcaption></figure></section>
+</main>
+<script>
+const $=id=>document.getElementById(id),items=[...document.querySelectorAll('[data-ru]')];items.forEach(el=>el.dataset.en=el.textContent);
+let ru=navigator.language.startsWith('ru'),failed=false;
+function refresh(){
+ document.documentElement.lang=ru?'ru':'en';items.forEach(el=>el.textContent=el.dataset[document.documentElement.lang]);$('lang').textContent=ru?'English':'Русский';
+ $('guide').href='https://github.com/fanxcz/esp32s3superminipult'+(ru?'/blob/main/README.ru.md':'#readme');
+ $('install').replaceChildren();$('msg').textContent='';
+ if(!navigator.serial||!isSecureContext||failed){$('msg').textContent=ru?'Веб-установщик недоступен. Используйте установщик из инструкции.':'Web installer unavailable. Use the installer in the setup guide.';return}
+ if(!$('ack').checked)return;
+ const widget=document.createElement('esp-web-install-button'),b=document.createElement('button');
+ widget.setAttribute('manifest','manifest.json');b.slot='activate';b.disabled=true;b.textContent=ru?'Выбрать порт USB':'Choose USB port';widget.append(b);$('install').append(widget);
+ import('https://cdn.jsdelivr.net/npm/esp-web-tools@10.1.1/dist/web/install-button.js').then(()=>b.disabled=false).catch(()=>{failed=true;refresh()});
+}
+$('lang').onclick=()=>{ru=!ru;refresh()};$('ack').onchange=refresh;refresh()
+</script></html>
