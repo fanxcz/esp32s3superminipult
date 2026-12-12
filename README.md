@@ -2,6 +2,8 @@
 
 # Pult for ESP32-S3 SuperMini
 
+**[Setup website · QR codes and USB installer](https://fanxcz.github.io/esp32s3superminipult/)**
+
 Use your Android phone as a wireless trackpad, keyboard, slide remote or gamepad. Plug the ESP32-S3 into your computer over USB. Your phone talks to the board over Wi-Fi or Bluetooth LE. The computer sees USB input devices and a small drive called **PULT**.
 
 **[Download the Android 4.0 APK](https://github.com/fanxcz/esp32s3superminipult/releases/download/v4.0/Pult-ESP32-v4.0.apk)** · [Release notes](https://github.com/fanxcz/esp32s3superminipult/releases/tag/v4.0) · [SHA-256 checksums](SHA256SUMS) · [Builds and tests](https://github.com/fanxcz/esp32s3superminipult/actions/workflows/build.yml)
