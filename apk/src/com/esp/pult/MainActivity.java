@@ -37,9 +37,9 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
-    private int BG = 0xFF0D151D, PANEL = 0xFF15222E, CONTROL = 0xFF243646;
-    private int TEXT = 0xFFE9F2FA, MUTED = 0xFFACBFCE, ACCENT = 0xFF83F3CA;
-    private static final int ERROR = 0xFFFFB8AB, OUTLINE = 0xFF354D5D;
+    private int BG = 0xFF080F1D, PANEL = 0xFF111E32, CONTROL = 0xFF203551;
+    private int TEXT = 0xFFE9F2FA, MUTED = 0xFFACBFCE, ACCENT = 0xFF75E6D0;
+    private static final int ERROR = 0xFFFFB8AB, OUTLINE = 0xFF2C4260;
     private static final String DEFAULT_HOST = "192.168.4.1";
     private static final int DEFAULT_PORT = 8765;
     private final String[] TABS = {Lang.t("Пульт","Remote"), Lang.t("Ввод","Input"), Lang.t("Макросы","Macros"), Lang.t("Плата","Board"), Lang.t("Режимы","Modes")};
@@ -91,6 +91,10 @@ public final class MainActivity extends Activity {
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
         build();
+        if(state==null && !prefs.getBoolean("intro4",false)){
+            prefs.edit().putBoolean("intro4",true).apply();
+            guide(0);
+        }
     }
 
     @Override protected void onStart() {
@@ -126,9 +130,10 @@ public final class MainActivity extends Activity {
         root.setBackgroundColor(BG);
         root.setPadding(dp(13), dp(6), dp(13), dp(4));
         LinearLayout header = row();
-        TextView title = label(Lang.t("Пульт  3.6","Pult  3.6"), 23, TEXT);
+        TextView title = label(Lang.t("Пульт  4.0","Pult  4.0"), 23, TEXT);
         title.setTypeface(null, Typeface.BOLD);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        header.addView(button("?",ACCENT,()->guide(0)),new LinearLayout.LayoutParams(dp(48),dp(48)));
         header.addView(button(Lang.t("Сброс HID","Reset HID"), ERROR, () -> {
             stopModes();
             ui.removeCallbacksAndMessages(playback);
@@ -143,7 +148,10 @@ public final class MainActivity extends Activity {
         status.setTypeface(null, Typeface.BOLD);
         statusDetail = label("", 13, MUTED);
         connection.addView(status);
+        statusDetail.setMaxLines(2);
+        statusDetail.setEllipsize(android.text.TextUtils.TruncateAt.END);
         connection.addView(statusDetail);
+        connection.setOnLongClickListener(v->{new AlertDialog.Builder(this).setMessage(statusDetail.getText()).setPositiveButton(android.R.string.ok,null).show();return true;});
         connection.setOnClickListener(v -> select(3));
         connection.setFocusable(true);
         add(root, connection, 5);
@@ -402,8 +410,8 @@ public final class MainActivity extends Activity {
             LinearLayout sticks=row();
             for(int i=0;i<4;i+=2){
                 int a=i;
-                sticks.addView(new Stick(this,(x,y)->{axes[a]=PadKeys.axis(x,prefs.getBoolean("dead",false),false);
-                    axes[a+1]=PadKeys.axis(y,prefs.getBoolean("dead",false),prefs.getBoolean("invert",false));game();}),new LinearLayout.LayoutParams(0,dp(144),1));
+                sticks.addView(new Stick(this,(x,y)->{int oldX=axes[a],oldY=axes[a+1];axes[a]=PadKeys.axis(x,prefs.getBoolean("dead",false),false);
+                    axes[a+1]=PadKeys.axis(y,prefs.getBoolean("dead",false),prefs.getBoolean("invert",false));if(oldX!=axes[a]||oldY!=axes[a+1])game();}),new LinearLayout.LayoutParams(0,dp(144),1));
             }
             add(c,sticks,4);
         }
@@ -461,6 +469,7 @@ public final class MainActivity extends Activity {
         LinearLayout bar=row();
         for(int i=0;i<3;i++){int j=i;weighted(bar,button(Lang.t("Лист ","Page ")+(i+1),i==n?ACCENT:TEXT,()->{prefs.edit().putInt("deck",j).apply();selected=-1;render();}));}
         add(c,bar,4);
+        add(c,button(Lang.t("Шаблон панели","Panel template"),ACCENT,()->templates(n)),4);
         add(c,label(selected<0?Lang.t("Удерживайте плитку для настройки.","Hold a tile to edit it"):Lang.t("Выберите вторую плитку для обмена.","Select the other tile"),13,MUTED),6);
         for(int i=0;i<8;i+=2){
             LinearLayout row=row();
@@ -491,6 +500,10 @@ public final class MainActivity extends Activity {
         LinearLayout box=column();
         EditText name=input(Lang.t("Название","Name"),prefs.getString("tile"+k,""),1);
         EditText cmd=input(Lang.t("press CTRL+C или #1 для макроса","press CTRL+C or #1 for macro 1"),prefs.getString("act"+k,""),1);
+        add(box,button(Lang.t("Выбрать действие","Choose action"),ACCENT,()->{
+            String[] list={"click l","click r","press SPACE","press ENTER","press CTRL+C","press CTRL+V","press CTRL+Z","press F5","press ESC","press LEFT","press RIGHT","#1","#2","#3","#4","#5","#6","#7","#8"};
+            new AlertDialog.Builder(this).setItems(list,(dlg,i)->{cmd.setText(list[i]);if(name.length()==0)name.setText(list[i]);}).show();
+        }),4);
         add(box,name,4);add(box,cmd,4);
         Switch large=new Switch(this);large.setText(Lang.t("Крупная кнопка","Large button"));large.setChecked(prefs.getString("size"+k,"64").equals("100"));add(box,large,4);
         new AlertDialog.Builder(this).setTitle(Lang.t("Плитка","Tile")).setView(box).setPositiveButton(Lang.t("Сохранить","Save"),(d,w)->{
@@ -500,6 +513,11 @@ public final class MainActivity extends Activity {
     }
 
     private void remote() {
+        LinearLayout strip=row();
+        weighted(strip,button(Lang.t("Слайды","Slides"),TEXT,()->{page=3;select(4);}));
+        weighted(strip,button(Lang.t("Геймпад","Gamepad"),ACCENT,()->{page=0;select(4);}));
+        weighted(strip,button(Lang.t("Панели","Panels"),TEXT,()->{page=5;select(4);}));
+        add(body,strip,6);
         LinearLayout mouse = section(Lang.t("Мышь","Mouse"));
         Trackpad pad = new Trackpad(this, new Trackpad.Gestures() {
             public void extra(String raw){send(Command.parse(raw),false);}
@@ -508,7 +526,7 @@ public final class MainActivity extends Activity {
             public void key(String key) { send(new Command("press", key), true); }
             public void click(String button) { send(new Command("click", button), true); }
         });
-        pad.setBackground(shape(0xFF101D27, 16, OUTLINE));
+        pad.setBackground(shape(0xFF081528, 16, OUTLINE));
         pad.setStabilization(prefs.getBoolean("stabilize", true));
         pad.setReverseScroll(prefs.getBoolean("reverse_scroll", false));
         pad.setShortcuts(prefs.getBoolean("three_fingers", true));
@@ -557,7 +575,7 @@ public final class MainActivity extends Activity {
         pad.advanced=prefs.getBoolean("advanced",false);
         pad.inertia=prefs.getBoolean("glide",false);
         pad.haptic=prefs.getBoolean("buzz",true);
-        pad.interval=prefs.getBoolean("fast",true)?10:20;
+        pad.interval=prefs.getBoolean("fast",true)?8:20;
         Button expand=button(Lang.t("На весь экран","Full screen"),ACCENT,()->{
             android.app.Dialog dialog=new android.app.Dialog(this,android.R.style.Theme_Material_NoActionBar_Fullscreen);
             mouse.removeView(pad);LinearLayout full=column();full.setBackgroundColor(BG);
@@ -568,7 +586,7 @@ public final class MainActivity extends Activity {
         });
         mouse.addView(expand,1,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout opts=section(Lang.t("Жесты и скорость","Gestures and speed"));
-        setting(opts,Lang.t("Интервал 10 мс вместо 20","10 ms interval instead of 20"),"fast",true,v->pad.interval=v?10:20);
+        setting(opts,Lang.t("Интервал 8 мс вместо 20","8 ms interval instead of 20"),"fast",true,v->pad.interval=v?8:20);
         setting(opts,Lang.t("Точное наведение","Precision mode"),"precise",false,v->pad.precise=v);
         setting(opts,Lang.t("Ускорение курсора","Pointer acceleration"),"accel",false,v->pad.acceleration=v);
         setting(opts,Lang.t("Двойное касание и перетаскивание","Double tap and drag"),"tapdrag",false,v->pad.dragEnabled=v);
@@ -871,7 +889,7 @@ public final class MainActivity extends Activity {
                 if(pings>0)return;
                 pings=10;totalPing=0;worst=0;send(new Command("ping"),false);
             }),4);
-            add(c,button(Lang.t("Сохранить отчёт без текста команд","Save report without command text"),TEXT,()->export(Lang.t("Пульт 3.6 · ","Pult 3.6 · ")+channel+"\n"+diag+"\n"+latestStats+"\n"+live.getText()+"\n"+String.join("\n",events),false)),4);
+            add(c,button(Lang.t("Сохранить отчёт без текста команд","Save report without command text"),TEXT,()->export(Lang.t("Пульт 4.0 · ","Pult 4.0 · ")+channel+"\n"+diag+"\n"+latestStats+"\n"+live.getText()+"\n"+String.join("\n",events),false)),4);
             LinearLayout logs=section(Lang.t("События сеанса","Session events"));
             logEvents=label(String.join("\n",events),12,MUTED);
             logEvents.setTextIsSelectable(true);add(logs,logEvents,4);
@@ -944,6 +962,7 @@ public final class MainActivity extends Activity {
         }
         if(code!=RESULT_OK||data==null||data.getData()==null)return;
         android.net.Uri uri=data.getData();
+        if(request==401||request==402){settingsFile(request,uri);return;}
         if(request==310)loadImage(uri);
         if(request==311 && exportData!=null){
             String copy=exportData;
@@ -1074,11 +1093,114 @@ public final class MainActivity extends Activity {
         try{return getPackageManager().getPackageInfo(getPackageName(),0).versionCode;}
         catch(android.content.pm.PackageManager.NameNotFoundException e){return Integer.MAX_VALUE;}
     }
+    private void guide(int step){
+        String[] titles={Lang.t("Подключите плату","Plug in the board"),Lang.t("Подключите телефон","Connect your phone"),Lang.t("Проверьте управление","Test the controls")};
+        String[] hints={Lang.t("Подключите ESP32-S3 к ПК USB-кабелем передачи данных без BOOT. Если установлена версия 3.3, обновлять плату не нужно.","Use a USB data cable to connect the ESP32-S3 to your PC without holding BOOT. Firmware 3.3 is ready to use."),
+            Lang.t("Выберите сеть ESP32-HID-AP и останьтесь в сети без интернета. Заводской пароль 12345678. Смените его после подключения.","Join ESP32-HID-AP and stay connected without internet. The default password is 12345678. Change it after setup."),
+            Lang.t("Откройте поиск и подтвердите адрес платы. Если включён PIN, введите его в разделе связи. Проведите пальцем по трекпаду.","Find the board and confirm its address. If a PIN is enabled, enter it under Connection. Swipe on the trackpad.")};
+        AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle((step+1)+" / 3    "+titles[step]).setMessage(hints[step])
+            .setNegativeButton(Lang.t("Закрыть","Close"),null)
+            .setPositiveButton(step==2?Lang.t("Найти плату","Find board"):Lang.t("Далее →","Next →"),(d,w)->{
+                if(step<2)guide(step+1);else{panel=0;select(3);discover();}
+            });
+        if(step==1)b.setNeutralButton("Wi-Fi",(d,w)->{guide(2);startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS));});
+        if(step==2)b.setNeutralButton(Lang.t("Трекпад","Trackpad"),(d,w)->select(0));
+        b.show();
+    }
+
+    private boolean searching;
+    private void discover(){
+        if(searching||busy)return;
+        searching=true;
+        notice(Lang.t("Ищу сигнал платы · 5 с","Listening for board · 5 s"),false);
+        new Thread(()->{
+            String found=null;
+            try(java.net.DatagramSocket sock=new java.net.DatagramSocket(8767)){
+                sock.setSoTimeout(550);
+                long until=SystemClock.elapsedRealtime()+5000;
+                while(SystemClock.elapsedRealtime()<until){
+                    java.net.DatagramPacket pkt=new java.net.DatagramPacket(new byte[512],512);
+                    try{sock.receive(pkt);}catch(java.net.SocketTimeoutException timeout){continue;}
+                    if(!LocalAddress.privateIp(pkt.getAddress())||!(pkt.getAddress() instanceof java.net.Inet4Address))continue;
+                    try{
+                        JSONObject j=new JSONObject(new String(pkt.getData(),0,pkt.getLength(),"UTF-8"));
+                        if("esp32-hid".equals(j.optString("type"))&&"ESP32-S3".equals(j.optString("name"))&&
+                           pkt.getAddress().getHostAddress().equals(j.optString("ip"))&&j.optInt("port")==DEFAULT_PORT){
+                            found=j.getString("ip");break;
+                        }
+                    }catch(JSONException ignore){}
+                }
+            }catch(java.io.IOException ignore){}
+            String ip=found;
+            runOnUiThread(()->{
+                searching=false;
+                if(!active||isFinishing()||isDestroyed()||busy)return;
+                if(ip==null){notice(Lang.t("Сигнал не найден. Проверьте Wi-Fi или введите адрес вручную.","No beacon. Check Wi-Fi or enter the address manually."),true);return;}
+                new AlertDialog.Builder(this).setTitle("ESP32-S3 · "+ip).setMessage(Lang.t("Проверьте сеть и адрес своей платы.","Check your network and board address."))
+                    .setNegativeButton(android.R.string.cancel,null).setPositiveButton("Wi-Fi",(d,w)->{
+                        pin="";
+                        choose("wifi",input("",ip,1),input("",""+DEFAULT_PORT,2));
+                    }).show();
+            });
+        },"board-discovery").start();
+    }
+
+    private void settingsFile(int request,android.net.Uri uri){
+        new Thread(()->{
+            try{
+                if(request==401){
+                    try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                        PreferencesFile.save(prefs.getAll(),out);
+                    }
+                    runOnUiThread(()->notice(Lang.t("Файл сохранён","File saved"),false));return;
+                }
+                java.util.Map<String,Object> values;
+                try(java.io.InputStream in=getContentResolver().openInputStream(uri)){values=PreferencesFile.read(in);}
+                runOnUiThread(()->{
+                    if(isFinishing()||isDestroyed()||busy)return;
+                    new AlertDialog.Builder(this).setTitle(Lang.t("Применить настройки из файла?","Apply settings from file?"))
+                        .setMessage(Lang.t("Число настроек","Settings count")+" · "+values.size())
+                        .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->{
+                            SharedPreferences.Editor ed=prefs.edit();
+                            for(String key:(PreferencesFile.FLAGS+" speed tone").split(" "))ed.remove(key);
+                            for(String k:values.keySet()){
+                                Object v=values.get(k);
+                                if(v instanceof Boolean)ed.putBoolean(k,(Boolean)v);else ed.putInt(k,(Integer)v);
+                            }
+                            ed.apply();recreate();
+                        }).show();
+                });
+            }catch(Exception e){runOnUiThread(()->notice(Lang.t("Ошибка файла настроек","Settings file error"),true));}
+        },"settings-file").start();
+    }
+    private void templates(int n){
+        String[] titles={Lang.t("Слайды","Slides"),Lang.t("Браузер","Browser"),Lang.t("Редактор","Editor")};
+        String[][] keys={{"F5","SHIFT+F5","LEFT","RIGHT","HOME","END","B","ESC"},{"CTRL+T","CTRL+W","ALT+LEFT","ALT+RIGHT","CTRL+L","CTRL+F","CTRL+TAB","F5"},{"CTRL+C","CTRL+V","CTRL+Z","CTRL+Y","CTRL+A","CTRL+F","CTRL+S","CTRL+P"}};
+        new AlertDialog.Builder(this).setTitle(Lang.t("Шаблон панели","Panel template")).setItems(titles,(d,i)->
+            new AlertDialog.Builder(this).setTitle(titles[i]).setMessage(Lang.t("Заменить 8 кнопок на этом листе?","Replace all 8 buttons on this page?"))
+                .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(a,b)->{
+                    SharedPreferences.Editor ed=prefs.edit();
+                    for(int j=0;j<8;j++){
+                        int k=n*8+j;
+                        ed.putString("tile"+k,keys[i][j]).putString("act"+k,"press "+keys[i][j]).putString("size"+k,"64");
+                    }
+                    ed.apply();selected=-1;render();
+                }).show()).show();
+    }
     private void device() {
         toolsPanel();if(panel!=0)return;
-        LinearLayout updates=section("Pult 3.6 · GitHub");
+        LinearLayout quick=section(Lang.t("Быстрый старт","Quick start"));
+        add(quick,button(Lang.t("Найти плату","Find board"),ACCENT,this::discover),3);
+        add(quick,button(Lang.t("Обучение","Walkthrough"),TEXT,()->guide(0)),4);
+        LinearLayout updates=section("Pult 4.0 · GitHub");
         add(updates,button(Lang.t("Проверить обновления","Check for updates"),ACCENT,()->checkUpdate(true)),3);
         setting(updates,Lang.t("Проверять раз в день","Check daily"),"autoUpdate",true,v->{});
+        LinearLayout files=section(Lang.t("Копия настроек","Settings backup"));
+        add(files,label(Lang.t("Оформление, жесты и геймпад. Без PIN, адресов, панелей и макросов.","Appearance, gestures and gamepad. Excludes PIN, addresses, panels and macros."),13,MUTED),4);
+        LinearLayout tools=row();
+        weighted(tools,button(Lang.t("Экспорт","Export"),TEXT,()->startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE,"Pult-settings.txt"),401)));
+        weighted(tools,button(Lang.t("Импорт","Import"),TEXT,()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain"),402)));
+        add(files,tools,4);
         LinearLayout theme=section(Lang.t("Оформление","Appearance"));
         LinearLayout colors=row();
         String[] tones={Lang.t("Мята","Mint"),Lang.t("Небо","Sky"),Lang.t("Персик","Peach"),Lang.t("Система","System")};
@@ -1551,7 +1673,7 @@ public final class MainActivity extends Activity {
 
     private LinearLayout card() {
         LinearLayout result = column();
-        result.setBackground(shape(PANEL, 17, OUTLINE));
+        result.setBackground(shape(PANEL, 22, OUTLINE));
         result.setPadding(dp(13), dp(10), dp(13), dp(10));
         return result;
     }
@@ -1603,6 +1725,7 @@ public final class MainActivity extends Activity {
         button.setAllCaps(false);
         button.setText(text);
         button.setTextSize(13);
+        button.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         button.setMinHeight(dp(48));
         button.setMinimumHeight(dp(48));
         button.setMinWidth(0);
@@ -1615,7 +1738,7 @@ public final class MainActivity extends Activity {
 
     private void style(Button button, int background, int color) {
         button.setTextColor(color);
-        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x447AB5B5), shape(background, 10, 0), null));
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x447AB5B5), shape(background, 15, 0), null));
     }
 
     private GradientDrawable shape(int color, int corner, int stroke) {

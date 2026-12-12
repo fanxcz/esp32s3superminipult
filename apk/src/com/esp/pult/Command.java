@@ -16,7 +16,7 @@ final class Command {
         this.name = name.toLowerCase(Locale.ROOT);
         this.args = args.clone();
         if (!this.name.matches("[a-z][a-z0-9_]*") || args.length > 8 || this.name.length() > 63) {
-            throw new IllegalArgumentException(Lang.t("Проверьте имя и аргументы команды","Check network name and password"));
+            throw new IllegalArgumentException(Lang.t("Проверьте имя и аргументы команды","Check command name and arguments"));
         }
         for (String arg : args) {
             if (arg.getBytes(StandardCharsets.UTF_8).length > 255) {

@@ -19,8 +19,9 @@ for blocks in 192 592; do
     cmp "$tmp/original" "$tmp/readback"
     echo "PASS: $n bytes FAT12"
 done
-javac -d "$tmp" "$src"/{Lang,Firmware,ScreenServer,LocalAddress}.java tests/{LanguageTest,OtaTest,ScreenTest}.java
+javac -d "$tmp" "$src"/{Lang,Translations,PreferencesFile,Firmware,ScreenServer,LocalAddress}.java tests/{PreferencesTest,LanguageTest,OtaTest,ScreenTest}.java
 java -cp "$tmp" com.esp.pult.LanguageTest
+java -ea -cp "$tmp" com.esp.pult.PreferencesTest
 java -cp "$tmp" com.esp.pult.OtaTest "$bins/esp32_hid.ino.bin" "$bins/esp32_hid.ino.bootloader.bin"
 timeout 20 java -cp "$tmp" com.esp.pult.ScreenTest
 jarfile="${ANDROID_JAR:-${ANDROID_HOME:-}/platforms/android-34/android.jar}"

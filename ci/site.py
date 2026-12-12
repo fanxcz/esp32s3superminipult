@@ -24,3 +24,6 @@ assert (out/'app.bin').read_bytes()==Path('firmware/prebuilt/esp32_hid.ino.bin')
 manifest=dict(name='Pult STORAGE',version='3.3',builds=[dict(chipFamily='ESP32-S3',parts=parts)])
 (out/'manifest.json').write_text(json.dumps(manifest,indent=2))
 shutil.make_archive('dist/Pult-Web','zip',out)
+with zipfile.ZipFile('dist/Pult-Web.zip','a') as z:
+    for name in ['START-WEB.bat','Start-Web.ps1']:
+        z.writestr(name,(Path('ci')/name).read_text().replace('\n','\r\n'))
