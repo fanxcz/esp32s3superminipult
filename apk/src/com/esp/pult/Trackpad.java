@@ -51,7 +51,7 @@ final class Trackpad extends View {
         this.gestures = gestures;
         density = getResources().getDisplayMetrics().density;
         slop = Math.max(2 * density, ViewConfiguration.get(context).getScaledTouchSlop() * 0.55f);
-        setContentDescription("Трекпад. Касание — левый клик. Два пальца — прокрутка или правый клик.");
+        setContentDescription(Lang.t("Трекпад. Касание — левый клик. Два пальца — прокрутка или правый клик.","Trackpad. Tap to click. Two fingers to scroll."));
         setClickable(true);
     }
 
@@ -73,7 +73,7 @@ final class Trackpad extends View {
         paint.setTextAlign(Paint.Align.CENTER);
         paint.setTextSize(15 * getResources().getDisplayMetrics().scaledDensity);
         paint.setColor(0xFFCAE0E8);
-        canvas.drawText(touching && fingers == 2 ? "Прокрутка" : "Трекпад", getWidth() / 2f, getHeight() / 2f, paint);
+        canvas.drawText(touching && fingers == 2 ? Lang.t("Прокрутка","Scroll") : Lang.t("Трекпад","Trackpad"), getWidth() / 2f, getHeight() / 2f, paint);
     }
 
     private void beginSegment(MotionEvent event, int excludedIndex) {

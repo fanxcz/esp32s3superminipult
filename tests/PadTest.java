@@ -4,6 +4,13 @@ public class PadTest {
  static Command g(int x,int b){return Command.parse("game "+x+" 0 0 0 "+b);}
  public static void main(String[] args)throws Exception{
     CommandQueue q=new CommandQueue(32);
+    for(int i=0;i<12;i++) assert PadKeys.mapping(true)[i]==i;
+    for(int i=-127;i<=127;i++){
+        assert PadKeys.axis(i,false,false)==i;
+        assert PadKeys.axis(i,true,true)==-PadKeys.axis(i,true,false);
+        assert (PadKeys.axis(i,true,false)==0)==(Math.abs(i)<=25);
+    }
+    assert PadKeys.axis(127,true,true)==-127;
     for(int bit:PadKeys.bits){
         q.offer(g(1,0));q.offer(g(4,0));q.offer(g(4,1<<bit));q.offer(g(17,1<<bit));q.offer(g(0,0));
         assert q.poll().raw().equals(g(4,0).raw());

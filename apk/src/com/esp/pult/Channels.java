@@ -15,7 +15,7 @@ final class Channels {
             for(LinkAddress a:props.getLinkAddresses())if(LocalAddress.privateIp(a.getAddress()))
                 result.put(a.getAddress().getHostAddress(),vpn?"VPN":"Wi-Fi");
         }
-        for(Map.Entry<String,String> e:LocalAddress.list().entrySet())result.putIfAbsent(e.getKey(),"Точка доступа · "+e.getValue());
+        for(Map.Entry<String,String> e:LocalAddress.list().entrySet())result.putIfAbsent(e.getKey(),Lang.t("Точка доступа · ","Access point · ")+e.getValue());
         return result;
     }
 }

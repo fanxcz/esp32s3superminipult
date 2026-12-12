@@ -44,7 +44,7 @@ final class BleLink implements Link {
     private boolean closed;
     private int mtu = 23;
     private long started;
-    private final Runnable timeout = () -> fail("плата не ответила вовремя");
+    private final Runnable timeout = () -> fail(Lang.t("плата не ответила вовремя","Board timed out"));
     private final Runnable keepAlive = () -> send(new Command("ping"));
 
     BleLink(Context context, Listener listener) {
@@ -57,20 +57,20 @@ final class BleLink implements Link {
             BluetoothManager manager = context.getSystemService(BluetoothManager.class);
             BluetoothAdapter adapter = manager == null ? null : manager.getAdapter();
             if (adapter == null || !adapter.isEnabled()) {
-                fail("включите Bluetooth на телефоне");
+                fail(Lang.t("включите Bluetooth на телефоне","Enable Bluetooth"));
                 return;
             }
             scanner = adapter.getBluetoothLeScanner();
             if (scanner == null) {
-                fail("сканирование недоступно");
+                fail(Lang.t("сканирование недоступно","Scan failed"));
                 return;
             }
-            listener.state("Bluetooth · ищу ESP32-HID", false, false);
+            listener.state(Lang.t("Bluetooth · ищу ESP32-HID","Bluetooth · searching for ESP32-HID"), false, false);
             deadline(11_000);
             scanner.startScan(null, new ScanSettings.Builder()
                     .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), scan);
         } catch (RuntimeException error) {
-            fail("проверьте разрешение на поиск устройств");
+            fail(Lang.t("проверьте разрешение на поиск устройств","Check permissions"));
         }
     }
 
@@ -83,19 +83,19 @@ final class BleLink implements Link {
             ui.post(() -> {
                 if (closed || gatt != null) return;
                 stopScan();
-                listener.state("Bluetooth · настраиваю GATT", false, false);
+                listener.state(Lang.t("Bluetooth · настраиваю GATT","Bluetooth · configuring"), false, false);
                 deadline(10_000);
                 try {
                     gatt = result.getDevice().connectGatt(context, false, callbacks, BluetoothDevice.TRANSPORT_LE);
-                    if (gatt == null) fail("не удалось открыть GATT");
+                    if (gatt == null) fail(Lang.t("не удалось открыть GATT","Could not open Bluetooth"));
                 } catch (RuntimeException e) {
-                    fail("нет доступа к Bluetooth");
+                    fail(Lang.t("нет доступа к Bluetooth","Bluetooth unavailable"));
                 }
             });
         }
 
         @Override public void onScanFailed(int code) {
-            ui.post(() -> fail("ошибка поиска " + code));
+            ui.post(() -> fail(Lang.t("ошибка поиска ","Scan error ") + code));
         }
     };
 
@@ -104,9 +104,9 @@ final class BleLink implements Link {
             ui.post(() -> {
                 if (!current(source)) return;
                 if (status != BluetoothGatt.GATT_SUCCESS || state == BluetoothProfile.STATE_DISCONNECTED) {
-                    fail("связь прервана (GATT " + status + ")");
+                    fail(Lang.t("связь прервана (GATT ","Disconnected ( ") + status + ")");
                 } else if (state == BluetoothProfile.STATE_CONNECTED && !source.discoverServices()) {
-                    fail("не удалось прочитать сервисы");
+                    fail(Lang.t("не удалось прочитать сервисы","Read failed"));
                 }
             });
         }
@@ -116,7 +116,7 @@ final class BleLink implements Link {
                 if (!current(source)) return;
                 BluetoothGattService service = source.getService(SERVICE);
                 if (status != BluetoothGatt.GATT_SUCCESS || service == null) {
-                    fail("у платы нет сервиса ESP32 HID");
+                    fail(Lang.t("у платы нет сервиса ESP32 HID","Service missing"));
                 } else if (!source.requestMtu(517)) {
                     subscribe();
                 }
@@ -135,7 +135,7 @@ final class BleLink implements Link {
             ui.post(() -> {
                 if (!current(source) || !CCCD.equals(descriptor.getUuid())) return;
                 if (status != BluetoothGatt.GATT_SUCCESS) {
-                    fail("плата отклонила подписку на ответы");
+                    fail(Lang.t("плата отклонила подписку на ответы","Request rejected"));
                     return;
                 }
                 ready = true;
@@ -148,7 +148,7 @@ final class BleLink implements Link {
             ui.post(() -> {
                 if (!current(source) || pending == null || !RX.equals(ch.getUuid())) return;
                 if (status != BluetoothGatt.GATT_SUCCESS) {
-                    fail("ошибка записи GATT " + status);
+                    fail(Lang.t("ошибка записи GATT ","GATT write error ") + status);
                     return;
                 }
                 writeDone = true;
@@ -186,7 +186,7 @@ final class BleLink implements Link {
         BluetoothGattCharacteristic tx = service.getCharacteristic(TX);
         BluetoothGattDescriptor descriptor = tx == null ? null : tx.getDescriptor(CCCD);
         if (rx == null || descriptor == null || !gatt.setCharacteristicNotification(tx, true)) {
-            fail("у платы нет канала уведомлений BLE");
+            fail(Lang.t("у платы нет канала уведомлений BLE","Notification channel missing"));
             return;
         }
         byte[] value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE;
@@ -197,18 +197,18 @@ final class BleLink implements Link {
             descriptor.setValue(value);
             accepted = gatt.writeDescriptor(descriptor);
         }
-        if (!accepted) fail("не удалось подписаться на ответы");
+        if (!accepted) fail(Lang.t("не удалось подписаться на ответы","Subscription failed"));
     }
 
     @Override public String send(Command command) {
-        if (!verified || closed) return "Bluetooth: соединение ещё не готово";
+        if (!verified || closed) return Lang.t("Bluetooth: соединение ещё не готово","Bluetooth not ready");
         if (command.name.equals("stats") && mtu < 240) {
-            return "Для статистики через этот BLE-канал используйте Wi-Fi";
+            return Lang.t("Для статистики через этот BLE-канал используйте Wi-Fi","Statistics require Wi-Fi");
         }
         if (command.bytes().length > Math.min(512, mtu - 3)) {
-            return "Команда длиннее лимита BLE (" + (mtu - 3) + " байт). Используйте Wi-Fi";
+            return Lang.t("Команда длиннее лимита BLE (","Command exceeds BLE limit (") + (mtu - 3) + Lang.t(" байт). Используйте Wi-Fi"," bytes). Use Wi-Fi");
         }
-        if (!queue.offer(command)) return "BLE: очередь заполнена";
+        if (!queue.offer(command)) return Lang.t("BLE: очередь заполнена","BLE queue full");
         drain();
         return null;
     }
@@ -236,7 +236,7 @@ final class BleLink implements Link {
             rx.setValue(bytes);
             accepted = gatt.writeCharacteristic(rx);
         }
-        if (!accepted) fail("запись GATT не запущена");
+        if (!accepted) fail(Lang.t("запись GATT не запущена","GATT write failed"));
     }
 
     private void finish() {

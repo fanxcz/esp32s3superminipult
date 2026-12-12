@@ -1,5 +1,12 @@
 # Changelog
 
+## Android 3.5
+Для обновления телефона установите Pult-ESP32-v3.5.apk. Прошивка 3.3 остаётся прежней. ZIP нужен только для чистой установки STORAGE и удаляет файлы диска PULT.
+
+В разделе «Режимы → Геймпад» добавлены последовательная нумерация кнопок, мёртвая зона и инверсия Y. Для игр без поддержки USB HID попробуйте режим WASD. XInput не поддерживается.
+
+English UI follows the phone language. Install the APK to update Android. The optional STORAGE installer erases the PULT drive.
+
 ## Android 3.4 и ESP32-S3 3.3
 
 - Исправлено чтение аргументов команд Wi-Fi. Сохранены быстрые нажатия кнопок геймпада в очереди.

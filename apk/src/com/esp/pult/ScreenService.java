@@ -14,7 +14,7 @@ import java.net.*;
 import java.io.*;
 
 public final class ScreenService extends Service {
-    static volatile String status="Эфир выключен";
+    static volatile String status=Lang.t("Эфир выключен","Sharing off");
     static volatile ScreenServer server;
     static volatile boolean running;
     private HandlerThread thread;
@@ -30,7 +30,7 @@ public final class ScreenService extends Service {
     private final Runnable check=new Runnable(){
         public void run(){
             if(!Channels.list(ScreenService.this).containsKey(chosen)||getSystemService(KeyguardManager.class).isKeyguardLocked()){
-                status="Эфир остановлен · блокировка или смена адреса";stopSelf();
+                status=Lang.t("Эфир остановлен · блокировка или смена адреса","Sharing stopped · locked or network changed");stopSelf();
             }else main.postDelayed(this,1500);
         }
     };
@@ -38,23 +38,23 @@ public final class ScreenService extends Service {
     public int onStartCommand(Intent intent,int flags,int id){
         if(intent==null||"stop".equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
         if(running)return START_NOT_STICKY;
-        running=true;status="Запускаю эфир…";
+        running=true;status=Lang.t("Запускаю эфир…","Starting…");
         try{
             NotificationManager nm=getSystemService(NotificationManager.class);
-            nm.createNotificationChannel(new NotificationChannel("screen","Трансляция экрана",NotificationManager.IMPORTANCE_LOW));
+            nm.createNotificationChannel(new NotificationChannel("screen",Lang.t("Трансляция экрана","Screen sharing"),NotificationManager.IMPORTANCE_LOW));
             PendingIntent stop=PendingIntent.getService(this,12,new Intent(this,ScreenService.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE);
             PendingIntent open=PendingIntent.getActivity(this,13,new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE);
             Notification notification=new Notification.Builder(this,"screen").setSmallIcon(android.R.drawable.ic_menu_view)
-                .setContentTitle("Пульт · идёт трансляция экрана").setContentText("Просмотр по ссылке в локальной сети")
-                .setContentIntent(open).setOngoing(true).addAction(new Notification.Action.Builder(android.R.drawable.ic_delete,"Остановить",stop).build()).build();
+                .setContentTitle(Lang.t("Пульт · идёт трансляция экрана","Pult · sharing screen")).setContentText(Lang.t("Просмотр по ссылке в локальной сети","View via local network link"))
+                .setContentIntent(open).setOngoing(true).addAction(new Notification.Action.Builder(android.R.drawable.ic_delete,Lang.t("Остановить","Stop"),stop).build()).build();
             if(Build.VERSION.SDK_INT>=29)startForeground(32,notification,android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
             else startForeground(32,notification);
             chosen=intent.getStringExtra("ip");
-            if(chosen==null||!Channels.list(this).containsKey(chosen))throw new IOException("Сеть изменилась. Выберите адрес заново");
+            if(chosen==null||!Channels.list(this).containsKey(chosen))throw new IOException(Lang.t("Сеть изменилась. Выберите адрес заново","Network changed. Select address again."));
             Inet4Address ip=(Inet4Address)InetAddress.getByName(chosen);
             Intent data=intent.getParcelableExtra("grant");
             projection=getSystemService(MediaProjectionManager.class).getMediaProjection(Activity.RESULT_OK,data);
-            if(projection==null)throw new IOException("Нет разрешения на показ экрана");
+            if(projection==null)throw new IOException(Lang.t("Нет разрешения на показ экрана","Screen sharing permission denied"));
             thread=new HandlerThread("Pult-encoder");thread.start();worker=new Handler(thread.getLooper());
             projection.registerCallback(new MediaProjection.Callback(){
                 public void onStop(){stopSelf();}
@@ -67,8 +67,8 @@ public final class ScreenService extends Service {
             DisplayMetrics m=new DisplayMetrics();
             getSystemService(WindowManager.class).getDefaultDisplay().getRealMetrics(m);
             resize(m.widthPixels,m.heightPixels);
-            status="Эфир включён";main.post(check);
-        }catch(Exception e){status="Ошибка эфира · "+e.getMessage();stopSelf();}
+            status=Lang.t("Эфир включён","Sharing active");main.post(check);
+        }catch(Exception e){status=Lang.t("Ошибка эфира · ","Sharing failed · ")+e.getMessage();stopSelf();}
         return START_NOT_STICKY;
     }
     private synchronized void resize(int width,int height){
@@ -80,10 +80,10 @@ public final class ScreenService extends Service {
         ImageReader old=reader;
         reader=ImageReader.newInstance(w,h,PixelFormat.RGBA_8888,3);
         reader.setOnImageAvailableListener(this::frame,worker);
-        if(display==null)display=projection.createVirtualDisplay("Пульт",w,h,dpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,worker);
+        if(display==null)display=projection.createVirtualDisplay(Lang.t("Пульт","Remote"),w,h,dpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,worker);
         else{display.resize(w,h,dpi);display.setSurface(reader.getSurface());}
         if(old!=null)old.close();
-        if(display==null)throw new IllegalStateException("Нет виртуального экрана");
+        if(display==null)throw new IllegalStateException(Lang.t("Нет виртуального экрана","Virtual display unavailable"));
     }
     private synchronized void frame(ImageReader source){
         if(source!=reader)return;
@@ -107,7 +107,7 @@ public final class ScreenService extends Service {
             }
             ByteArrayOutputStream out=new ByteArrayOutputStream();
             pixels.compress(Bitmap.CompressFormat.JPEG,68,out);dest.publish(out.toByteArray());
-        }catch(RuntimeException e){status="Ошибка обработки кадра";stopSelf();}
+        }catch(RuntimeException e){status=Lang.t("Ошибка обработки кадра","Frame error");stopSelf();}
     }
     private java.nio.ByteBuffer packed;
     private final Runnable resample=()->{synchronized(this){if(reader!=null)frame(reader);}};
@@ -118,7 +118,7 @@ public final class ScreenService extends Service {
         if(reader!=null)reader.close();reader=null;
         if(projection!=null)projection.stop();projection=null;
         if(thread!=null)thread.quitSafely();
-        running=false;if(!status.startsWith("Ошибка")&&!status.startsWith("Эфир остановлен"))status="Эфир выключен";
+        running=false;if(!status.startsWith(Lang.t("Ошибка","Error"))&&!status.startsWith(Lang.t("Эфир остановлен","Sharing stopped")))status=Lang.t("Эфир выключен","Sharing off");
         stopForeground(true);super.onDestroy();
     }
 }

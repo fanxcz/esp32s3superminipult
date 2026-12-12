@@ -7,8 +7,8 @@ import java.util.*;
 import org.json.JSONObject;
 
 final class Monitor {
-    static final String[] names={"Отклик платы","Температура чипа","Свободная память","Движение по Wi-Fi","Сигнал клиента","Отчёты мыши USB","Ошибки USB","Пропуски пакетов"};
-    static final String[] unit={"мс","°C","КиБ","пак/с","дБм","отч/с","шт","шт"};
+    static final String[] names={Lang.t("Отклик платы","Response time"),Lang.t("Температура чипа","Chip temperature"),Lang.t("Свободная память","Free heap"),Lang.t("Движение по Wi-Fi","Wi-Fi movement"),Lang.t("Сигнал клиента","Client signal"),Lang.t("Отчёты мыши USB","USB mouse reports"),Lang.t("Ошибки USB","USB errors"),Lang.t("Пропуски пакетов","Dropped packets")};
+    static final String[] unit={Lang.t("мс","ms"),"°C",Lang.t("КиБ","KiB"),Lang.t("пак/с","pkt/s"),Lang.t("дБм","dBm"),Lang.t("отч/с","reports/s"),Lang.t("шт","count"),Lang.t("шт","count")};
     static final int[] colors={0xff72e6c6,0xffffad83,0xff86c6ff,0xffc7a2ff,0xff96df8a,0xfff6d575,0xffff8888,0xffee9acd};
     final ArrayList<double[]> rows=new ArrayList<>();
     final List<Plot> views=new ArrayList<>();
@@ -61,7 +61,7 @@ final class Monitor {
             text(c,names[i],0,18,14,0xffecf4ff);
             String current=(n>0?val(rows.get(n-1)[i]):"—")+" "+unit[i];
             p.setTextSize(15*d);text(c,current,w-p.measureText(current),39,15,colors[i]);
-            if(cnt==0){text(c,"Нет измерений",0,86,13,0xffaac2d4);return;}
+            if(cnt==0){text(c,Lang.t("Нет измерений","No data"),0,86,13,0xffaac2d4);return;}
             double span=Math.max(1,hi-lo),start=rows.get(a)[8],duration=Math.max(1,rows.get(n-1)[8]-start);
             for(int k=0;k<=3;k++){p.setStrokeWidth(d);p.setColor(0x263e8099);c.drawLine(0,base-k*20*d,w,base-k*20*d,p);}
             float px=0,py=0;boolean link=false;
@@ -74,8 +74,8 @@ final class Monitor {
                 if(!link||j==n-1)c.drawCircle(x,y,3*d,p);
                 link=true;px=x;py=y;
             }
-            text(c,"−"+(int)(duration/1000)+" с",0,39,12,0xff9eb4c6);
-            text(c,"мин "+val(lo)+"   ·   сред "+val(total/cnt)+"   ·   макс "+val(hi),0,133,11,0xffbad0df);
+            text(c,"−"+(int)(duration/1000)+Lang.t(" с"," s"),0,39,12,0xff9eb4c6);
+            text(c,Lang.t("мин ","min ")+val(lo)+Lang.t("   ·   сред ","   · mean ")+val(total/cnt)+Lang.t("   ·   макс ","   · max ")+val(hi),0,133,11,0xffbad0df);
         }
     }
 }

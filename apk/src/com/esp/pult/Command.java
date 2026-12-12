@@ -16,16 +16,16 @@ final class Command {
         this.name = name.toLowerCase(Locale.ROOT);
         this.args = args.clone();
         if (!this.name.matches("[a-z][a-z0-9_]*") || args.length > 8 || this.name.length() > 63) {
-            throw new IllegalArgumentException("Проверьте имя и аргументы команды");
+            throw new IllegalArgumentException(Lang.t("Проверьте имя и аргументы команды","Check network name and password"));
         }
         for (String arg : args) {
             if (arg.getBytes(StandardCharsets.UTF_8).length > 255) {
-                throw new IllegalArgumentException("Аргумент команды длиннее 255 байт (лимит прошивки)");
+                throw new IllegalArgumentException(Lang.t("Аргумент команды длиннее 255 байт (лимит прошивки)","Invalid command argument"));
             }
         }
         byte[] line = bytes();
         if (line.length > 550 || raw().indexOf(0) >= 0) {
-            throw new IllegalArgumentException("Команда слишком длинная или содержит нулевой байт");
+            throw new IllegalArgumentException(Lang.t("Команда слишком длинная или содержит нулевой байт","Command too long"));
         }
     }
 
@@ -55,14 +55,14 @@ final class Command {
 
     static void checkStatus(String reply) throws java.io.IOException {
         String status = reply.trim().toLowerCase(Locale.ROOT);
-        if (status.equals("pong")) throw new java.io.IOException("прошивка перепутала команды. Установите исправленную версию");
-        if (!status.startsWith("ssid=")) throw new java.io.IOException("устройство не ответило на status");
+        if (status.equals("pong")) throw new java.io.IOException(Lang.t("прошивка перепутала команды. Установите исправленную версию","Firmware restarted"));
+        if (!status.startsWith("ssid=")) throw new java.io.IOException(Lang.t("устройство не ответило на status","Device did not respond"));
     }
 
     static void checkPing(String reply) throws java.io.IOException {
         String ping = reply.trim().toLowerCase(Locale.ROOT);
-        if (ping.startsWith("echo=")) throw new java.io.IOException("прошивка перепутала команды. Установите исправленную версию");
-        if (!ping.equals("pong")) throw new java.io.IOException("устройство не ответило на ping");
+        if (ping.startsWith("echo=")) throw new java.io.IOException(Lang.t("прошивка перепутала команды. Установите исправленную версию","Firmware restarted"));
+        if (!ping.equals("pong")) throw new java.io.IOException(Lang.t("устройство не ответило на ping","Device unavailable"));
     }
 
     String raw() { return args.length == 0 ? name : name + " " + String.join(" ", args); }

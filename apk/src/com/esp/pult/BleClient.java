@@ -84,13 +84,13 @@ final class BleClient {
     private void loop() {
         BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
         if (adapter == null || !adapter.isEnabled()) {
-            listener.onState("error", "Bluetooth выключен");
+            listener.onState("error", Lang.t("Bluetooth выключен","Bluetooth off"));
             running.set(false);
             return;
         }
         BluetoothLeScanner scanner = adapter.getBluetoothLeScanner();
         if (scanner == null) {
-            listener.onState("error", "BLE-сканер недоступен");
+            listener.onState("error", Lang.t("BLE-сканер недоступен","BLE scanner unavailable"));
             running.set(false);
             return;
         }
@@ -101,7 +101,7 @@ final class BleClient {
                 try { Thread.sleep(500); } catch (InterruptedException ignored) { }
                 continue;
             }
-            listener.onState("search", "ищу ESP32-HID по Bluetooth...");
+            listener.onState("search", Lang.t("ищу ESP32-HID по Bluetooth...","Searching for ESP32-HID via Bluetooth"));
             final Object lock = new Object();
             final BluetoothDevice[] found = new BluetoothDevice[1];
             ScanCallback cb = new ScanCallback() {
@@ -140,13 +140,13 @@ final class BleClient {
 
             BluetoothDevice dev = found[0];
             if (dev == null) {
-                listener.onState("search", "плата не найдена, повтор...");
+                listener.onState("search", Lang.t("плата не найдена, повтор...","Board not found"));
                 try { Thread.sleep(backoff); } catch (InterruptedException ignored) { }
                 backoff = Math.min(backoff * 2, 15000);
                 continue;
             }
             backoff = 1000;
-            listener.onState("connect", "подключаюсь к " + dev.getAddress());
+            listener.onState("connect", Lang.t("подключаюсь к ","Connecting to ") + dev.getAddress());
             connect(dev);
             // ждём установки соединения
             long t0 = System.currentTimeMillis();
@@ -167,20 +167,20 @@ final class BleClient {
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                     connected = false;
                     rxChar = null;
-                    listener.onState("disconnected", "BLE отключён");
+                    listener.onState("disconnected", Lang.t("BLE отключён","BLE disconnected"));
                 }
             }
             @Override public void onServicesDiscovered(BluetoothGatt g, int status) {
                 BluetoothGattService svc = g.getService(SVC);
                 if (svc == null) {
-                    listener.onState("error", "нет сервиса NUS");
+                    listener.onState("error", Lang.t("нет сервиса NUS","NUS unavailable"));
                     g.disconnect();
                     return;
                 }
                 BluetoothGattCharacteristic tx = svc.getCharacteristic(TX);
                 BluetoothGattCharacteristic rx = svc.getCharacteristic(RX);
                 if (tx == null || rx == null) {
-                    listener.onState("error", "нет характеристик NUS");
+                    listener.onState("error", Lang.t("нет характеристик NUS","Missing BLE characteristics"));
                     g.disconnect();
                     return;
                 }

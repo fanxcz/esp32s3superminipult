@@ -27,28 +27,28 @@ final class Firmware {
             byte[] buf=new byte[16384];
             int n;
             while((n=in.read(buf))!=-1){
-                require(data.size()+n<=LIMIT,"Файл больше раздела OTA (1920 КиБ)");
+                require(data.size()+n<=LIMIT,Lang.t("Файл больше раздела OTA (1920 КиБ)","File exceeds partition size"));
                 data.write(buf,0,n);
             }
             bytes=data.toByteArray();
         }
         require(bytes.length>=288 && (bytes[0]&255)==233 && bytes[12]==9 && bytes[13]==0,
-                "Нужен образ приложения ESP32-S3 в формате BIN");
-        require(le(32)==0xabcd5432 && bytes[23]==1,"Выберите приложение с SHA-256, без загрузчика и разделов");
+                Lang.t("Нужен образ приложения ESP32-S3 в формате BIN","Select an application image"));
+        require(le(32)==0xabcd5432 && bytes[23]==1,Lang.t("Выберите приложение с SHA-256, без загрузчика и разделов","Select an ESP32-S3 application"));
         int count=bytes[1]&255,pos=24,crc=0xef;
-        require(count>0 && count<=16,"Неверное число сегментов");
+        require(count>0 && count<=16,Lang.t("Неверное число сегментов","Invalid segment count"));
         for(int i=0;i<count;i++){
-            require(pos+8<=bytes.length,"Повреждён заголовок сегмента");
+            require(pos+8<=bytes.length,Lang.t("Повреждён заголовок сегмента","Invalid header"));
             int size=le(pos+4);pos+=8;
-            require(size>=0 && size<=bytes.length-pos,"Повреждён сегмент");
+            require(size>=0 && size<=bytes.length-pos,Lang.t("Повреждён сегмент","Invalid segment"));
             for(int j=0;j<size;j++)crc^=bytes[pos++]&255;
         }
         int end=(pos+16)&~15;
-        require(end+32==bytes.length && (bytes[end-1]&255)==crc,"Проверьте длину и контрольную сумму BIN");
+        require(end+32==bytes.length && (bytes[end-1]&255)==crc,Lang.t("Проверьте длину и контрольную сумму BIN","Check size and checksum"));
         MessageDigest sha=MessageDigest.getInstance("SHA-256");
         sha.update(bytes,0,end);
         byte[] digest=sha.digest();
-        require(MessageDigest.isEqual(digest,Arrays.copyOfRange(bytes,end,end+32)),"SHA-256 образа не совпала");
+        require(MessageDigest.isEqual(digest,Arrays.copyOfRange(bytes,end,end+32)),Lang.t("SHA-256 образа не совпала","Image SHA-256 mismatch"));
         image=hex(digest);hash=hex(sha.digest(bytes));
     }
     interface Route { HttpURLConnection connect() throws IOException; }
@@ -61,11 +61,11 @@ final class Firmware {
         return c;
     }
     void upload(Route route,String pin,IntConsumer progress)throws Exception{
-        require(pin.matches("[0-9]{8}"),"Введите 8 цифр PIN");
+        require(pin.matches("[0-9]{8}"),Lang.t("Введите 8 цифр PIN","Enter an 8-digit PIN"));
         HttpURLConnection probe=open(route,pin);
         try{
             int code=probe.getResponseCode();
-            require(code==200,code==403?"Сначала задайте PIN через Set-PIN.bat":code==401?"Проверьте PIN":"OTA недоступно · HTTP "+code);
+            require(code==200,code==403?Lang.t("Сначала задайте PIN через Set-PIN.bat","Set a PIN first"):code==401?Lang.t("Проверьте PIN","Check PIN"):Lang.t("OTA недоступно · HTTP ","OTA unavailable · HTTP ")+code);
         }finally{probe.disconnect();}
         String boundary="Pult"+UUID.randomUUID().toString().replace("-","");
         byte[] prefix=("--"+boundary+"\r\nContent-Disposition: form-data; name=\"image\"; filename=\"esp32_hid.ino.bin\"\r\nContent-Type: application/octet-stream\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
@@ -84,10 +84,10 @@ final class Firmware {
                 out.write(suffix);
             }
             int code=c.getResponseCode();
-            require(code==200,"Плата отклонила файл · HTTP "+code+". Проверьте BOOT и PIN");
+            require(code==200,Lang.t("Плата отклонила файл · HTTP ","Board rejected update ")+code+Lang.t(". Проверьте BOOT и PIN",". Check BOOT and PIN"));
             try(BufferedReader in=new BufferedReader(new InputStreamReader(c.getInputStream(),StandardCharsets.UTF_8))){
                 String result=in.readLine();
-                require(result!=null && result.startsWith("Updated."),"Нет подтверждения записи");
+                require(result!=null && result.startsWith("Updated."),Lang.t("Нет подтверждения записи","No confirmation"));
             }
         }finally{c.disconnect();}
     }

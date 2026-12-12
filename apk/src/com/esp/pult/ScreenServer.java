@@ -18,7 +18,7 @@ final class ScreenServer implements Closeable {
     final AtomicInteger viewers=new AtomicInteger();
     private volatile boolean closed;
     ScreenServer(Inet4Address ip,int port)throws IOException{
-        if(!LocalAddress.privateIp(ip)&&!ip.isLoopbackAddress())throw new IOException("Нужна частная сеть Wi-Fi");
+        if(!LocalAddress.privateIp(ip)&&!ip.isLoopbackAddress())throw new IOException(Lang.t("Нужна частная сеть Wi-Fi","Private Wi-Fi required"));
         byte[] code=new byte[16];new SecureRandom().nextBytes(code);
         key=Base64.getUrlEncoder().withoutPadding().encodeToString(code);
         listener.bind(new InetSocketAddress(ip,port),4);
@@ -55,7 +55,7 @@ final class ScreenServer implements Closeable {
             String line=request.toString();
             String header="HTTP/1.1 200 OK\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Frame-Options: DENY\r\nConnection: close\r\nContent-Type: ";
             if(line.startsWith("GET /"+key+" HTTP/")){
-                write(out,header+"text/html; charset=utf-8\r\n\r\n<!doctype html><meta name=viewport content='width=device-width'><title>Пульт · Эфир</title><style>body{margin:0;background:#091119;color:white;font:16px sans-serif}img{width:100%;height:100vh;object-fit:contain;display:block}</style><img alt='Эфир завершён' src='/"+key+"/live' onclick='this.requestFullscreen()'>");
+                write(out,header+Lang.t("text/html; charset=utf-8\r\n\r\n<!doctype html><meta name=viewport content='width=device-width'><title>Пульт · Эфир</title><style>body{margin:0;background:#091119;color:white;font:16px sans-serif}img{width:100%;height:100vh;object-fit:contain;display:block}</style><img alt='Эфир завершён' src='/","text/html; charset=utf-8\r\n\r\n<!doctype html><meta name=viewport content='width=device-width'><title>Pult Live</title><style>body{margin:0;background:#091119;color:white;font:16px sans-serif}img{width:100%;height:100vh;object-fit:contain;display:block}</style><img alt='Stream ended' src='/")+key+"/live' onclick='this.requestFullscreen()'>");
                 return;
             }
             if(!line.startsWith("GET /"+key+"/live HTTP/")){

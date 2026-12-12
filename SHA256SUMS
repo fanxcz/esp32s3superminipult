@@ -1,5 +1,6 @@
 acc0bd8e53b265930c230e17a1954984246a4653f7d918fd420a9c8e0bbb8c95  artifacts/Pult-ESP32-v2.apk
 0df126f1570b7479fc00f0977fb805b73cefeb35da2d225ec7ee431d90817ee5  artifacts/Pult-ESP32-v3.4.apk
+a129641ebdaa2ed1b0a14891676048eceda2fa61665b522faae0f791de7fa3d8  artifacts/Pult-ESP32-v3.5.apk
 b8e6047bffc1d79f0865bd14854d5d778045c1d99a5fc100f68d906d886f70d9  artifacts/PULT-3.3-Direct.zip
 f94c5d786a7a8fab06ac5d10e33bf37711a6697636dc037559ea19cc410a17f0  firmware/prebuilt/boot_app0.bin
 af7049d7e5ea808df1683e68feae1490ac567652656f07c0c75a872d450712ab  firmware/prebuilt/esp32_hid.ino.bin

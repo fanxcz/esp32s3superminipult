@@ -36,7 +36,7 @@ final class WebSocket {
         output.flush();
         String status = headerLine();
         if (!status.matches("HTTP/1\\.[01] 101(?: .*)?")) {
-            throw new IOException("не удалось открыть WebSocket (" + status + ")");
+            throw new IOException(Lang.t("не удалось открыть WebSocket (","WebSocket failed (") + status + ")");
         }
         String expected = Base64.getEncoder().encodeToString(
                 MessageDigest.getInstance("SHA-1").digest((key + MAGIC).getBytes(StandardCharsets.US_ASCII)));
@@ -53,7 +53,7 @@ final class WebSocket {
                 valid = expected.equals(line.substring(delimiter + 1).trim());
             }
         }
-        if (!valid || !complete) throw new IOException("некорректный ответ WebSocket");
+        if (!valid || !complete) throw new IOException(Lang.t("некорректный ответ WebSocket","Invalid WebSocket reply"));
     }
 
     private String headerLine() throws IOException {
@@ -63,7 +63,7 @@ final class WebSocket {
             if (value == '\n') return result.toString().trim();
             result.append((char) value);
         }
-        throw new IOException("слишком длинный заголовок WebSocket");
+        throw new IOException(Lang.t("слишком длинный заголовок WebSocket","WebSocket header too long"));
     }
 
     void sendText(String text) throws IOException {
@@ -100,13 +100,13 @@ final class WebSocket {
             else if (length == 127) length = input.readLong();
             if ((first & 112) != 0 || (second & 128) != 0 || length < 0 || length > MAX_FRAME
                     || (opcode >= 8 && (!finalFrame || length > 125))) {
-                throw new IOException("повреждённый кадр WebSocket");
+                throw new IOException(Lang.t("повреждённый кадр WebSocket","Invalid WebSocket frame"));
             }
             byte[] data = new byte[(int) length];
             input.readFully(data);
             if (opcode == 8) {
                 frame(8, data);
-                throw new EOFException("плата закрыла соединение");
+                throw new EOFException(Lang.t("плата закрыла соединение","Board disconnected"));
             }
             if (opcode == 9) {
                 frame(10, data);
@@ -114,8 +114,8 @@ final class WebSocket {
             }
             if (opcode == 10) continue;
             if (opcode == 1 && fragments == null) fragments = new ByteArrayOutputStream();
-            else if (opcode != 0 || fragments == null) throw new IOException("неожиданный кадр WebSocket");
-            if (fragments.size() + data.length > MAX_FRAME) throw new IOException("ответ платы слишком большой");
+            else if (opcode != 0 || fragments == null) throw new IOException(Lang.t("неожиданный кадр WebSocket","Unexpected WebSocket frame"));
+            if (fragments.size() + data.length > MAX_FRAME) throw new IOException(Lang.t("ответ платы слишком большой","Board reply too large"));
             fragments.write(data);
             if (finalFrame) return new String(fragments.toByteArray(), StandardCharsets.UTF_8);
         }

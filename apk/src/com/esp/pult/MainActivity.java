@@ -42,7 +42,7 @@ public final class MainActivity extends Activity {
     private static final int ERROR = 0xFFFFB8AB, OUTLINE = 0xFF354D5D;
     private static final String DEFAULT_HOST = "192.168.4.1";
     private static final int DEFAULT_PORT = 8765;
-    private static final String[] TABS = {"Пульт", "Ввод", "Макросы", "Плата", "Режимы"};
+    private static final String[] TABS = {Lang.t("Пульт","Remote"), Lang.t("Ввод","Input"), Lang.t("Макросы","Macros"), Lang.t("Плата","Board"), Lang.t("Режимы","Modes")};
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ArrayDeque<String> journal = new ArrayDeque<>();
     private final Object playback = new Object();
@@ -50,10 +50,10 @@ public final class MainActivity extends Activity {
     private Link link;
     private int generation;
     private boolean active, ready, connectedBefore, desired = true;
-    private String mode, host, channel = "", phase = "Подготовка подключения";
+    private String mode, host, channel = "", phase = Lang.t("Подготовка подключения","Connecting…");
     private int port, tab;
     private boolean motionHint;
-    private String latestStats = "Подключите плату, чтобы увидеть её показатели.";
+    private String latestStats = Lang.t("Подключите плату, чтобы увидеть её показатели.","Connect the board");
     private String draft = "";
     private TextView status, statusDetail, feedback, statsView, journalView;
     private Button[] navButtons;
@@ -97,8 +97,9 @@ public final class MainActivity extends Activity {
         super.onStart();
         active = true;transfer.removeCallbacks(streamTick);streamTick.run();
         if(busy)return;
+        checkUpdate(false);
         if (desired) connect(mode.equals("ble") ? "ble" : "wifi");
-        else updateStatus("Отключено", false);
+        else updateStatus(Lang.t("Отключено","Disconnected"), false);
     }
 
     @Override protected void onStop() {
@@ -125,10 +126,10 @@ public final class MainActivity extends Activity {
         root.setBackgroundColor(BG);
         root.setPadding(dp(13), dp(6), dp(13), dp(4));
         LinearLayout header = row();
-        TextView title = label("Пульт  3.4", 23, TEXT);
+        TextView title = label(Lang.t("Пульт  3.5","Pult  3.5"), 23, TEXT);
         title.setTypeface(null, Typeface.BOLD);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        header.addView(button("Сброс HID", ERROR, () -> {
+        header.addView(button(Lang.t("Сброс HID","Reset HID"), ERROR, () -> {
             stopModes();
             ui.removeCallbacksAndMessages(playback);
             recording = null;
@@ -224,9 +225,9 @@ public final class MainActivity extends Activity {
     private final Object padTest=new Object();
     private void game(){
         ui.removeCallbacks(repeatGame);
-        if(padState!=null)padState.setText("L  "+axes[0]+" / "+axes[1]+"     R  "+axes[2]+" / "+axes[3]+"    ·    "+Integer.bitCount(buttons)+" кноп.");
+        if(padState!=null)padState.setText("L  "+axes[0]+" / "+axes[1]+"     R  "+axes[2]+" / "+axes[3]+"    ·    "+Integer.bitCount(buttons)+Lang.t(" кноп."," btn"));
         if(!active||!ready){
-            if(padAck!=null)padAck.setText("Подключите ESP32 в разделе Плата");
+            if(padAck!=null)padAck.setText(Lang.t("Подключите ESP32 в разделе Плата","Connect ESP32 under Board"));
             return;
         }
         if(keyboardPad && page==0){
@@ -243,14 +244,14 @@ public final class MainActivity extends Activity {
             return;
         }
         if(!send(new Command("game",""+axes[0],""+axes[1],""+axes[2],""+axes[3],""+buttons),false)&&padAck!=null)
-            padAck.setText("Команда не отправлена · проверьте соединение");
+            padAck.setText(Lang.t("Команда не отправлена · проверьте соединение","Send failed · check connection"));
         if((axes[0]|axes[1]|axes[2]|axes[3]|buttons)!=0)ui.postDelayed(repeatGame,200);
     }
     private void testGame(){
-        if(!ready){notice("Подключите плату",true);return;}
-        new AlertDialog.Builder(this).setTitle("Проверить геймпад?")
-        .setMessage("Откройте свойства контроллера в joy.cpl на ПК. Тест подвигaет обе оси каждого стика, нажмёт A и B и вернёт управление в центр. Закройте игру перед проверкой.")
-        .setNegativeButton("Отмена",null).setPositiveButton("Начать",(d,w)->{
+        if(!ready){notice(Lang.t("Подключите плату","Connect the board first"),true);return;}
+        new AlertDialog.Builder(this).setTitle(Lang.t("Проверить геймпад?","Test gamepad?"))
+        .setMessage(Lang.t("Откройте свойства контроллера в joy.cpl на ПК. Тест подвигaет обе оси каждого стика, нажмёт A и B и вернёт управление в центр. Закройте игру перед проверкой.","Close the game. Open controller properties in joy.cpl. The test moves both sticks, presses A and B, then returns to neutral."))
+        .setNegativeButton(Lang.t("Отмена","Cancel"),null).setPositiveButton(Lang.t("Начать","Start"),(d,w)->{
             stopModes();padAccepted=0;
             int[][] states={{110,0,0,0,0},{0,-110,0,0,0},{0,0,-110,0,0},{0,0,0,110,0},{0,0,0,0,1},{0,0,0,0,2},{0,0,0,0,0}};
             long t=SystemClock.uptimeMillis();
@@ -274,10 +275,10 @@ public final class MainActivity extends Activity {
         ui.removeCallbacks(repeatGame);
     }
     private void sense(boolean steering,Button view){
-        if(sensor!=null){stopModes();view.setText(steering?"Включить руль":"Включить аэромышь");return;}
+        if(sensor!=null){stopModes();view.setText(steering?Lang.t("Включить руль","Start wheel"):Lang.t("Включить аэромышь","Start air mouse"));return;}
         sensors=getSystemService(android.hardware.SensorManager.class);
         android.hardware.Sensor input=sensors.getDefaultSensor(steering?1:4);
-        if(input==null){notice("Датчик недоступен",true);return;}
+        if(input==null){notice(Lang.t("Датчик недоступен","Sensor unavailable"),true);return;}
         sensor=new android.hardware.SensorEventListener(){
             long last;
             float zero,rx,ry;
@@ -302,15 +303,15 @@ public final class MainActivity extends Activity {
                 }
             }
         };
-        if(!sensors.registerListener(sensor,input,16000)){sensor=null;notice("Нет данных датчика",true);return;}
-        view.setText("Остановить");
+        if(!sensors.registerListener(sensor,input,16000)){sensor=null;notice(Lang.t("Нет данных датчика","No sensor data"),true);return;}
+        view.setText(Lang.t("Остановить","Stop"));
     }
     private TextView streamState,storageState;
     private final Runnable streamTick=new Runnable(){
         public void run(){
             if(!active||streamState==null)return;
             ScreenServer srv=ScreenService.server;
-            String value=ScreenService.status+(srv==null?"":" · зрителей "+srv.viewers.get()+"\n"+srv.address);
+            String value=ScreenService.status+(srv==null?"":Lang.t(" · зрителей "," · viewers ")+srv.viewers.get()+"\n"+srv.address);
             if(!value.contentEquals(streamState.getText()))streamState.setText(value);
             transfer.postDelayed(this,800);
         }
@@ -325,58 +326,58 @@ public final class MainActivity extends Activity {
     private void requestScreen(){
         java.util.Map<String,String> channels=Channels.list(this);
         if(channels.isEmpty()){
-            new AlertDialog.Builder(this).setTitle("Нет адреса Wi-Fi")
-                .setMessage("Подключитесь к роутеру или включите раздачу интернета на телефоне. Если точка доступа уже включена, подключите к ней зрителя и попробуйте снова.")
-                .setPositiveButton("Повторить",(d,w)->requestScreen()).setNegativeButton("Отмена",null).show();
+            new AlertDialog.Builder(this).setTitle(Lang.t("Нет адреса Wi-Fi","No Wi-Fi address"))
+                .setMessage(Lang.t("Подключитесь к роутеру или включите раздачу интернета на телефоне. Если точка доступа уже включена, подключите к ней зрителя и попробуйте снова.","Join a local Wi-Fi network"))
+                .setPositiveButton(Lang.t("Повторить","Retry"),(d,w)->requestScreen()).setNegativeButton(Lang.t("Отмена","Cancel"),null).show();
             return;
         }
         String[] ips=channels.keySet().toArray(new String[0]),labels=new String[ips.length];
         for(int i=0;i<ips.length;i++)labels[i]=channels.get(ips[i])+"  ·  "+ips[i];
-        new AlertDialog.Builder(this).setTitle("В какой сети показывать экран?")
-            .setItems(labels,(d,i)->{castIP=ips[i];startCapture();}).setNegativeButton("Отмена",null).show();
+        new AlertDialog.Builder(this).setTitle(Lang.t("В какой сети показывать экран?","Choose a network for sharing"))
+            .setItems(labels,(d,i)->{castIP=ips[i];startCapture();}).setNegativeButton(Lang.t("Отмена","Cancel"),null).show();
     }
     private void startCapture(){
         startActivityForResult(getSystemService(android.media.projection.MediaProjectionManager.class).createScreenCaptureIntent(),320);
     }
     private int otaLimit=-1;
     private String layoutInfo(){
-        if(otaLimit==0)return "STORAGE · 2 МиБ · обновление через USB";
-        if(otaLimit==1600)return "FULL · 651,5 КиБ · OTA до 1600 КиБ";
-        return "Изменение размера диска — только через USB";
+        if(otaLimit==0)return Lang.t("STORAGE · 2 МиБ · обновление через USB","STORAGE · 2 MiB · USB updates");
+        if(otaLimit==1600)return Lang.t("FULL · 651,5 КиБ · OTA до 1600 КиБ","FULL · 651.5 KiB · Wi-Fi OTA");
+        return Lang.t("Изменение размера диска — только через USB","Resizing erases the drive. Back up files first.");
     }
-    private String diskStatus="Для сведений о диске нужна прошивка 3.2";
+    private String diskStatus=Lang.t("Для сведений о диске нужна прошивка 3.2","Connect to view drive information");
     private void castPanel(){
-        LinearLayout c=section("Экран телефона → браузер");
+        LinearLayout c=section(Lang.t("Экран телефона → браузер","Share phone screen"));
         streamState=label("",14,ACCENT);
         streamState.setTextIsSelectable(true);add(c,streamState,4);
-        add(c,label("Для эфира ESP32 не нужна. Выберите Wi-Fi роутера, раздачу телефона или частную VPN. Зритель должен иметь доступ к выбранному адресу. Откройте ссылку в браузере зрителя. Передаётся изображение без звука. Все, у кого есть ссылка в этой сети, смогут смотреть эфир до остановки. HTTP без шифрования.",13,MUTED),6);
-        setting(c,"До 1280 пикселей вместо 800 · со следующего запуска","hd",false,b->{});
+        add(c,label(Lang.t("Для эфира ESP32 не нужна. Выберите Wi-Fi роутера, раздачу телефона или частную VPN. Зритель должен иметь доступ к выбранному адресу. Откройте ссылку в браузере зрителя. Передаётся изображение без звука. Все, у кого есть ссылка в этой сети, смогут смотреть эфир до остановки. HTTP без шифрования.","No ESP32 required. Choose Wi-Fi and open the link on another device on that network. Only share it with trusted viewers."),13,MUTED),6);
+        setting(c,Lang.t("До 1280 пикселей вместо 800 · со следующего запуска","1280 pixels instead of 800 · next session"),"hd",false,b->{});
         LinearLayout actions=row();
-        weighted(actions,button("Начать эфир",ACCENT,this::capture));
-        weighted(actions,button("Остановить",ERROR,()->stopService(new Intent(this,ScreenService.class))));
+        weighted(actions,button(Lang.t("Начать эфир","Go live"),ACCENT,this::capture));
+        weighted(actions,button(Lang.t("Остановить","Stop"),ERROR,()->stopService(new Intent(this,ScreenService.class))));
         add(c,actions,6);
-        add(c,button("Сменить сеть эфира",TEXT,()->{
+        add(c,button(Lang.t("Сменить сеть эфира","Change network"),TEXT,()->{
             if(!ScreenService.running){capture();return;}
             stopService(new Intent(this,ScreenService.class));
             transfer.postDelayed(()->{if(active&&streamState!=null)capture();},650);
         }),4);
-        add(c,button("Скопировать ссылку",TEXT,()->{
+        add(c,button(Lang.t("Скопировать ссылку","Copy link"),TEXT,()->{
             ScreenServer server=ScreenService.server;
-            if(server==null){notice("Сначала запустите эфир",true);return;}
-            getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Эфир",server.address));
-            notice("Ссылка скопирована",false);
+            if(server==null){notice(Lang.t("Сначала запустите эфир","Start sharing first"),true);return;}
+            getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(Lang.t("Эфир","Live"),server.address));
+            notice(Lang.t("Ссылка скопирована","Link copied"),false);
         }),4);
-        add(c,label("Выберите отдельное окно в системном диалоге, если доступно. При показе всего экрана скрывайте уведомления и не открывайте пароли. Остановка также доступна в уведомлении.",13,MUTED),6);
-        LinearLayout drive=section("USB-накопитель");
+        add(c,label(Lang.t("Выберите отдельное окно в системном диалоге, если доступно. При показе всего экрана скрывайте уведомления и не открывайте пароли. Остановка также доступна в уведомлении.","Select a window or screen"),13,MUTED),6);
+        LinearLayout drive=section(Lang.t("USB-накопитель","USB drive"));
         storageState=label(diskStatus,14,ACCENT);add(drive,storageState,4);
-        add(drive,label("Размер внутреннего PULT зависит от разметки. Для microSD используйте Disk-Mode.bat. Перед обновлением или отключением безопасно извлеките накопитель.",13,MUTED),6);
-        add(drive,button("Обновить состояние",TEXT,()->run("stats")),4);
+        add(drive,label(Lang.t("Размер внутреннего PULT зависит от разметки. Для microSD используйте Disk-Mode.bat. Перед обновлением или отключением безопасно извлеките накопитель.","Internal drive size"),13,MUTED),6);
+        add(drive,button(Lang.t("Обновить состояние","Refresh status"),TEXT,()->run("stats")),4);
         transfer.removeCallbacks(streamTick);streamTick.run();
     }
     private void modes(){
-        LinearLayout chooser=section("Режим управления");
-        add(chooser,button("Эфир и USB-накопитель",ACCENT,()->{page=6;render();}),2);
-        String[] names={"Геймпад","Руль","Аэромышь","Слайды","Браузер","Панели"};
+        LinearLayout chooser=section(Lang.t("Режим управления","Control mode"));
+        add(chooser,button(Lang.t("Эфир и USB-накопитель","Live and USB drive"),ACCENT,()->{page=6;render();}),2);
+        String[] names={Lang.t("Геймпад","Gamepad"),Lang.t("Руль","Wheel"),Lang.t("Аэромышь","Air mouse"),Lang.t("Слайды","Slides"),Lang.t("Браузер","Browser"),Lang.t("Панели","Panels")};
         for(int i=0;i<6;i+=3){
             LinearLayout row=row();
             for(int j=i;j<i+3;j++){int n=j;
@@ -391,29 +392,30 @@ public final class MainActivity extends Activity {
             if(page==0){
                 LinearLayout modes=row();
                 weighted(modes,button("USB HID",!keyboardPad?ACCENT:TEXT,()->{prefs.edit().putBoolean("keyboardPad",false).apply();render();}));
-                weighted(modes,button("Клавиши WASD",keyboardPad?ACCENT:TEXT,()->{prefs.edit().putBoolean("keyboardPad",true).apply();render();}));
+                weighted(modes,button(Lang.t("Клавиши WASD","WASD keys"),keyboardPad?ACCENT:TEXT,()->{prefs.edit().putBoolean("keyboardPad",true).apply();render();}));
                 add(c,modes,2);
             }
             padState=label("L  0 / 0     R  0 / 0",13,MUTED);add(c,padState,3);
-            padAck=label(ready?"Плата на связи · коснитесь стика":"Нет связи с платой",12,ACCENT);add(c,padAck,3);
+            padAck=label(ready?Lang.t("Плата на связи · коснитесь стика","Connected · touch a stick"):Lang.t("Нет связи с платой","Board offline"),12,ACCENT);add(c,padAck,3);
         }
         if(page==0){
             LinearLayout sticks=row();
             for(int i=0;i<4;i+=2){
                 int a=i;
-                sticks.addView(new Stick(this,(x,y)->{axes[a]=x;axes[a+1]=y;game();}),new LinearLayout.LayoutParams(0,dp(144),1));
+                sticks.addView(new Stick(this,(x,y)->{axes[a]=PadKeys.axis(x,prefs.getBoolean("dead",false),false);
+                    axes[a+1]=PadKeys.axis(y,prefs.getBoolean("dead",false),prefs.getBoolean("invert",false));game();}),new LinearLayout.LayoutParams(0,dp(144),1));
             }
             add(c,sticks,4);
         }
         if(page==1||page==2){
-            add(c,label(page==1?"Держите телефон ровно при включении. Наклон задаёт ось X.":"Поворачивайте телефон влево и вправо, наклоняйте для движения по вертикали.",14,MUTED),4);
-            Button b=button(page==1?"Включить руль":"Включить аэромышь",ACCENT,()->{});
+            add(c,label(page==1?Lang.t("Держите телефон ровно при включении. Наклон задаёт ось X.","Hold phone level to start. Tilt to steer."):Lang.t("Поворачивайте телефон влево и вправо, наклоняйте для движения по вертикали.","Turn left or right and tilt to move vertically."),14,MUTED),4);
+            Button b=button(page==1?Lang.t("Включить руль","Start wheel"):Lang.t("Включить аэромышь","Start air mouse"),ACCENT,()->{});
             b.setOnClickListener(v->sense(page==1,b));add(c,b,6);
-            if(page==2)keys(c,new String[]{"Левый","Правый"},new String[]{"click l","click r"});
+            if(page==2)keys(c,new String[]{Lang.t("Левый","Left"),Lang.t("Правый","Right")},new String[]{"click l","click r"});
         }
         if(page<2){
             String[] names2=keyboardPad?PadKeys.keys:new String[]{"A","B","X","Y","L","R","Select","Start","LT","RT","L3","R3"};
-            int[] bits=PadKeys.bits;
+            int[] bits=PadKeys.mapping(!keyboardPad && page==0 && prefs.getBoolean("sequential",false));
             for(int j=0;j<names2.length;j+=4){
                 LinearLayout r=row();
                 for(int i=j;i<j+4;i++){
@@ -430,31 +432,36 @@ public final class MainActivity extends Activity {
                     });weighted(r,b);
                 }add(c,r,4);
             }
-            if(keyboardPad)add(c,label("Левый стик — WASD, правый — стрелки. Клавиши повторяются короткими нажатиями. Используйте в игре с клавиатурным управлением.",13,MUTED),8);
-            else{
-                add(c,label("Стандартный USB HID. Для проверки в Windows откройте Win + R → joy.cpl → Свойства.",13,MUTED),8);
-                if(page==0)add(c,button("Тест стиков и кнопок",ACCENT,this::testGame),6);
+            if(page==0){
+                if(!keyboardPad)setting(c,Lang.t("Кнопки подряд 1–12","Sequential buttons 1–12"),"sequential",false,v->{stopModes();render();});
+                setting(c,Lang.t("Мёртвая зона осей 20%","20% axis dead zone"),"dead",false,v->stopModes());
+                setting(c,Lang.t("Инверсия Y","Invert Y"),"invert",false,v->stopModes());
             }
-            add(c,button("Стоп · вернуть в центр",ERROR,()->{stopModes();send(new Command("panic"),true);render();}),5);
+            if(keyboardPad)add(c,label(Lang.t("Левый стик — WASD, правый — стрелки. Клавиши повторяются короткими нажатиями. Используйте в игре с клавиатурным управлением.","Left stick sends WASD, right sends arrows. Keys repeat as short taps."),13,MUTED),8);
+            else{
+                add(c,label(Lang.t("Стандартный USB HID. Для проверки в Windows откройте Win + R → joy.cpl → Свойства.","Standard USB HID, no XInput. Test with joy.cpl on Windows."),13,MUTED),8);
+                if(page==0)add(c,button(Lang.t("Тест стиков и кнопок","Test sticks and buttons"),ACCENT,this::testGame),6);
+            }
+            add(c,button(Lang.t("Стоп · вернуть в центр","Stop · center sticks"),ERROR,()->{stopModes();send(new Command("panic"),true);render();}),5);
         }
         if(page==3){
-            keys(c,new String[]{"← Назад","Далее →"},new String[]{"press PGUP","press PGDN"});
-            keys(c,new String[]{"С начала","С текущего","Выход"},new String[]{"press F5","press SHIFT+F5","press ESC"});
-            keys(c,new String[]{"Первый","Экран","Последний"},new String[]{"press HOME","press B","press END"});
+            keys(c,new String[]{Lang.t("← Назад","← Back"),Lang.t("Далее →","Next →")},new String[]{"press PGUP","press PGDN"});
+            keys(c,new String[]{Lang.t("С начала","From start"),Lang.t("С текущего","Resume"),Lang.t("Выход","Exit")},new String[]{"press F5","press SHIFT+F5","press ESC"});
+            keys(c,new String[]{Lang.t("Первый","First"),Lang.t("Экран","Screen"),Lang.t("Последний","Last")},new String[]{"press HOME","press B","press END"});
         }
         if(page==4){
-            keys(c,new String[]{"Назад","Вперёд","Обновить"},new String[]{"press ALT+LEFT","press ALT+RIGHT","press CTRL+R"});
-            keys(c,new String[]{"Новая","Сменить","Закрыть"},new String[]{"press CTRL+T","press CTRL+TAB","press CTRL+W"});
-            keys(c,new String[]{"Адрес","Найти","Вернуть"},new String[]{"press CTRL+L","press CTRL+F","press CTRL+SHIFT+T"});
+            keys(c,new String[]{Lang.t("Назад","Back"),Lang.t("Вперёд","Forward"),Lang.t("Обновить","Refresh")},new String[]{"press ALT+LEFT","press ALT+RIGHT","press CTRL+R"});
+            keys(c,new String[]{Lang.t("Новая","New"),Lang.t("Сменить","Switch"),Lang.t("Закрыть","Close")},new String[]{"press CTRL+T","press CTRL+TAB","press CTRL+W"});
+            keys(c,new String[]{Lang.t("Адрес","Address"),Lang.t("Найти","Find"),Lang.t("Вернуть","Restore")},new String[]{"press CTRL+L","press CTRL+F","press CTRL+SHIFT+T"});
         }
         if(page==5)deck(c);
     }
     private void deck(LinearLayout c){
         int n=prefs.getInt("deck",0);
         LinearLayout bar=row();
-        for(int i=0;i<3;i++){int j=i;weighted(bar,button("Лист "+(i+1),i==n?ACCENT:TEXT,()->{prefs.edit().putInt("deck",j).apply();selected=-1;render();}));}
+        for(int i=0;i<3;i++){int j=i;weighted(bar,button(Lang.t("Лист ","Page ")+(i+1),i==n?ACCENT:TEXT,()->{prefs.edit().putInt("deck",j).apply();selected=-1;render();}));}
         add(c,bar,4);
-        add(c,label(selected<0?"Удерживайте плитку для настройки.":"Выберите вторую плитку для обмена.",13,MUTED),6);
+        add(c,label(selected<0?Lang.t("Удерживайте плитку для настройки.","Hold a tile to edit it"):Lang.t("Выберите вторую плитку для обмена.","Select the other tile"),13,MUTED),6);
         for(int i=0;i<8;i+=2){
             LinearLayout row=row();
             for(int j=i;j<i+2;j++){
@@ -471,7 +478,7 @@ public final class MainActivity extends Activity {
                     }else if(cmd.isEmpty())editTile(k);
                     else if(cmd.matches("#[1-8]")){
                         String data=getSharedPreferences("macros",MODE_PRIVATE).getString("m"+(Integer.parseInt(cmd.substring(1))-1),"");
-                        if(data.isEmpty())notice("Макрос ещё не записан",true);else play(data);
+                        if(data.isEmpty())notice(Lang.t("Макрос ещё не записан","Macro missing"),true);else play(data);
                     }else run(cmd);
                 });
                 b.setMinimumHeight(dp(Integer.parseInt(prefs.getString("size"+k,"64"))));
@@ -482,18 +489,18 @@ public final class MainActivity extends Activity {
     }
     private void editTile(int k){
         LinearLayout box=column();
-        EditText name=input("Название",prefs.getString("tile"+k,""),1);
-        EditText cmd=input("press CTRL+C или #1 для макроса",prefs.getString("act"+k,""),1);
+        EditText name=input(Lang.t("Название","Name"),prefs.getString("tile"+k,""),1);
+        EditText cmd=input(Lang.t("press CTRL+C или #1 для макроса","press CTRL+C or #1 for macro 1"),prefs.getString("act"+k,""),1);
         add(box,name,4);add(box,cmd,4);
-        Switch large=new Switch(this);large.setText("Крупная кнопка");large.setChecked(prefs.getString("size"+k,"64").equals("100"));add(box,large,4);
-        new AlertDialog.Builder(this).setTitle("Плитка").setView(box).setPositiveButton("Сохранить",(d,w)->{
+        Switch large=new Switch(this);large.setText(Lang.t("Крупная кнопка","Large button"));large.setChecked(prefs.getString("size"+k,"64").equals("100"));add(box,large,4);
+        new AlertDialog.Builder(this).setTitle(Lang.t("Плитка","Tile")).setView(box).setPositiveButton(Lang.t("Сохранить","Save"),(d,w)->{
             String a=cmd.getText().toString().trim(),t=name.getText().toString().trim();
             prefs.edit().putString("tile"+k,a.isEmpty()?"+":t.isEmpty()?a:t).putString("act"+k,a).putString("size"+k,large.isChecked()?"100":"64").apply();render();
-        }).setNeutralButton("Переместить",(d,w)->{selected=k;render();}).setNegativeButton("Отмена",null).show();
+        }).setNeutralButton(Lang.t("Переместить","Move"),(d,w)->{selected=k;render();}).setNegativeButton(Lang.t("Отмена","Cancel"),null).show();
     }
 
     private void remote() {
-        LinearLayout mouse = section("Мышь");
+        LinearLayout mouse = section(Lang.t("Мышь","Mouse"));
         Trackpad pad = new Trackpad(this, new Trackpad.Gestures() {
             public void extra(String raw){send(Command.parse(raw),false);}
             public void move(int x, int y) { send(new Command("move", "" + x, "" + y), false); }
@@ -507,10 +514,10 @@ public final class MainActivity extends Activity {
         pad.setShortcuts(prefs.getBoolean("three_fingers", true));
         boolean landscape = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
         mouse.addView(pad, new LinearLayout.LayoutParams(-1, dp(landscape ? 164 : 230)));
-        add(mouse, label("Один палец — курсор и клик · два — прокрутка и правый клик", 13, MUTED), 7);
-        keys(mouse, new String[]{"Левый", "Средний", "Правый"}, new String[]{"click l", "click m", "click r"});
+        add(mouse, label(Lang.t("Один палец — курсор и клик · два — прокрутка и правый клик","One finger moves and taps. Two scroll or right-click."), 13, MUTED), 7);
+        keys(mouse, new String[]{Lang.t("Левый","Left"), Lang.t("Средний","Middle"), Lang.t("Правый","Right")}, new String[]{"click l", "click m", "click r"});
         LinearLayout mouseActions = row();
-        weighted(mouseActions, button("Двойной клик", TEXT, () -> run("dclick l")));
+        weighted(mouseActions, button(Lang.t("Двойной клик","Double click"), TEXT, () -> run("dclick l")));
         holdButton = button("", ACCENT, () -> {
             if (holdPending) return;
             holdPending = send(new Command(leftHeld ? "up" : "down", "l"), true);
@@ -519,14 +526,14 @@ public final class MainActivity extends Activity {
         weighted(mouseActions, holdButton);
         updateHoldButton();
         add(mouse, mouseActions, 6);
-        keys(mouse, new String[]{"Назад", "Вперёд"}, new String[]{"click b", "click f"});
+        keys(mouse, new String[]{Lang.t("Назад","Back"), Lang.t("Вперёд","Forward")}, new String[]{"click b", "click f"});
         TextView speedLabel = label("", 13, MUTED);
         add(mouse, speedLabel, 7);
         SeekBar speed = new SeekBar(this);
         speed.setMax(30);
         speed.setProgress(prefs.getInt("speed", 9));
         speedLabel.setText(speedText(speed.getProgress()));
-        speed.setContentDescription("Чувствительность трекпада");
+        speed.setContentDescription(Lang.t("Чувствительность трекпада","Sensitivity"));
         speed.setProgressTintList(ColorStateList.valueOf(ACCENT));
         speed.setThumbTintList(ColorStateList.valueOf(ACCENT));
         pad.setSensitivity(0.5f + speed.getProgress() / 10f);
@@ -540,9 +547,9 @@ public final class MainActivity extends Activity {
             @Override public void onStopTrackingTouch(SeekBar bar) {}
         });
         mouse.addView(speed);
-        setting(mouse, "Удерживать направление прямого жеста", "stabilize", true, pad::setStabilization);
-        setting(mouse, "Обратная прокрутка", "reverse_scroll", false, pad::setReverseScroll);
-        setting(mouse, "Сочетания тремя пальцами", "three_fingers", true, pad::setShortcuts);
+        setting(mouse, Lang.t("Удерживать направление прямого жеста","Lock straight movements"), "stabilize", true, pad::setStabilization);
+        setting(mouse, Lang.t("Обратная прокрутка","Reverse scrolling"), "reverse_scroll", false, pad::setReverseScroll);
+        setting(mouse, Lang.t("Сочетания тремя пальцами","Three-finger shortcuts"), "three_fingers", true, pad::setShortcuts);
 
         pad.precise=prefs.getBoolean("precise",false);
         pad.acceleration=prefs.getBoolean("accel",false);
@@ -551,44 +558,44 @@ public final class MainActivity extends Activity {
         pad.inertia=prefs.getBoolean("glide",false);
         pad.haptic=prefs.getBoolean("buzz",true);
         pad.interval=prefs.getBoolean("fast",true)?10:20;
-        Button expand=button("На весь экран",ACCENT,()->{
+        Button expand=button(Lang.t("На весь экран","Full screen"),ACCENT,()->{
             android.app.Dialog dialog=new android.app.Dialog(this,android.R.style.Theme_Material_NoActionBar_Fullscreen);
             mouse.removeView(pad);LinearLayout full=column();full.setBackgroundColor(BG);
             full.addView(pad,new LinearLayout.LayoutParams(-1,0,1));
-            keys(full,new String[]{"Левый","Средний","Правый"},new String[]{"click l","click m","click r"});
-            add(full,button("Свернуть",ACCENT,dialog::dismiss),4);
+            keys(full,new String[]{Lang.t("Левый","Left"),Lang.t("Средний","Middle"),Lang.t("Правый","Right")},new String[]{"click l","click m","click r"});
+            add(full,button(Lang.t("Свернуть","Collapse"),ACCENT,dialog::dismiss),4);
             dialog.setContentView(full);dialog.setOnDismissListener(d->{full.removeView(pad);if(active)render();});dialog.show();
         });
         mouse.addView(expand,1,new LinearLayout.LayoutParams(-1,-2));
-        LinearLayout opts=section("Жесты и скорость");
-        setting(opts,"Интервал 10 мс вместо 20","fast",true,v->pad.interval=v?10:20);
-        setting(opts,"Точное наведение","precise",false,v->pad.precise=v);
-        setting(opts,"Ускорение курсора","accel",false,v->pad.acceleration=v);
-        setting(opts,"Двойное касание и перетаскивание","tapdrag",false,v->pad.dragEnabled=v);
-        setting(opts,"Инерция прокрутки","glide",false,v->pad.inertia=v);
-        setting(opts,"Масштаб и горизонтальная прокрутка · 3.0","advanced",false,v->pad.advanced=v);
-        setting(opts,"Отклик при касании","buzz",true,v->pad.haptic=v);
-        add(opts,label("Четыре пальца открывают обзор окон, если включены сочетания жестами.",13,MUTED),4);
-        LinearLayout media = section("Звук и воспроизведение");
-        keys(media, new String[]{"Тише", "Без звука", "Громче"}, new String[]{"voldown", "mute", "volup"});
-        keys(media, new String[]{"Назад", "Пуск / пауза", "Вперёд"}, new String[]{"prev", "playpause", "next"});
-        keys(media, new String[]{"Стоп", "Яркость −", "Яркость +"},
+        LinearLayout opts=section(Lang.t("Жесты и скорость","Gestures and speed"));
+        setting(opts,Lang.t("Интервал 10 мс вместо 20","10 ms interval instead of 20"),"fast",true,v->pad.interval=v?10:20);
+        setting(opts,Lang.t("Точное наведение","Precision mode"),"precise",false,v->pad.precise=v);
+        setting(opts,Lang.t("Ускорение курсора","Pointer acceleration"),"accel",false,v->pad.acceleration=v);
+        setting(opts,Lang.t("Двойное касание и перетаскивание","Double tap and drag"),"tapdrag",false,v->pad.dragEnabled=v);
+        setting(opts,Lang.t("Инерция прокрутки","Scroll inertia"),"glide",false,v->pad.inertia=v);
+        setting(opts,Lang.t("Масштаб и горизонтальная прокрутка · 3.0","Zoom and horizontal scroll · 3.0"),"advanced",false,v->pad.advanced=v);
+        setting(opts,Lang.t("Отклик при касании","Haptics"),"buzz",true,v->pad.haptic=v);
+        add(opts,label(Lang.t("Четыре пальца открывают обзор окон, если включены сочетания жестами.","Four fingers open task view when gestures are enabled."),13,MUTED),4);
+        LinearLayout media = section(Lang.t("Звук и воспроизведение","Media"));
+        keys(media, new String[]{Lang.t("Тише","Quieter"), Lang.t("Без звука","Mute"), Lang.t("Громче","Louder")}, new String[]{"voldown", "mute", "volup"});
+        keys(media, new String[]{Lang.t("Назад","Back"), Lang.t("Пуск / пауза","Play / pause"), Lang.t("Вперёд","Forward")}, new String[]{"prev", "playpause", "next"});
+        keys(media, new String[]{Lang.t("Стоп","Stop"), Lang.t("Яркость −","Dim"), Lang.t("Яркость +","Brighten")},
                 new String[]{"stopmedia", "brightness_down", "brightness_up"});
 
-        LinearLayout windows = section("Окна ПК");
-        keys(windows, new String[]{"Смена окна", "Рабочий стол", "Блокировка"},
+        LinearLayout windows = section(Lang.t("Окна ПК","Windows"));
+        keys(windows, new String[]{Lang.t("Смена окна","Switch app"), Lang.t("Рабочий стол","Desktop"), Lang.t("Блокировка","Lock")},
                 new String[]{"alt_tab", "desktop", "lock"});
-        keys(windows, new String[]{"Диспетчер задач", "Снимок экрана"}, new String[]{"taskmgr", "press PRTSC"});
-        add(windows, label("Жесты тремя пальцами: ← смена окна, → рабочий стол, ↑ блокировка, ↓ диспетчер задач.", 13, MUTED), 7);
+        keys(windows, new String[]{Lang.t("Диспетчер задач","Task manager"), Lang.t("Снимок экрана","Screenshot")}, new String[]{"taskmgr", "press PRTSC"});
+        add(windows, label(Lang.t("Жесты тремя пальцами: ← смена окна, → рабочий стол, ↑ блокировка, ↓ диспетчер задач.","Three fingers · ← switch app, → desktop, ↑ lock, ↓ task manager."), 13, MUTED), 7);
     }
 
     private static String speedText(int progress) {
-        return String.format(Locale.getDefault(), "Чувствительность ×%.1f", 0.5f + progress / 10f);
+        return String.format(Locale.getDefault(), Lang.t("Чувствительность ×%.1f","Sensitivity"), 0.5f + progress / 10f);
     }
 
     private void updateHoldButton() {
         if (holdButton == null) return;
-        holdButton.setText(holdPending ? "Жду плату…" : leftHeld ? "Отпустить левую" : "Зажать левую");
+        holdButton.setText(holdPending ? Lang.t("Жду плату…","Waiting for board…") : leftHeld ? Lang.t("Отпустить левую","Release left") : Lang.t("Зажать левую","Hold left"));
         holdButton.setEnabled(!holdPending);
     }
 
@@ -615,22 +622,22 @@ public final class MainActivity extends Activity {
         }
         keys(num,new String[]{"0",".","Enter"},new String[]{"press KP0","press KPDOT","press KPENTER"});
         keys(num,new String[]{"Num Lock","−","+"},new String[]{"press NUMLOCK","press KPMINUS","press KPPLUS"});
-        LinearLayout card = section("Напечатать на ПК");
-        textField = input("Текст", draft, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        LinearLayout card = section(Lang.t("Напечатать на ПК","Type on PC"));
+        textField = input(Lang.t("Текст","Text"), draft, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         textField.setMinLines(3);
         textField.setMaxLines(6);
         card.addView(textField);
         LinearLayout actions = row();
-        weighted(actions, button("Отправить", ACCENT, () -> {
+        weighted(actions, button(Lang.t("Отправить","Send"), ACCENT, () -> {
             String text = textField.getText().toString();
-            if (text.trim().isEmpty()) notice("Введите текст", false);
-            else if (text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0) notice("Отправляйте по одной строке", false);
+            if (text.trim().isEmpty()) notice(Lang.t("Введите текст","Enter text"), false);
+            else if (text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0) notice(Lang.t("Отправляйте по одной строке","Send in chunks of"), false);
             else run("type " + text);
         }));
-        weighted(actions, button("Сохранить фразу", TEXT, this::savePhrase));
+        weighted(actions, button(Lang.t("Сохранить фразу","Save phrase"), TEXT, this::savePhrase));
         add(card, actions, 6);
-        add(card, label("В прошивке из GitHub кириллица использует русскую раскладку ПК и Alt+Shift.", 13, MUTED), 7);
-        LinearLayout phrases = section("Сохранённые фразы");
+        add(card, label(Lang.t("В прошивке из GitHub кириллица использует русскую раскладку ПК и Alt+Shift.","Cyrillic requires Russian keyboard layout and Alt+Shift on the PC."), 13, MUTED), 7);
+        LinearLayout phrases = section(Lang.t("Сохранённые фразы","Saved phrases"));
         SharedPreferences store = getSharedPreferences("snips", MODE_PRIVATE);
         int count = 0;
         for (int i = 0; i < 12; i++) {
@@ -643,41 +650,41 @@ public final class MainActivity extends Activity {
                 textField.setSelection(phrase.length());
             });
             item.setMaxLines(2);
-            item.setOnLongClickListener(v -> confirmDelete("Удалить фразу?", () -> {
+            item.setOnLongClickListener(v -> confirmDelete(Lang.t("Удалить фразу?","Delete phrase?"), () -> {
                 store.edit().remove(key).apply();
                 render();
             }));
             add(phrases, item, 4);
         }
-        if (count == 0) phrases.addView(label("Здесь появятся сохранённые фразы.", 14, MUTED));
-        LinearLayout keyboard = section("Клавиши");
+        if (count == 0) phrases.addView(label(Lang.t("Здесь появятся сохранённые фразы.","Saved phrases appear here"), 14, MUTED));
+        LinearLayout keyboard = section(Lang.t("Клавиши","Keys"));
         keys(keyboard, new String[]{"Esc", "Tab", "Enter", "⌫"},
                 new String[]{"press ESC", "press TAB", "press ENTER", "press BACKSPACE"});
         keys(keyboard, new String[]{"←", "↑", "↓", "→"},
                 new String[]{"press LEFT", "press UP", "press DOWN", "press RIGHT"});
-        keys(keyboard, new String[]{"Копировать", "Вставить", "Отменить"},
+        keys(keyboard, new String[]{Lang.t("Копировать","Copy"), Lang.t("Вставить","Paste"), Lang.t("Отменить","Undo")},
                 new String[]{"press CTRL+C", "press CTRL+V", "press CTRL+Z"});
-        keys(keyboard, new String[]{"Русская", "Английская", "Сменить"},
+        keys(keyboard, new String[]{Lang.t("Русская","Russian"), Lang.t("Английская","English"), Lang.t("Сменить","Switch")},
                 new String[]{"layout ru", "layout en", "layout toggle"});
         keys(keyboard, new String[]{"Home", "End", "PgUp", "PgDn"},
                 new String[]{"press HOME", "press END", "press PAGEUP", "press PAGEDOWN"});
-        keys(keyboard, new String[]{"Искать", "Выделить всё", "Вырезать"},
+        keys(keyboard, new String[]{Lang.t("Искать","Search"), Lang.t("Выделить всё","Select all"), Lang.t("Вырезать","Cut")},
                 new String[]{"press CTRL+F", "press CTRL+A", "press CTRL+X"});
-        add(keyboard, button("Функциональные клавиши F1–F12", TEXT, this::functionKeys), 6);
+        add(keyboard, button(Lang.t("Функциональные клавиши F1–F12","Function keys"), TEXT, this::functionKeys), 6);
     }
 
     private void functionKeys() {
         String[] names = new String[12];
         for (int i = 0; i < names.length; i++) names[i] = "F" + (i + 1);
-        new AlertDialog.Builder(this).setTitle("Функциональные клавиши")
+        new AlertDialog.Builder(this).setTitle(Lang.t("Функциональные клавиши","Function keys"))
                 .setItems(names, (dialog, index) -> run("press " + names[index]))
-                .setNegativeButton("Закрыть", null).show();
+                .setNegativeButton(Lang.t("Закрыть","Close"), null).show();
     }
 
     private void savePhrase() {
         String text = textField.getText().toString().trim();
         if (text.isEmpty()) {
-            notice("Введите фразу", false);
+            notice(Lang.t("Введите фразу","Enter phrase"), false);
             return;
         }
         SharedPreferences store = getSharedPreferences("snips", MODE_PRIVATE);
@@ -685,27 +692,27 @@ public final class MainActivity extends Activity {
             if (!store.contains("s" + i)) {
                 store.edit().putString("s" + i, text).apply();
                 render();
-                notice("Фраза сохранена", false);
+                notice(Lang.t("Фраза сохранена","Phrase saved"), false);
                 return;
             }
         }
-        notice("Список заполнен. Удерживайте фразу для удаления.", false);
+        notice(Lang.t("Список заполнен. Удерживайте фразу для удаления.","List full"), false);
     }
 
     private void macros() {
-        LinearLayout card = section("Запись макроса");
+        LinearLayout card = section(Lang.t("Запись макроса","Record macro"));
         add(card, label(recording == null
-                ? "Начните запись, затем используйте кнопки пульта или клавиатуры."
-                : "Запись идёт · действия с мышью и клавишами сохраняются, движение курсора пропускается.",
+                ? Lang.t("Начните запись, затем используйте кнопки пульта или клавиатуры.","Start recording, then use the controls.")
+                : Lang.t("Запись идёт · действия с мышью и клавишами сохраняются, движение курсора пропускается.","Recording mouse and keyboard actions"),
                 14, MUTED), 0);
         LinearLayout controls = row();
-        weighted(controls, button(recording == null ? "Начать запись" : "Сохранить запись", ACCENT, this::toggleRecording));
-        weighted(controls, button("Остановить запуск", TEXT, () -> {
+        weighted(controls, button(recording == null ? Lang.t("Начать запись","Record") : Lang.t("Сохранить запись","Save recording"), ACCENT, this::toggleRecording));
+        weighted(controls, button(Lang.t("Остановить запуск","Stop playback"), TEXT, () -> {
             ui.removeCallbacksAndMessages(playback);
             send(new Command("panic"), true);
         }));
         add(card, controls, 8);
-        LinearLayout saved = section("Сохранённые макросы");
+        LinearLayout saved = section(Lang.t("Сохранённые макросы","Saved macros"));
         SharedPreferences store = getSharedPreferences("macros", MODE_PRIVATE);
         boolean empty = true;
         for (int i = 0; i < 8; i++) {
@@ -714,64 +721,64 @@ public final class MainActivity extends Activity {
             if (value.isEmpty()) continue;
             empty = false;
             String name = store.getString("n" + i, "");
-            if (name.isEmpty()) name = "Макрос " + (i + 1);
+            if (name.isEmpty()) name = Lang.t("Макрос ","Macro ") + (i + 1);
             String currentName = name;
             LinearLayout holder = row();
             weighted(holder, button("▶  " + name, TEXT, () -> play(value)));
-            holder.addView(button("Правка", TEXT, () -> {
-                EditText edit = input("Название", currentName, InputType.TYPE_CLASS_TEXT);
-                new AlertDialog.Builder(this).setTitle("Название макроса").setView(edit)
-                        .setPositiveButton("Сохранить", (dialog, which) -> {
+            holder.addView(button(Lang.t("Правка","Edit"), TEXT, () -> {
+                EditText edit = input(Lang.t("Название","Name"), currentName, InputType.TYPE_CLASS_TEXT);
+                new AlertDialog.Builder(this).setTitle(Lang.t("Название макроса","Macro name")).setView(edit)
+                        .setPositiveButton(Lang.t("Сохранить","Save"), (dialog, which) -> {
                             store.edit().putString("n" + slot, edit.getText().toString().trim()).apply();
                             render();
-                        }).setNeutralButton("Удалить", (dialog, which) -> confirmDelete("Удалить макрос?", () -> {
+                        }).setNeutralButton(Lang.t("Удалить","Delete"), (dialog, which) -> confirmDelete(Lang.t("Удалить макрос?","Delete macro?"), () -> {
                             store.edit().remove("m" + slot).remove("n" + slot).apply();
                             render();
-                        })).setNegativeButton("Отмена", null).show();
+                        })).setNegativeButton(Lang.t("Отмена","Cancel"), null).show();
             }));
             add(saved, holder, 4);
         }
-        if (empty) saved.addView(label("Макросов пока нет.", 14, MUTED));
+        if (empty) saved.addView(label(Lang.t("Макросов пока нет.","No macros yet"), 14, MUTED));
     }
 
     private void toggleRecording() {
         if (recording == null) {
             if (!ready) {
-                notice("Сначала подключите плату", true);
+                notice(Lang.t("Сначала подключите плату","Connect the board first"), true);
                 return;
             }
             ui.removeCallbacksAndMessages(playback);
             recording = new JSONArray();
             lastRecorded = 0;
             render();
-            notice("Запись началась", false);
+            notice(Lang.t("Запись началась","Recording started"), false);
             return;
         }
         JSONArray result = recording;
         if (result.length() == 0) {
             recording = null;
             render();
-            notice("Запись пуста", false);
+            notice(Lang.t("Запись пуста","Empty recording"), false);
             return;
         }
         SharedPreferences store = getSharedPreferences("macros", MODE_PRIVATE);
         int slot = 0;
         while (slot < 8 && store.contains("m" + slot)) slot++;
         if (slot == 8) {
-            notice("Все слоты заняты. Удалите макрос и нажмите «Сохранить запись».", true);
+            notice(Lang.t("Все слоты заняты. Удалите макрос и нажмите «Сохранить запись».","All slots full. Delete a macro and save again."), true);
             return;
         }
         final int index = slot;
-        EditText name = input("Название", "Макрос " + (index + 1), InputType.TYPE_CLASS_TEXT);
-        new AlertDialog.Builder(this).setTitle("Сохранить макрос").setView(name)
-                .setPositiveButton("Сохранить", (dialog, which) -> {
+        EditText name = input(Lang.t("Название","Name"), Lang.t("Макрос ","Macro ") + (index + 1), InputType.TYPE_CLASS_TEXT);
+        new AlertDialog.Builder(this).setTitle(Lang.t("Сохранить макрос","Save macro")).setView(name)
+                .setPositiveButton(Lang.t("Сохранить","Save"), (dialog, which) -> {
                     store.edit().putString("m" + index, result.toString())
                             .putString("n" + index, name.getText().toString().trim()).apply();
                     recording = null;
                     render();
-                    notice("Макрос сохранён", false);
-                }).setNegativeButton("Продолжить запись", null)
-                .setNeutralButton("Удалить запись", (dialog, which) -> {
+                    notice(Lang.t("Макрос сохранён","Macro saved"), false);
+                }).setNegativeButton(Lang.t("Продолжить запись","Resume recording"), null)
+                .setNeutralButton(Lang.t("Удалить запись","Discard"), (dialog, which) -> {
                     recording = null;
                     render();
                 }).show();
@@ -782,7 +789,7 @@ public final class MainActivity extends Activity {
         JSONArray result = new JSONArray();
         for (String line : stored.split("\n")) {
             String[] parts = line.split("\\|", -1);
-            if (parts.length < 2) throw new JSONException("строка макроса повреждена");
+            if (parts.length < 2) throw new JSONException(Lang.t("строка макроса повреждена","Invalid macro line"));
             String[] args = java.util.Arrays.copyOfRange(parts, 2, parts.length);
             result.put(new Command(parts[1], args).json(0).put("delay", Long.parseLong(parts[0])));
         }
@@ -791,13 +798,13 @@ public final class MainActivity extends Activity {
 
     private void play(String stored) {
         if (!ready || recording != null) {
-            notice(recording != null ? "Сначала завершите запись" : "Сначала подключите плату", true);
+            notice(recording != null ? Lang.t("Сначала завершите запись","Finish recording first") : Lang.t("Сначала подключите плату","Connect the board first"), true);
             return;
         }
         ui.removeCallbacksAndMessages(playback);
         try {
             JSONArray steps = macroData(stored);
-            if (steps.length() > 100) throw new JSONException("слишком много шагов");
+            if (steps.length() > 100) throw new JSONException(Lang.t("слишком много шагов","Too many steps"));
             int session = generation;
             long time = SystemClock.uptimeMillis();
             for (int i = 0; i < steps.length(); i++) {
@@ -808,16 +815,16 @@ public final class MainActivity extends Activity {
                     if (session != generation || !send(command, true)) ui.removeCallbacksAndMessages(playback);
                 }, playback, time);
             }
-            notice("Запущен макрос · шагов: " + steps.length(), false);
+            notice(Lang.t("Запущен макрос · шагов: ","Running macro · steps ") + steps.length(), false);
         } catch (JSONException | IllegalArgumentException error) {
             ui.removeCallbacksAndMessages(playback);
-            notice("Этот макрос не удалось прочитать", true);
+            notice(Lang.t("Этот макрос не удалось прочитать","Cannot read macro"), true);
         }
     }
 
     private final Monitor monitor=new Monitor();
     private int panel,interval=2,progress,errors,replies;
-    private String board="—",otaStatus="Образ пока не выбран",diag="",exportData,selectedName="";
+    private String board="—",otaStatus=Lang.t("Образ пока не выбран","No image selected"),diag="",exportData,selectedName="";
     private TextView result,info,debug,live;
     private android.widget.ProgressBar bar;
     private Firmware selectedImage;
@@ -825,7 +832,7 @@ public final class MainActivity extends Activity {
     private final Handler transfer=new Handler(Looper.getMainLooper());
     private void toolsPanel(){
         LinearLayout menu=row();
-        String[] pages={"Связь","Графики","Отладка","Прошивка"};
+        String[] pages={Lang.t("Связь","Connection"),Lang.t("Графики","Charts"),Lang.t("Отладка","Debug"),Lang.t("Прошивка","Firmware")};
         for(int i=0;i<4;i++){
             int index=i;
             weighted(menu,button(pages[i],panel==index?ACCENT:TEXT,()->{panel=index;render();if(ready)send(new Command("stats"),false);}));
@@ -833,56 +840,56 @@ public final class MainActivity extends Activity {
         add(body,menu,4);
         if(panel==0)return;
         if(panel==1){
-            LinearLayout options=section("Мониторинг");
+            LinearLayout options=section(Lang.t("Мониторинг","Monitoring"));
             LinearLayout rate=row();
             for(int seconds:new int[]{1,2,5,10}){
-                weighted(rate,button(seconds+" с",interval==seconds?ACCENT:TEXT,()->{interval=seconds;render();}));
+                weighted(rate,button(seconds+Lang.t(" с"," s"),interval==seconds?ACCENT:TEXT,()->{interval=seconds;render();}));
             }
             add(options,rate,0);
             LinearLayout actions=row();
-            weighted(actions,button(monitor.paused?"Продолжить":"Пауза",ACCENT,()->{monitor.paused=!monitor.paused;render();}));
-            weighted(actions,button("Сброс",TEXT,monitor::clear));
+            weighted(actions,button(monitor.paused?Lang.t("Продолжить","Resume"):Lang.t("Пауза","Pause"),ACCENT,()->{monitor.paused=!monitor.paused;render();}));
+            weighted(actions,button(Lang.t("Сброс","Reset"),TEXT,monitor::clear));
             weighted(actions,button("CSV",TEXT,()->export(monitor.csv(),true)));
             add(options,actions,4);
             LinearLayout range=row();
             for(int count:new int[]{30,60,300})weighted(range,button(""+count,count==monitor.window?ACCENT:TEXT,()->{monitor.window=count;render();}));
-            add(options,label("Последние измерения · до 300 в памяти",12,MUTED),7);
+            add(options,label(Lang.t("Последние измерения · до 300 в памяти","Recent samples · up to 300 in memory"),12,MUTED),7);
             add(options,range,2);
-            add(options,label("RTT — время ответа на запрос статистики. Сигнал выводится с 3.1 при одном клиенте Wi-Fi. Ошибки и пропуски считаются с запуска платы.",12,MUTED),6);
+            add(options,label(Lang.t("RTT — время ответа на запрос статистики. Сигнал выводится с 3.1 при одном клиенте Wi-Fi. Ошибки и пропуски считаются с запуска платы.","RTT measures the time to fetch board statistics."),12,MUTED),6);
             for(int i=0;i<Monitor.names.length;i++){
                 LinearLayout tile=card();
                 tile.addView(monitor.new Plot(this,i),new LinearLayout.LayoutParams(-1,dp(144)));
                 add(body,tile,8);
             }
         }else if(panel==2){
-            LinearLayout c=section("Состояние и ошибки");
+            LinearLayout c=section(Lang.t("Состояние и ошибки","Status and errors"));
             debug=label(diag,14,TEXT);debug.setTextIsSelectable(true);add(c,debug,2);
             live=label("",13,ACCENT);add(c,live,4);counts();
-            keys(c,new String[]{"Связь","USB","Сводка"},new String[]{"ping","mouse_diag","stats"});
-            add(c,button("Проверить связь · 10 запросов",ACCENT,()->{
-                if(!ready){notice("Нет подключения",true);return;}
+            keys(c,new String[]{Lang.t("Связь","Connection"),"USB",Lang.t("Сводка","Summary")},new String[]{"ping","mouse_diag","stats"});
+            add(c,button(Lang.t("Проверить связь · 10 запросов","Test connection · 10 requests"),ACCENT,()->{
+                if(!ready){notice(Lang.t("Нет подключения","Disconnected"),true);return;}
                 if(pings>0)return;
                 pings=10;totalPing=0;worst=0;send(new Command("ping"),false);
             }),4);
-            add(c,button("Сохранить отчёт без текста команд",TEXT,()->export("Пульт 3.4 · "+channel+"\n"+diag+"\n"+latestStats+"\n"+live.getText()+"\n"+String.join("\n",events),false)),4);
-            LinearLayout logs=section("События сеанса");
+            add(c,button(Lang.t("Сохранить отчёт без текста команд","Save report without command text"),TEXT,()->export(Lang.t("Пульт 3.5 · ","Pult 3.5 · ")+channel+"\n"+diag+"\n"+latestStats+"\n"+live.getText()+"\n"+String.join("\n",events),false)),4);
+            LinearLayout logs=section(Lang.t("События сеанса","Session events"));
             logEvents=label(String.join("\n",events),12,MUTED);
             logEvents.setTextIsSelectable(true);add(logs,logEvents,4);
-            add(logs,button("Очистить счётчики и события",TEXT,()->{events.clear();replies=errors=0;render();}),4);
+            add(logs,button(Lang.t("Очистить счётчики и события","Clear counters and events"),TEXT,()->{events.clear();replies=errors=0;render();}),4);
         }else{
-            LinearLayout c=section("Обновление по Wi-Fi");
-            info=label("Плата "+board+"  ·  "+host+"\n"+layoutInfo(),14,ACCENT);add(c,info,2);
-            add(c,label("Подключитесь к Wi-Fi платы. Если PIN ещё не задан, один раз запустите Set-PIN.bat через USB. Введите PIN в разделе «Связь».",13,MUTED),6);
-            add(c,button("Встроенная прошивка 3.3",ACCENT,()->loadImage(null)),10);
-            add(c,button("Выбрать свой файл .bin",TEXT,()->{
+            LinearLayout c=section(Lang.t("Обновление по Wi-Fi","Wi-Fi update"));
+            info=label(Lang.t("Плата ","Board ")+board+"  ·  "+host+"\n"+layoutInfo(),14,ACCENT);add(c,info,2);
+            add(c,label(Lang.t("Подключитесь к Wi-Fi платы. Если PIN ещё не задан, один раз запустите Set-PIN.bat через USB. Введите PIN в разделе «Связь».","Join board Wi-Fi. Set a PIN once over USB with Set-PIN.bat, then enter it under Connection."),13,MUTED),6);
+            add(c,button(Lang.t("Встроенная прошивка 3.3","Bundled firmware 3.3"),ACCENT,()->loadImage(null)),10);
+            add(c,button(Lang.t("Выбрать свой файл .bin","Choose .bin file"),TEXT,()->{
                 if(!busy&&!reading)startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),310);
             }),5);
             bar=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
             bar.setMax(100);bar.setProgress(progress);bar.setProgressTintList(ColorStateList.valueOf(ACCENT));add(c,bar,10);
             result=label(otaStatus,14,TEXT);result.setTextIsSelectable(true);add(c,result,8);
-            add(c,button("Установить на ESP32-S3",ACCENT,this::confirmImage),8);
-            add(c,label("Подходит только образ приложения до 1920 КиБ с SHA-256. Проверка целостности не устанавливает автора файла. Не загружайте чужие сборки, если не доверяете источнику.",13,MUTED),8);
-            add(c,label("Во время отправки оставьте приложение открытым и не выключайте питание платы. После перезапуска при необходимости снова выберите сеть ESP32.",13,MUTED),7);
+            add(c,button(Lang.t("Установить на ESP32-S3","Install on ESP32-S3"),ACCENT,this::confirmImage),8);
+            add(c,label(Lang.t("Подходит только образ приложения до 1920 КиБ с SHA-256. Проверка целостности не устанавливает автора файла. Не загружайте чужие сборки, если не доверяете источнику.","Only ESP32-S3 application images that fit the OTA partition are supported."),13,MUTED),8);
+            add(c,label(Lang.t("Во время отправки оставьте приложение открытым и не выключайте питание платы. После перезапуска при необходимости снова выберите сеть ESP32.","Keep the app open and power connected during upload."),13,MUTED),7);
         }
     }
     private int pings;
@@ -895,29 +902,29 @@ public final class MainActivity extends Activity {
         if(logEvents!=null)logEvents.setText(String.join("\n",events));
     }
     private void counts(){
-        if(live!=null)live.setText("Ответов "+replies+"   ·   Ошибок "+errors+"   ·   "+channel);
+        if(live!=null)live.setText(Lang.t("Ответов ","Replies ")+replies+Lang.t("   ·   Ошибок ","   · Errors ")+errors+"   ·   "+channel);
     }
     private void statsExtra(JSONObject v,long ms){
         board=v.optString("fw","—");
         otaLimit=v.optInt("ota_kib",-1);
-        diskStatus=v.has("disk")?v.optString("disk")+"  ·  "+(v.optInt("ejected")==1?"извлечён":v.optLong("blocks")==0?"носитель недоступен":(v.optLong("blocks")/2)+" КиБ")+"  ·  ошибок "+v.optInt("io_errors"):"Для сведений о диске нужна прошивка 3.2";
+        diskStatus=v.has("disk")?v.optString("disk")+"  ·  "+(v.optInt("ejected")==1?Lang.t("извлечён","ejected"):v.optLong("blocks")==0?Lang.t("носитель недоступен","drive unavailable"):(v.optLong("blocks")/2)+Lang.t(" КиБ"," KiB"))+Lang.t("  ·  ошибок ","  · errors ")+v.optInt("io_errors"):Lang.t("Для сведений о диске нужна прошивка 3.2","Connect to view drive information");
         diskStatus+="\n"+layoutInfo();
         if(storageState!=null)storageState.setText(diskStatus);
         monitor.record(v,ms,host+"/"+channel);
         String image=v.optString("image","");
-        diag="Прошивка "+board+"   ·   Раздел "+v.optString("slot","—")+"\nUSB "+(v.optBoolean("usb")?"подключён":"отключён")+"   ·   RTT "+ms+" мс\nОтчётов мыши "+v.optString("hid_sent","—")+"   ·   Ошибок "+v.optString("hid_err","—")+"\nМинимум памяти "+v.optString("min_heap","—")+" Б\nКод перезапуска "+v.optString("reset","—")+"   ·   PIN "+(v.has("pin_set")?(v.optInt("pin_set")==1?"включён":"выключен"):"—")+"\nSHA образа "+(image.isEmpty()?"—":image);
+        diag=Lang.t("Прошивка ","Firmware ")+board+Lang.t("   ·   Раздел ","   · Partition ")+v.optString("slot","—")+"\nUSB "+(v.optBoolean("usb")?Lang.t("подключён","connected"):Lang.t("отключён","offline"))+"   ·   RTT "+ms+Lang.t(" мс\nОтчётов мыши "," ms\nMouse reports ")+v.optString("hid_sent","—")+Lang.t("   ·   Ошибок ","   · Errors ")+v.optString("hid_err","—")+Lang.t("\nМинимум памяти ","\nMinimum heap ")+v.optString("min_heap","—")+Lang.t(" Б\nКод перезапуска "," B\nReset code ")+v.optString("reset","—")+"   ·   PIN "+(v.has("pin_set")?(v.optInt("pin_set")==1?Lang.t("включён","on"):Lang.t("выключен","off")):"—")+Lang.t("\nSHA образа ","\nImage SHA ")+(image.isEmpty()?"—":image);
         if(debug!=null)debug.setText(diag);
-        if(info!=null)info.setText("Плата "+board+"  ·  "+host+"\n"+layoutInfo());
+        if(info!=null)info.setText(Lang.t("Плата ","Board ")+board+"  ·  "+host+"\n"+layoutInfo());
         String pending=prefs.getString("verify:"+host,"");
         if(!busy&&!pending.isEmpty()&&channel.equals("wifi")){
             if(pending.equals(image)){
-                ota("Плата загрузила выбранный образ · версия "+board,100);
+                ota(Lang.t("Плата загрузила выбранный образ · версия ","Selected image booted · version ")+board,100);
                 prefs.edit().remove("verify:"+host).apply();
             }else if(!image.isEmpty()){
-                ota("Запущен другой образ. Версия "+board+". Проверьте раздел в отладке.",0);
+                ota(Lang.t("Запущен другой образ. Версия ","Different image running. Version ")+board+Lang.t(". Проверьте раздел в отладке.",". Check partition under Debug."),0);
                 prefs.edit().remove("verify:"+host).apply();
             }else if(selectedImage==null){
-                ota("Плата на связи · "+board+". Эта версия не сообщает SHA образа.",100);
+                ota(Lang.t("Плата на связи · ","Board online · ")+board+Lang.t(". Эта версия не сообщает SHA образа.",". Image SHA unavailable."),100);
                 prefs.edit().remove("verify:"+host).apply();
             }
         }
@@ -932,7 +939,7 @@ public final class MainActivity extends Activity {
         if(request==320){
             if(code==RESULT_OK&&data!=null){
                 startForegroundService(new Intent(this,ScreenService.class).putExtra("ip",castIP).putExtra("grant",data).putExtra("hd",prefs.getBoolean("hd",false)));
-            }else notice("Эфир отменён",false);
+            }else notice(Lang.t("Эфир отменён","Sharing cancelled"),false);
             return;
         }
         if(code!=RESULT_OK||data==null||data.getData()==null)return;
@@ -943,8 +950,8 @@ public final class MainActivity extends Activity {
             new Thread(()->{
                 try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
                     out.write(copy.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                    transfer.post(()->notice("Файл сохранён",false));
-                }catch(Exception e){transfer.post(()->notice("Ошибка сохранения",true));}
+                    transfer.post(()->notice(Lang.t("Файл сохранён","File saved"),false));
+                }catch(Exception e){transfer.post(()->notice(Lang.t("Ошибка сохранения","Save failed"),true));}
             }).start();
         }
     }
@@ -955,12 +962,12 @@ public final class MainActivity extends Activity {
     }
     private void loadImage(android.net.Uri uri){
         if(busy||reading)return;
-        reading=true;selectedImage=null;ota("Проверяю образ…",0);
+        reading=true;selectedImage=null;ota(Lang.t("Проверяю образ…","Checking image…"),0);
         new Thread(()->{
             try{
-                String name="Пульт 3.3 · встроенный";
+                String name=Lang.t("Пульт 3.3 · встроенный","Pult 3.3 · bundled");
                 if(uri!=null){
-                    name="Файл с телефона";
+                    name=Lang.t("Файл с телефона","Local file");
                     try(android.database.Cursor cursor=getContentResolver().query(uri,new String[]{"_display_name"},null,null,null)){
                         if(cursor!=null&&cursor.moveToFirst())name=cursor.getString(0);
                     }
@@ -969,38 +976,38 @@ public final class MainActivity extends Activity {
                 String title=name;
                 transfer.post(()->{
                     reading=false;selectedName=title;selectedImage=file;
-                    ota(title+"\n"+file.bytes.length+" Б · ESP32-S3\nSHA-256 файла\n"+file.hash,0);
+                    ota(title+"\n"+file.bytes.length+Lang.t(" Б · ESP32-S3\nSHA-256 файла\n"," B · ESP32-S3\nFile SHA-256\n")+file.hash,0);
                 });
-            }catch(Exception e){transfer.post(()->{reading=false;ota("Файл отклонён · "+e.getMessage(),0);});}
+            }catch(Exception e){transfer.post(()->{reading=false;ota(Lang.t("Файл отклонён · ","File rejected · ")+e.getMessage(),0);});}
         }).start();
     }
     private void confirmImage(){
         if(busy||reading)return;
-        if(otaLimit==0){notice("STORAGE обновляется только по USB",true);return;}
-        if(otaLimit>0 && selectedImage!=null && selectedImage.bytes.length>otaLimit*1024){notice("Файл больше раздела OTA",true);return;}
-        if(ScreenService.running){notice("Остановите эфир перед обновлением",true);return;}
-        if(selectedImage==null){notice("Сначала выберите прошивку",true);return;}
-        if(!ready||!(link instanceof WifiLink)||((WifiLink)link).network==null){notice("Нужно подключение к плате по Wi-Fi",true);return;}
+        if(otaLimit==0){notice(Lang.t("STORAGE обновляется только по USB","STORAGE requires USB update"),true);return;}
+        if(otaLimit>0 && selectedImage!=null && selectedImage.bytes.length>otaLimit*1024){notice(Lang.t("Файл больше раздела OTA","Image exceeds OTA partition"),true);return;}
+        if(ScreenService.running){notice(Lang.t("Остановите эфир перед обновлением","Stop sharing before update"),true);return;}
+        if(selectedImage==null){notice(Lang.t("Сначала выберите прошивку","Select firmware first"),true);return;}
+        if(!ready||!(link instanceof WifiLink)||((WifiLink)link).network==null){notice(Lang.t("Нужно подключение к плате по Wi-Fi","Connect via board Wi-Fi"),true);return;}
         if(!pin.matches("[0-9]{8}")||!((WifiLink)link).authorized){
-            notice("Установите PIN через USB и подключитесь с ним в разделе Связь",true);return;
+            notice(Lang.t("Установите PIN через USB и подключитесь с ним в разделе Связь","Set PIN via USB and reconnect"),true);return;
         }
         Firmware file=selectedImage;
         WifiLink connection=(WifiLink)link;
-        new AlertDialog.Builder(this).setTitle("Обновить "+host+"?")
-            .setMessage(selectedName+"\nТекущая версия "+board+"\n\nСначала безопасно извлеките USB-диск. Зажмите BOOT перед нажатием «Отправить». Отпустите при появлении прогресса. Не нажимайте RESET. Своя прошивка может отключить пульт и OTA.")
-            .setNegativeButton("Отмена",null).setPositiveButton("Отправить",(d,w)->{
+        new AlertDialog.Builder(this).setTitle(Lang.t("Обновить ","Update ")+host+"?")
+            .setMessage(selectedName+Lang.t("\nТекущая версия ","\nCurrent version ")+board+Lang.t("\n\nСначала безопасно извлеките USB-диск. Зажмите BOOT перед нажатием «Отправить». Отпустите при появлении прогресса. Не нажимайте RESET. Своя прошивка может отключить пульт и OTA.","\n\nSafely eject the USB drive first. Hold BOOT before tapping Send. Release when progress starts. Do not press RESET. Custom firmware may disable remote control and OTA."))
+            .setNegativeButton(Lang.t("Отмена","Cancel"),null).setPositiveButton(Lang.t("Отправить","Send"),(d,w)->{
                 if(link==connection && ready&&!busy)flash(file,connection.network);
-                else notice("Соединение изменилось",true);
+                else notice(Lang.t("Соединение изменилось","Connection changed"),true);
             }).show();
     }
     private void flash(Firmware file,android.net.Network net){
         busy=true;
         String target=host,secret=pin;
-        disconnect();updateStatus("Идёт обновление",false);
-        ota("Проверяю OTA · держите BOOT",0);
+        disconnect();updateStatus(Lang.t("Идёт обновление","Update in progress"),false);
+        ota(Lang.t("Проверяю OTA · держите BOOT","Checking OTA · hold BOOT"),0);
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         android.app.ProgressDialog dialog=new android.app.ProgressDialog(this);
-        dialog.setTitle("Запись прошивки");dialog.setMessage("Держите BOOT до начала передачи");
+        dialog.setTitle(Lang.t("Запись прошивки","Writing firmware"));dialog.setMessage(Lang.t("Держите BOOT до начала передачи","Hold BOOT until transfer starts"));
         dialog.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);
         dialog.setCancelable(false);dialog.show();
         new Thread(()->{
@@ -1008,13 +1015,13 @@ public final class MainActivity extends Activity {
             try{
                 java.net.URL endpoint=new java.net.URL("http",target,80,"/ota");
                 file.upload(()->(java.net.HttpURLConnection)net.openConnection(endpoint,java.net.Proxy.NO_PROXY),secret,n->transfer.post(()->{
-                    String line=n==100?"Ожидаю подтверждения платы":"Передача · "+n+" %";
-                    dialog.setMessage(n>0?"Отпустите BOOT. Не отключайте питание.":"Держите BOOT");
+                    String line=n==100?Lang.t("Ожидаю подтверждения платы","Waiting for confirmation"):Lang.t("Передача · ","Transfer · ")+n+" %";
+                    dialog.setMessage(n>0?Lang.t("Отпустите BOOT. Не отключайте питание.","Release BOOT. Keep power connected."):Lang.t("Держите BOOT","Hold BOOT"));
                     dialog.setProgress(n);ota(line,n);
                 }));
-                ok=true;message="Запись подтверждена. Жду перезапуска и проверки образа…";
+                ok=true;message=Lang.t("Запись подтверждена. Жду перезапуска и проверки образа…","Write confirmed. Waiting for restart and verification.");
                 prefs.edit().putString("verify:"+target,file.image).commit();
-            }catch(Exception e){message="Запись не подтверждена · "+e.getMessage()+". Проверьте версию перед повтором.";}
+            }catch(Exception e){message=Lang.t("Запись не подтверждена · ","Write unconfirmed · ")+e.getMessage()+Lang.t(". Проверьте версию перед повтором.",". Check version before retrying.");}
             boolean success=ok;String done=message;
             transfer.post(()->{
                 busy=false;if(isDestroyed())return;
@@ -1026,63 +1033,107 @@ public final class MainActivity extends Activity {
         },"Pult-OTA").start();
     }
 
+    private boolean checking;
+    private static final String REPO="fanxcz/esp32s3superminipult";
+    private void checkUpdate(boolean manual){
+        if(checking || (!manual && (!prefs.getBoolean("autoUpdate",true) ||
+            System.currentTimeMillis()-prefs.getLong("checkedAt",0)<86400000L)))return;
+        android.net.ConnectivityManager cm=getSystemService(android.net.ConnectivityManager.class);
+        android.net.NetworkCapabilities caps=cm.getNetworkCapabilities(cm.getActiveNetwork());
+        if(!manual && (caps==null || !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)))return;
+        checking=true;
+        new Thread(()->{
+            javax.net.ssl.HttpsURLConnection c=null;
+            int code=0;
+            try{
+                c=(javax.net.ssl.HttpsURLConnection)new java.net.URL("https://raw.githubusercontent.com/"+REPO+"/main/updates.json").openConnection();
+                c.setConnectTimeout(5000);c.setReadTimeout(5000);c.setInstanceFollowRedirects(false);
+                try(java.io.InputStream in=c.getInputStream()){
+                    byte[] data=new byte[4096];int n=0,r;
+                    while(n<data.length && (r=in.read(data,n,data.length-n))>0)n+=r;
+                    if(n<data.length)code=new org.json.JSONObject(new String(data,0,n,"UTF-8")).getInt("versionCode");
+                }
+            }catch(Exception ignored){}finally{if(c!=null)c.disconnect();}
+            final int remote=code;
+            runOnUiThread(()->{
+                checking=false;
+                if(!active||isDestroyed()||isFinishing())return;
+                if(remote>0)prefs.edit().putLong("checkedAt",System.currentTimeMillis()).apply();
+                if(remote>installedVersion()){
+                    new android.app.AlertDialog.Builder(this).setTitle(Lang.t("Есть обновление Пульта","Pult update available"))
+                        .setNegativeButton(android.R.string.cancel,null)
+                        .setPositiveButton("GitHub",(d,w)->{
+                            try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/"+REPO+"#readme")));}
+                            catch(android.content.ActivityNotFoundException e){notice(Lang.t("Нет браузера","No browser"),true);}
+                        }).show();
+                }else if(manual)android.widget.Toast.makeText(this,remote>0?Lang.t("Установлена последняя версия","Up to date"):Lang.t("GitHub недоступен. Проверьте интернет","Cannot reach GitHub. Check internet access"),1).show();
+            });
+        },"update-check").start();
+    }
+    private int installedVersion(){
+        try{return getPackageManager().getPackageInfo(getPackageName(),0).versionCode;}
+        catch(android.content.pm.PackageManager.NameNotFoundException e){return Integer.MAX_VALUE;}
+    }
     private void device() {
         toolsPanel();if(panel!=0)return;
-        LinearLayout theme=section("Оформление");
+        LinearLayout updates=section("Pult 3.5 · GitHub");
+        add(updates,button(Lang.t("Проверить обновления","Check for updates"),ACCENT,()->checkUpdate(true)),3);
+        setting(updates,Lang.t("Проверять раз в день","Check daily"),"autoUpdate",true,v->{});
+        LinearLayout theme=section(Lang.t("Оформление","Appearance"));
         LinearLayout colors=row();
-        String[] tones={"Мята","Небо","Персик","Система"};
+        String[] tones={Lang.t("Мята","Mint"),Lang.t("Небо","Sky"),Lang.t("Персик","Peach"),Lang.t("Система","System")};
         for(int i=0;i<(Build.VERSION.SDK_INT>=31?4:3);i++){
             int t=i;weighted(colors,button(tones[i],ACCENT,()->{prefs.edit().putInt("tone",t).apply();recreate();}));
         }add(theme,colors,4);
         setting(theme,"AMOLED","black",false,v->recreate());
-        LinearLayout security=section("Доступ по Wi-Fi");
-        EditText code=input("PIN из 8 цифр, если задан",pin,InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        LinearLayout security=section(Lang.t("Доступ по Wi-Fi","Wi-Fi access"));
+        EditText code=input(Lang.t("PIN из 8 цифр, если задан","8-digit PIN if configured"),pin,InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         add(security,code,4);
-        add(security,button("Применить PIN и подключиться",ACCENT,()->{
+        add(security,button(Lang.t("Применить PIN и подключиться","Apply PIN and connect"),ACCENT,()->{
             String entered=code.getText().toString().trim();
-            if(!entered.isEmpty()&&!entered.matches("[0-9]{8}")){notice("PIN состоит из восьми цифр",true);return;}
+            if(!entered.isEmpty()&&!entered.matches("[0-9]{8}")){notice(Lang.t("PIN состоит из восьми цифр","Enter eight digits"),true);return;}
             pin=entered;desired=true;mode="wifi";prefs.edit().putString("mode",mode).apply();connect("wifi");
         }),4);
-        add(security,label("PIN задаётся через Set-PIN.bat и хранится в приложении до закрытия приложения или смены темы. Веб-пульт и OTA доступны по адресу http://"+host+"/",13,MUTED),6);
-        LinearLayout connection = section("Подключение");
-        add(connection, label("Wi-Fi: подключите телефон к ESP32-HID-AP в настройках. Заводской пароль — 12345678. Если Android спросит, оставаться ли в сети без интернета, выберите «Да».", 13, MUTED), 0);
-        add(connection, button("Открыть настройки Wi-Fi", TEXT,
+        add(security,label(Lang.t("PIN задаётся через Set-PIN.bat и хранится в приложении до закрытия приложения или смены темы. Веб-пульт и OTA доступны по адресу http://","Set PIN via Set-PIN.bat. Keep it private.")+host+"/",13,MUTED),6);
+        LinearLayout connection = section(Lang.t("Подключение","Connection"));
+        add(connection, label(Lang.t("Wi-Fi: подключите телефон к ESP32-HID-AP в настройках. Заводской пароль — 12345678. Если Android спросит, оставаться ли в сети без интернета, выберите «Да».","Join ESP32-HID-AP in Wi-Fi settings. Default password 12345678. Stay connected without internet."), 13, MUTED), 0);
+        add(connection, button(Lang.t("Открыть настройки Wi-Fi","Wi-Fi settings"), TEXT,
                 () -> startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS))), 7);
-        EditText address = input("Адрес платы", host, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        EditText portField = input("Порт", "" + port, InputType.TYPE_CLASS_NUMBER);
-        address.setContentDescription("Адрес платы");
-        portField.setContentDescription("Порт WebSocket");
+        EditText address = input(Lang.t("Адрес платы","Board address"), host, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        EditText portField = input(Lang.t("Порт","Port"), "" + port, InputType.TYPE_CLASS_NUMBER);
+        address.setContentDescription(Lang.t("Адрес платы","Board address"));
+        portField.setContentDescription(Lang.t("Порт WebSocket","WebSocket port"));
         LinearLayout endpoints = row();
         endpoints.addView(address, new LinearLayout.LayoutParams(0, -2, 2.5f));
         endpoints.addView(portField, new LinearLayout.LayoutParams(0, -2, 1));
         add(connection, endpoints, 8);
-        add(connection, button("Подставить адрес по умолчанию", TEXT, () -> {
+        add(connection, button(Lang.t("Подставить адрес по умолчанию","Default address"), TEXT, () -> {
             address.setText(DEFAULT_HOST);
             portField.setText(String.valueOf(DEFAULT_PORT));
         }), 5);
         LinearLayout modes = row();
-        weighted(modes, button("Авто", mode.equals("auto") ? ACCENT : TEXT,
+        weighted(modes, button(Lang.t("Авто","Auto"), mode.equals("auto") ? ACCENT : TEXT,
                 () -> choose("auto", address, portField)));
         weighted(modes, button("Wi-Fi", mode.equals("wifi") ? ACCENT : TEXT,
                 () -> choose("wifi", address, portField)));
         weighted(modes, button("Bluetooth", mode.equals("ble") ? ACCENT : TEXT,
                 () -> choose("ble", address, portField)));
         add(connection, modes, 5);
-        add(connection, button("Отключить", TEXT, () -> {
+        add(connection, button(Lang.t("Отключить","Disconnect"), TEXT, () -> {
             desired = false;
             disconnect();
-            updateStatus("Отключено", false);
+            updateStatus(Lang.t("Отключено","Disconnected"), false);
         }), 5);
-        add(connection, label("В режиме «Авто» приложение пробует Bluetooth после ошибки Wi-Fi, если разрешение уже выдано.", 13, MUTED), 8);
+        add(connection, label(Lang.t("В режиме «Авто» приложение пробует Bluetooth после ошибки Wi-Fi, если разрешение уже выдано.","Auto tries Bluetooth if Wi-Fi fails."), 13, MUTED), 8);
 
-        LinearLayout profiles = section("Профили");
+        LinearLayout profiles = section(Lang.t("Профили","Profiles"));
         SharedPreferences store = getSharedPreferences("profiles", MODE_PRIVATE);
         for (int i = 0; i < 8; i++) {
             String key = "p" + i;
             String raw = store.getString(key, "");
             if (raw.isEmpty()) continue;
             String[] parts = raw.split("=", 3);
-            String name = parts.length >= 2 ? parts[0] : "Плата";
+            String name = parts.length >= 2 ? parts[0] : Lang.t("Плата","Board");
             String ip = parts.length >= 2 ? parts[1] : parts[0];
             String storedPort = parts.length >= 3 ? parts[2] : "" + DEFAULT_PORT;
             Button saved = button(name + " · " + ip, TEXT, () -> {
@@ -1090,63 +1141,63 @@ public final class MainActivity extends Activity {
                 portField.setText(storedPort);
                 choose("wifi", address, portField);
             });
-            saved.setOnLongClickListener(v -> confirmDelete("Удалить профиль?", () -> {
+            saved.setOnLongClickListener(v -> confirmDelete(Lang.t("Удалить профиль?","Delete profile?"), () -> {
                 store.edit().remove(key).apply();
                 render();
             }));
             add(profiles, saved, 4);
         }
-        add(profiles, button("Сохранить адрес как профиль", TEXT, () -> {
+        add(profiles, button(Lang.t("Сохранить адрес как профиль","Save address as profile"), TEXT, () -> {
             String ip = address.getText().toString().trim();
             int number = parsePort(portField.getText().toString());
             if (!validAddress(ip) || number < 1) {
-                notice("Проверьте адрес и порт платы", true);
+                notice(Lang.t("Проверьте адрес и порт платы","Check board address and port"), true);
                 return;
             }
             int slot = 0;
             while (slot < 8 && store.contains("p" + slot)) slot++;
             if (slot == 8) {
-                notice("Все слоты заняты. Удерживайте профиль для удаления.", true);
+                notice(Lang.t("Все слоты заняты. Удерживайте профиль для удаления.","All slots full. Hold a profile to delete it."), true);
                 return;
             }
             String key = "p" + slot;
-            EditText name = input("Название профиля", ip, InputType.TYPE_CLASS_TEXT);
-            new AlertDialog.Builder(this).setTitle("Сохранить профиль").setView(name)
-                    .setPositiveButton("Сохранить", (dialog, which) -> {
+            EditText name = input(Lang.t("Название профиля","Profile name"), ip, InputType.TYPE_CLASS_TEXT);
+            new AlertDialog.Builder(this).setTitle(Lang.t("Сохранить профиль","Save profile")).setView(name)
+                    .setPositiveButton(Lang.t("Сохранить","Save"), (dialog, which) -> {
                         String value = name.getText().toString().trim().replace('=', ' ');
                         store.edit().putString(key, value + "=" + ip + "=" + number).apply();
                         render();
-                    }).setNegativeButton("Отмена", null).show();
+                    }).setNegativeButton(Lang.t("Отмена","Cancel"), null).show();
         }), 5);
 
-        LinearLayout telemetryCard = section("Показатели платы");
+        LinearLayout telemetryCard = section(Lang.t("Показатели платы","Board metrics"));
         statsView = label(latestStats, 14, TEXT);
         telemetryCard.addView(statsView);
-        keys(telemetryCard, new String[]{"Обновить", "Проверить связь"}, new String[]{"stats", "ping"});
+        keys(telemetryCard, new String[]{Lang.t("Обновить","Refresh"), Lang.t("Проверить связь","Test connection")}, new String[]{"stats", "ping"});
 
-        LinearLayout test = section("Проверка мыши");
-        add(test, label("Стрелки по очереди проверяют горизонталь и вертикаль на ПК.", 13, MUTED), 0);
+        LinearLayout test = section(Lang.t("Проверка мыши","Mouse test"));
+        add(test, label(Lang.t("Стрелки по очереди проверяют горизонталь и вертикаль на ПК.","Use arrows to check horizontal and vertical movement."), 13, MUTED), 0);
         keys(test, new String[]{"←", "↑", "↓", "→"},
                 new String[]{"move -40 0", "move 0 -40", "move 0 40", "move 40 0"});
-        keys(test, new String[]{"Левый клик", "Правый клик", "Колесо"},
+        keys(test, new String[]{Lang.t("Левый клик","Left click"), Lang.t("Правый клик","Right click"), Lang.t("Колесо","Wheel")},
                 new String[]{"click l", "click r", "scroll 3"});
-        add(test, button("Проверить USB-отчёты", TEXT, () -> run("mouse_diag")), 6);
+        add(test, button(Lang.t("Проверить USB-отчёты","Check USB reports"), TEXT, () -> run("mouse_diag")), 6);
 
-        LinearLayout console = section("Команды и журнал");
-        EditText line = input("Например: status", "", InputType.TYPE_CLASS_TEXT);
+        LinearLayout console = section(Lang.t("Команды и журнал","Commands and log"));
+        EditText line = input(Lang.t("Например: status","Example · status"), "", InputType.TYPE_CLASS_TEXT);
         line.setSingleLine(true);
         console.addView(line);
-        add(console, button("Выполнить", ACCENT, () -> run(line.getText().toString())), 5);
+        add(console, button(Lang.t("Выполнить","Run"), ACCENT, () -> run(line.getText().toString())), 5);
         journalView = label(journalText(), 12, MUTED);
         journalView.setTypeface(Typeface.MONOSPACE);
         journalView.setTextIsSelectable(true);
         add(console, journalView, 8);
         LinearLayout logActions = row();
-        weighted(logActions, button("Копировать", TEXT, () -> {
+        weighted(logActions, button(Lang.t("Копировать","Copy"), TEXT, () -> {
             ClipboardManager clipboard = getSystemService(ClipboardManager.class);
             if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("ESP32", journalText()));
         }));
-        weighted(logActions, button("Очистить", TEXT, () -> {
+        weighted(logActions, button(Lang.t("Очистить","Clear"), TEXT, () -> {
             journal.clear();
             journalView.setText(journalText());
         }));
@@ -1157,7 +1208,7 @@ public final class MainActivity extends Activity {
         String ip = address.getText().toString().trim();
         int number = parsePort(portField.getText().toString());
         if (!selected.equals("ble") && (!validAddress(ip) || number < 1)) {
-            notice("Укажите IPv4 или имя платы и порт от 1 до 65535", true);
+            notice(Lang.t("Укажите IPv4 или имя платы и порт от 1 до 65535","Enter IPv4 or hostname and port 1–65535"), true);
             return;
         }
         if (!selected.equals("ble")) {
@@ -1171,7 +1222,7 @@ public final class MainActivity extends Activity {
         render();
         if (mode.equals("ble") && !bleAllowed()) {
             disconnect();
-            updateStatus("Разрешите поиск Bluetooth-устройств", false);
+            updateStatus(Lang.t("Разрешите поиск Bluetooth-устройств","Allow Bluetooth discovery"), false);
             requestPermissions(blePermissions(), 41);
         } else {
             connect(mode.equals("ble") ? "ble" : "wifi");
@@ -1212,8 +1263,8 @@ public final class MainActivity extends Activity {
             if (active && desired) connect("ble");
         } else {
             desired = false;
-            updateStatus("Bluetooth · доступ запрещён", false);
-            notice("Управление разрешениями доступно в настройках Android.", true);
+            updateStatus(Lang.t("Bluetooth · доступ запрещён","Bluetooth access denied"), false);
+            notice(Lang.t("Управление разрешениями доступно в настройках Android.","Manage permissions in Android settings"), true);
         }
     }
 
@@ -1221,9 +1272,9 @@ public final class MainActivity extends Activity {
         disconnect();
         if (!active || !desired || busy) return;
         channel = type;
-        updateStatus(type.equals("ble") ? "Bluetooth · подключение" : "Wi-Fi · подключение", false);
+        updateStatus(type.equals("ble") ? Lang.t("Bluetooth · подключение","Bluetooth · connecting") : Lang.t("Wi-Fi · подключение","Wi-Fi · connecting"), false);
         if (type.equals("ble") && !bleAllowed()) {
-            updateStatus("Bluetooth · откройте «Плата» и разрешите поиск", false);
+            updateStatus(Lang.t("Bluetooth · откройте «Плата» и разрешите поиск","Allow Bluetooth under Board"), false);
             return;
         }
         int session = generation;
@@ -1241,8 +1292,8 @@ public final class MainActivity extends Activity {
                     } else if (ended) {
                         ui.removeCallbacksAndMessages(playback);
                         ui.removeCallbacks(telemetry);
-                        setStats("Связь прервана. Последние ответы доступны в журнале.");
-                        if (message.contains("прошивка") || message.contains("PIN")) return;
+                        setStats(Lang.t("Связь прервана. Последние ответы доступны в журнале.","Disconnected. Recent replies are in the log."));
+                        if (message.contains(Lang.t("прошивка","firmware")) || message.contains("PIN")) return;
                         if (mode.equals("auto") && type.equals("wifi") && bleAllowed()) {
                             ui.postDelayed(() -> {
                                 if (session == generation) connect("ble");
@@ -1285,8 +1336,8 @@ public final class MainActivity extends Activity {
             pings=0;padAccepted=0;ui.removeCallbacksAndMessages(padTest);ui.removeCallbacks(repeatGame);
             axes=new int[4];buttons=0;previousCombo="";
         }
-        if(padAck!=null)padAck.setText(available?"Плата подключена":"Нет связи с платой");
-        event(available?"Подключено · "+channel:"Нет связи · "+channel);
+        if(padAck!=null)padAck.setText(available?Lang.t("Плата подключена","Board connected"):Lang.t("Нет связи с платой","Board offline"));
+        event(available?Lang.t("Подключено · ","Connected · ")+channel:Lang.t("Нет связи · ","Offline · ")+channel);
         if(!available)otaLimit=-1;
         phase = detail;
         ready = available;
@@ -1294,7 +1345,7 @@ public final class MainActivity extends Activity {
             leftHeld = holdPending = false;
             updateHoldButton();
         }
-        status.setText(available ? "●  Плата на связи" : "○  Плата не подключена");
+        status.setText(available ? Lang.t("●  Плата на связи","●  Board online") : Lang.t("○  Плата не подключена","○  Board offline"));
         status.setTextColor(available ? ACCENT : MUTED);
         statusDetail.setText(detail);
     }
@@ -1312,7 +1363,7 @@ public final class MainActivity extends Activity {
         if (!ready || link == null) {
             if (report || (command.isMotion() && !motionHint)) {
                 motionHint = command.isMotion();
-                notice("Подключите ESP32 в разделе «Плата».", true);
+                notice(Lang.t("Подключите ESP32 в разделе «Плата».","Connect ESP32 under Board."), true);
             }
             return false;
         }
@@ -1328,14 +1379,14 @@ public final class MainActivity extends Activity {
             ui.postDelayed(clearHold, 12000);
         }
         if (report && !command.isMotion()) {
-            appendJournal("› " + command.name + " · " + command.args.length + " арг.");
+            appendJournal("› " + command.name + " · " + command.args.length + Lang.t(" арг."," args"));
             if (recording != null && isRecordable(command) && recording.length() < 100) {
                 long time = SystemClock.uptimeMillis();
                 long delay = lastRecorded == 0 ? 0 : Math.min(time - lastRecorded, 2000);
                 lastRecorded = time;
                 try {
                     recording.put(command.json(0).put("delay", delay));
-                    if (recording.length() == 100) notice("Достигнут предел записи · 100 шагов", false);
+                    if (recording.length() == 100) notice(Lang.t("Достигнут предел записи · 100 шагов","Recording limit · 100 steps"), false);
                 } catch (JSONException ignored) { }
             }
         }
@@ -1354,35 +1405,35 @@ public final class MainActivity extends Activity {
         String reply = raw.trim();
         replies++;
         if(reply.startsWith("err")||reply.startsWith("usage")||reply.startsWith("unknown")||reply.isEmpty()){
-            errors++;event(command.name+" · ошибка ответа · "+duration+" мс");
+            errors++;event(command.name+Lang.t(" · ошибка ответа · "," · reply error · ")+duration+Lang.t(" мс"," ms"));
         }
         if(!command.isMotion()||replies%20==0)counts();
         if(command.name.equals("ping")&&pings>0){
             totalPing+=duration;worst=Math.max(worst,duration);
             if(--pings>0)send(new Command("ping"),false);
-            else event("10 запросов · среднее "+totalPing/10.0+" мс · максимум "+worst+" мс");
+            else event(Lang.t("10 запросов · среднее ","10 requests · mean ")+totalPing/10.0+Lang.t(" мс · максимум "," ms · max ")+worst+Lang.t(" мс"," ms"));
             return;
         }
         if(command.name.equals("mouse_diag") && reply.startsWith("USB="))event(reply);
         if(SystemClock.uptimeMillis()-lastRtt>500){
-            lastRtt=SystemClock.uptimeMillis();statusDetail.setText(phase+"  ·  RTT "+duration+" мс");
+            lastRtt=SystemClock.uptimeMillis();statusDetail.setText(phase+"  ·  RTT "+duration+Lang.t(" мс"," ms"));
         }
         if(command.name.equals("game")||(padAck!=null&&keyboardPad&&command.name.equals("press"))){
             if(reply.equals("ok"))padAccepted++;
-            if(padAck!=null)padAck.setText(reply.equals("ok")?"Ответов OK: "+padAccepted+"  ·  "+duration+" мс":"Ошибка платы · "+reply);
-            if(!reply.equals("ok"))notice("Геймпад · "+reply,true);
+            if(padAck!=null)padAck.setText(reply.equals("ok")?Lang.t("Ответов OK: ","OK replies ")+padAccepted+"  ·  "+duration+Lang.t(" мс"," ms"):Lang.t("Ошибка платы · ","Board error · ")+reply);
+            if(!reply.equals("ok"))notice(Lang.t("Геймпад · ","Gamepad · ")+reply,true);
             return;
         }
         if(command.name.equals("pan")){
-            if(!reply.equals("ok")&&!feedback.isShown())notice("Нужна прошивка 3.0 и USB · "+reply,true);
+            if(!reply.equals("ok")&&!feedback.isShown())notice(Lang.t("Нужна прошивка 3.0 и USB · ","Requires firmware 3.0 and USB · ")+reply,true);
             return;
         }
         if (reply.equals("err: usb host") || reply.equals("err: usb mouse report")) {
             if (holdPending && (command.name.equals("down") || command.name.equals("up"))) clearHold.run();
             if (!command.isMotion() || !feedback.isShown()) {
                 notice(reply.equals("err: usb host")
-                        ? "Плата не видит USB-подключение к ПК."
-                        : "ПК не подтвердил USB-отчёт мыши. Проверьте «Плата → Проверить USB-отчёты».", true);
+                        ? Lang.t("Плата не видит USB-подключение к ПК.","Board cannot detect USB host.")
+                        : Lang.t("ПК не подтвердил USB-отчёт мыши. Проверьте «Плата → Проверить USB-отчёты».","No USB mouse acknowledgement. Check the cable."), true);
             }
             return;
         }
@@ -1391,7 +1442,7 @@ public final class MainActivity extends Activity {
             return;
         }
         if (command.name.equals("ping")) {
-            statusDetail.setText(phase + "  ·  " + duration + " мс");
+            statusDetail.setText(phase + "  ·  " + duration + Lang.t(" мс"," ms"));
             return;
         }
         if (command.name.equals("stats")) {
@@ -1401,19 +1452,19 @@ public final class MainActivity extends Activity {
                 long seconds = values.getLong("uptime_ms") / 1000;
                 String temperature = values.optString("temp_c", "—");
                 setStats(String.format(Locale.getDefault(),
-                        "Время работы   %d мин %02d с\nПамять   %s байт\nТемпература   %s °C\n"
-                        + "Канал Wi-Fi   %s     RSSI   %s\nКлиенты   %s     Станции   %s\nIP платы   %s\nПрошивка   %s     USB   %s",
+                        Lang.t("Время работы   %d мин %02d с\nПамять   %s байт\nТемпература   %s °C\n","Uptime   %d min %02d s\nHeap   %s bytes\nTemperature   %s °C\n")
+                        + Lang.t("Канал Wi-Fi   %s     RSSI   %s\nКлиенты   %s     Станции   %s\nIP платы   %s\nПрошивка   %s     USB   %s","Wi-Fi channel   %s     RSSI   %s\nClients   %s     Stations   %s\nBoard IP   %s\nFirmware   %s     USB   %s"),
                         seconds / 60, seconds % 60, values.optString("free_heap", "—"), temperature,
                         values.optString("channel", "—"), values.optString("rssi", "—"),
                         values.optString("clients", "—"), values.optString("stations", "—"), values.optString("ip", "—"), values.optString("fw", "—"),
-                        values.has("usb") ? (values.optBoolean("usb") ? "подключён" : "отключён") : "—")
-                        +"\nПакетов движения "+values.optString("frames","—")+" · пропуски "+values.optString("gaps","—"));
+                        values.has("usb") ? (values.optBoolean("usb") ? Lang.t("подключён","connected") : Lang.t("отключён","offline")) : "—")
+                        +Lang.t("\nПакетов движения ","\nMotion packets ")+values.optString("frames","—")+Lang.t(" · пропуски "," · lost ")+values.optString("gaps","—"));
             } catch (JSONException error) {
                 String hint = channel.equals("ble")
-                        ? "Ответ статистики неполный или не поддерживается. Проверьте через Wi-Fi."
-                        : "Плата вернула некорректную статистику. См. журнал.";
+                        ? Lang.t("Ответ статистики неполный или не поддерживается. Проверьте через Wi-Fi.","Unsupported or incomplete statistics")
+                        : Lang.t("Плата вернула некорректную статистику. См. журнал.","Invalid board statistics");
                 setStats(hint);
-                errors++;event("Неполная статистика · "+channel);appendJournal("‹ stats: " + reply);
+                errors++;event(Lang.t("Неполная статистика · ","Incomplete statistics · ")+channel);appendJournal("‹ stats: " + reply);
             }
             return;
         }
@@ -1430,13 +1481,13 @@ public final class MainActivity extends Activity {
         }
         if (command.name.equals("panic")) clearHold.run();
         boolean error = reply.isEmpty() || reply.startsWith("unknown") || reply.startsWith("usage") || reply.startsWith("err");
-        appendJournal("‹ " + (reply.isEmpty() ? "пустой ответ" : reply));
-        if (error) notice(reply.isEmpty() ? "Плата вернула пустой ответ" : reply, true);
+        appendJournal("‹ " + (reply.isEmpty() ? Lang.t("пустой ответ","Empty reply") : reply));
+        if (error) notice(reply.isEmpty() ? Lang.t("Плата вернула пустой ответ","Board returned an empty reply") : reply, true);
         else if (!ok) notice(reply, false);
-        else if (command.name.equals("type")) notice("Плата приняла текст", false);
-        else if (command.name.equals("panic")) notice("Плата отпустила клавиши и кнопки", false);
+        else if (command.name.equals("type")) notice(Lang.t("Плата приняла текст","Text accepted"), false);
+        else if (command.name.equals("panic")) notice(Lang.t("Плата отпустила клавиши и кнопки","Keys and buttons released"), false);
         else if (!command.name.equals("down") && !command.name.equals("up")) {
-            notice("Плата подтвердила команду", false);
+            notice(Lang.t("Плата подтвердила команду","Command acknowledged"), false);
         }
     }
 
@@ -1457,7 +1508,7 @@ public final class MainActivity extends Activity {
     }
 
     private String journalText() {
-        return journal.isEmpty() ? "Ответы платы появятся здесь." : String.join("\n", journal);
+        return journal.isEmpty() ? Lang.t("Ответы платы появятся здесь.","Board replies appear here.") : String.join("\n", journal);
     }
 
     private void notice(String message, boolean error) {
@@ -1471,8 +1522,8 @@ public final class MainActivity extends Activity {
     private final Runnable hideNotice = () -> feedback.setVisibility(View.GONE);
 
     private boolean confirmDelete(String title, Runnable remove) {
-        new AlertDialog.Builder(this).setTitle(title).setPositiveButton("Удалить", (dialog, which) -> remove.run())
-                .setNegativeButton("Отмена", null).show();
+        new AlertDialog.Builder(this).setTitle(title).setPositiveButton(Lang.t("Удалить","Delete"), (dialog, which) -> remove.run())
+                .setNegativeButton(Lang.t("Отмена","Cancel"), null).show();
         return true;
     }
 

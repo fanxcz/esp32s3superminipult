@@ -1,0 +1,40 @@
+name: Pult Android
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y mtools
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0"
+      - run: bash tests/run.sh
+      - run: bash ci/android.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-android
+          path: dist/unsigned.apk
+  release:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.repository == 'fanxcz/esp32s3superminipult'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v3.5 >/dev/null 2>&1; then exit 0; fi
+          gh release create v3.5 --target "$GITHUB_SHA" --title "Pult 3.5 · ESP32-S3" --notes-file ci/release.md artifacts/Pult-ESP32-v3.5.apk artifacts/PULT-3.3-Direct.zip SHA256SUMS
