@@ -15,7 +15,8 @@ class RepositoryChecks(unittest.TestCase):
         source = (ROOT / "espidf/src/net.c").read_text(encoding="utf-8")
         restart = source.split("void net_apply_saved(void)\n{", 1)[1].split("\n}", 1)[0]
         self.assertIn("esp_wifi_set_config(WIFI_IF_AP", restart)
-        self.assertNotIn("start_ap()", restart)
+        executable_lines = [line.split("//", 1)[0] for line in restart.splitlines()]
+        self.assertNotIn("start_ap()", "\n".join(executable_lines))
 
     def test_embedded_npp_policy_matches_generated_c(self):
         policy = (ROOT / "firmware/portable/policy.npp").read_text(encoding="utf-8")
