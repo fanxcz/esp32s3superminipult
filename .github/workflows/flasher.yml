@@ -21,9 +21,13 @@ jobs:
       - run: python -m unittest discover -s tests -p test_flasher.py
       - run: python -m PyInstaller --clean --onefile --name Pult-Flasher --collect-all esptool --collect-submodules serial tools/flasher/pult_flasher.py
       - if: runner.os == 'Windows'
-        run: .\dist\Pult-Flasher.exe --help
+        run: |
+          .\dist\Pult-Flasher.exe --help
+          .\dist\Pult-Flasher.exe _esptool --help
       - if: runner.os != 'Windows'
-        run: ./dist/Pult-Flasher --help
+        run: |
+          ./dist/Pult-Flasher --help
+          ./dist/Pult-Flasher _esptool --help
       - uses: actions/upload-artifact@v4
         with:
           name: Pult-Flasher-${{ runner.os }}

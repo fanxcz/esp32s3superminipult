@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from firmware_manifest import create_manifest
 
 ROOT = Path(__file__).resolve().parents[1]
 SKETCH = ROOT / "firmware" / "portable"
@@ -37,6 +38,7 @@ def main():
              "--output-dir", str(output), str(staged)],
             check=True,
         )
+    create_manifest(output, "portable", args.chip)
 
 
 if __name__ == "__main__":

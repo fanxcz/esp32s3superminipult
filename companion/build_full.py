@@ -4,6 +4,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from firmware_manifest import create_manifest
 
 ROOT = Path(__file__).resolve().parents[1]
 SKETCH = ROOT / "firmware" / "esp32_hid"
@@ -34,6 +35,7 @@ def main():
             [args.arduino_cli, "compile", "--fqbn", FQBN, "--output-dir", str(output), str(staged)],
             check=True,
         )
+    create_manifest(output, "esp32_hid", "esp32s3")
 
 
 if __name__ == "__main__":

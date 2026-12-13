@@ -112,6 +112,7 @@ def validate_manifest(path, device, restore=False):
 def write_firmware(port, manifest, directory, restore):
     device = inspect(port)
     image = validate_manifest(manifest, device, restore)
+    expected_hash = digest(image)
     print(f"Target: {device['chip']}, {device['flash_size']} bytes")
     print("Writing this image may overwrite PULT files, settings and partitions.")
     if input("Type FLASH to continue: ") != "FLASH":
@@ -124,10 +125,29 @@ def write_firmware(port, manifest, directory, restore):
     with tempfile.TemporaryDirectory(prefix="pult-flash-") as work:
         staged = Path(work) / image.name
         staged.write_bytes(image.read_bytes())
-        if digest(staged) != json.loads(manifest.read_text(encoding="utf-8"))["sha256"]:
+        if digest(staged) != expected_hash:
             raise ValueError("Image changed before write")
         output = esptool(port, "--chip", device["chip"], "write-flash", "0", str(staged))
         print(output)
+
+
+def menu():
+    print("Pult Flasher")
+    for port in ports():
+        print(f"  {port.device}: {port.description}")
+    port = input("Serial port (Enter for automatic selection): ").strip()
+    print("1. Inspect board\n2. Back up flash\n3. Flash firmware\n4. Restore backup\n0. Exit")
+    choice = input("Choose: ").strip()
+    if choice == "0":
+        return None
+    actions = {"1": "inspect", "2": "backup", "3": "flash", "4": "restore"}
+    if choice not in actions:
+        raise ValueError("Invalid choice")
+    result = ["--port", port] if port else []
+    result.append(actions[choice])
+    if choice in {"3", "4"}:
+        result.append(input("Manifest JSON path: ").strip().strip('"'))
+    return result
 
 
 def main():
@@ -143,8 +163,11 @@ def main():
         sub.add_parser(name)
     for name in ("flash", "restore"):
         sub.add_parser(name).add_argument("manifest", type=Path)
-    args = parser.parse_args()
     try:
+        arguments = menu() if len(sys.argv) == 1 else sys.argv[1:]
+        if arguments is None:
+            return
+        args = parser.parse_args(arguments)
         if args.action == "list":
             for port in ports():
                 print(f"{port.device}: {port.description}")

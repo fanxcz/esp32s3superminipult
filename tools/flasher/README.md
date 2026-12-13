@@ -28,3 +28,5 @@ SHA-256 detects corruption but is not a signature. Only use images from
 a trusted build for the exact board and flash capacity. Do not select an
 application-only OTA BIN as a merged image. The full S3 storage firmware
 still uses the existing layout-preserving USB updater.
+
+Launch the executable without arguments to open an interactive console menu. The build scripts emit firmware.json when Arduino exports a compatible merged image.
