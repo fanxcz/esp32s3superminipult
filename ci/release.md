@@ -1,18 +1,11 @@
-**Pult 4.0 · Android 8+ · ESP32-S3 SuperMini 4 MiB**
+## Bluetooth fix / Исправление Bluetooth
 
-- **Pult-Android-4.0.apk** — current Android build 41. Install over build 40. Use Input → Fix swapped EN / RU once when Hello appears as Руддщ.
-- **Pult-Input-4.0.zip** — optional Windows layout helper. Extract and run Input-4.0.bat, enable Windows sync under Input, and focus your editor. Requires standard US and Russian keyboards, Caps Lock off and F23/F24 available. Close the console to stop.
-- **Pult-Deck-4.0.html** — 42 shortcuts for music, PDF, video editing, OBS, Zoom, Windows and photos. Download and open locally on board Wi-Fi. [Browse and copy commands](https://fanxcz.github.io/esp32s3superminipult/Pult-Deck-4.0.html).
-- **Pult-Web-4.0.zip** and **Pult-Firmware-4.0-Direct.zip** — clean STORAGE installers. **Flashing erases the drive without a backup.** Firmware binary unchanged, reported version 3.3. No flashing needed for the typing fix.
+**Для работающей платы скачайте Pult-Update-BLE-4.0.1.zip.** Сохраните важные файлы и безопасно извлеките PULT. Распакуйте ZIP, запустите UPDATE-BLE.bat, зажмите BOOT, кратко нажмите RESET и отпустите BOOT. Укажите появившийся COM-порт. Программа проверяет разметку FULL или STORAGE и обновляет прошивку без форматирования диска. Полная резервная копия не создаётся.
 
-**Русский**
+Переподключите USB без BOOT, выключите и включите Bluetooth на телефоне. Установите Pult-Android-4.0.1.apk. В приложении откройте «Плата → Связь → Bluetooth». При включённом PIN BLE отключён. Без PIN управление доступно находящимся рядом клиентам. Используйте в доверенном окружении.
 
-Скачайте **Pult-Android-4.0.apk** (сборка 41). Если вместо Hello получается Руддщ, в разделе «Ввод» нажмите «Исправить EN ↔ RU один раз» и повторите ввод.
+**For existing boards use Pult-Update-BLE-4.0.1.zip.** Save important files and eject PULT. Extract and run UPDATE-BLE.bat. Hold BOOT, tap RESET and release BOOT. Choose the download port. The updater checks the partition table and preserves the FULL or STORAGE drive. It does not create a full backup.
 
-Для автосмены раскладки распакуйте **Pult-Input-4.0.zip**, запустите **Input-4.0.bat** и оставьте окно открытым. Включите автосмену в приложении и выберите поле ввода на ПК. Нужны стандартные раскладки EN (США) и RU, свободные F23/F24 и выключенный Caps Lock.
+Reconnect without BOOT, restart Bluetooth and choose Board → Connection → Bluetooth. The firmware now creates the TX notification characteristic and restarts advertising after disconnect. Android distinguishes missing RX, TX, CCCD and local subscription errors. BLE remains disabled if a PIN is set.
 
-**Pult-Deck-4.0.html** содержит семь панелей. [Каталог команд](https://fanxcz.github.io/esp32s3superminipult/Pult-Deck-4.0.html).
-
-Оба установщика STORAGE очищают накопитель без резервной копии. Версия комплекта 4.0, внутри тот же образ 3.3. Для исправления ввода перепрошивка не нужна.
-
-[Инструкция](https://github.com/fanxcz/esp32s3superminipult/blob/main/README.ru.md) · [English guide](https://github.com/fanxcz/esp32s3superminipult)
+**Pult-Web-4.0.1.zip is for clean installs only. Flashing through the web installer erases drive files. Веб-установщик очищает диск.**

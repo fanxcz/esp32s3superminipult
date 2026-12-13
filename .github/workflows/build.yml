@@ -45,12 +45,8 @@ jobs:
           sha256sum -c SHA256SUMS
           python3 ci/site.py
           zip -q dist/Pult-Input-4.0.zip Input-4.0.bat Input-4.0.ps1
-          files=(artifacts/Pult-Android-4.0.apk artifacts/Pult-Firmware-4.0-Direct.zip site/Pult-Deck-4.0.html dist/Pult-Web-4.0.zip dist/Pult-Input-4.0.zip)
-          sha256sum "${files[@]}" | sed 's@  .*/@  @' > dist/Pult-4.0-SHA256SUMS.txt
-          files+=(dist/Pult-4.0-SHA256SUMS.txt)
-          assets=$(gh release view v4.0 --json assets --jq '.assets[].name')
-          if grep -qx 'Pult-4.0-SHA256SUMS.txt' <<< "$assets"; then exit 0; fi
-          for file in "${files[@]}"; do
-            if ! grep -Fxq "$(basename "$file")" <<< "$assets"; then gh release upload v4.0 "$file"; fi
-          done
-          gh release edit v4.0 --title "Pult 4.0 · ESP32-S3 SuperMini" --notes-file ci/release.md
+          python3 installer/pack_ble.py
+          files=(dist/Pult-Update-BLE-4.0.1.zip artifacts/Pult-Android-4.0.1.apk site/Pult-Deck-4.0.html dist/Pult-Web-4.0.1.zip dist/Pult-Input-4.0.zip)
+          sha256sum "${files[@]}" | sed 's@  .*/@  @' > dist/Pult-4.0.1-SHA256SUMS.txt
+          if gh release view v4.0.1 >/dev/null 2>&1; then exit 0; fi
+          gh release create v4.0.1 --target "$GITHUB_SHA" --title "Pult 4.0.1 · Bluetooth fix" --notes-file ci/release.md "${files[@]}" dist/Pult-4.0.1-SHA256SUMS.txt

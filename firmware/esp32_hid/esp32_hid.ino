@@ -446,7 +446,7 @@ static void handleCommand(char *line) {
   }
   if (!strcmp(line, "MOUSE_DIAG")) {
     char report[128];
-    snprintf(report, sizeof(report), "USB=%s HID=%s mouse_sent=%lu mouse_errors=%lu FW=3.3",
+    snprintf(report, sizeof(report), "USB=%s HID=%s mouse_sent=%lu mouse_errors=%lu FW=4.0.1",
              USB ? "connected" : "disconnected", Mouse.ready() ? "ready" : "waiting",
              static_cast<unsigned long>(Mouse.sentCount()), static_cast<unsigned long>(Mouse.errorCount()));
     outln(report);
@@ -580,7 +580,7 @@ static void handleCommand(char *line) {
   else if (strcmp(line, "BRIGHTNESS_DOWN") == 0) { tapConsumer(CONSUMER_CONTROL_BRIGHTNESS_DECREMENT); outln("ok"); }
   else if (strcmp(line, "STATS") == 0) {
     String j = "{\"uptime_ms\":" + String(millis());
-    j += ",\"fw\":\"3.3\"";
+    j += ",\"fw\":\"4.0.1\"";
     j += ",\"frames\":" + String(frames) + ",\"gaps\":" + String(missing);
     j += ",\"hid_sent\":" + String(Mouse.sentCount()) + ",\"hid_err\":" + String(Mouse.errorCount());
     j += ",\"reset\":" + String((int)esp_reset_reason()) + ",\"slot\":\"" + String(esp_ota_get_running_partition()->label) + "\"";
@@ -897,6 +897,7 @@ static void bleSetup() {
   bleServer.onDisconnect([](BLEServer &s, const BLEConnInfo &c, uint8_t r) {
     bleClientConnected = false;
     Console.println("[BLE] client disconnected");
+    BLE.startAdvertising();
   });
   BLEService svc = bleServer.createService(BLEUUID("6e400001-b5a3-f393-e0a9-e50e24dcca9e"));
   BLECharacteristic rx = svc.createCharacteristic(
@@ -919,8 +920,15 @@ static void bleSetup() {
   });
   bleTx = svc.createCharacteristic(
       BLEUUID("6e400003-b5a3-f393-e0a9-e50e24dcca9e"),
-      BLEProperty::Notify, BLEPermission::ReadOpen);
-  bleServer.start();
+      BLEProperty::Read | BLEProperty::Notify, BLEPermission::ReadOpen);
+  if (!rx || !bleTx) {
+    Console.println("[BLE] RX/TX creation failed");
+    return;
+  }
+  if (!bleServer.start()) {
+    Console.println("[BLE] GATT start failed");
+    return;
+  }
   BLEAdvertising adv = BLE.getAdvertising();
   adv.addServiceUUID(BLEUUID("6e400001-b5a3-f393-e0a9-e50e24dcca9e"));
   adv.setScanResponse(true);
@@ -1076,7 +1084,7 @@ static void webSetup() {
     if(!permitted())return;
     String h = "<!doctype html><meta name=viewport content='width=device-width'>"
       "<title>ESP32-HID</title><body style='font-family:sans-serif;background:#111;color:#ddd;max-width:420px;margin:24px auto'>"
-      "<h2>ESP32-HID 3.3</h2><p><a style='color:#8cf' href=/remote>Пульт</a> · <a style='color:#8cf' href=/ota>OTA</a></p>"
+      "<h2>ESP32-HID 4.0.1</h2><p><a style='color:#8cf' href=/remote>Пульт</a> · <a style='color:#8cf' href=/ota>OTA</a></p>"
       "<form method=POST action=/save>"
       "SSID:<br><input name=ssid value='" + htmlEsc(g_ssid) + "' style='width:100%;padding:8px'><br><br>"
       "Пароль (мин. 8):<br><input name=pass type=password required style='width:100%;padding:8px'><br><br>"
@@ -1128,7 +1136,7 @@ void setup() {
   if(esp_partition_get_sha256(esp_ota_get_running_partition(),digest)==ESP_OK){
     for(int i=0;i<32;i++)snprintf(imageHash+i*2,3,"%02x",digest[i]);
   }
-  Serial0.println("[PULT 3.3] setup");
+  Serial0.println("[PULT 4.0.1] setup");
   Console.begin(115200);
   Console.setTxTimeoutMs(50);   // echo не должен вешать loop, если хост не читает порт
   pinMode(0, INPUT_PULLUP);
@@ -1143,10 +1151,10 @@ void setup() {
   Keyboard.begin();
   Mouse.begin();
   Consumer.begin();
-  USB.firmwareVersion(0x0303);
-  USB.productName("Pult ESP32 3.3");
+  USB.firmwareVersion(0x0401);
+  USB.productName("Pult ESP32 4.0.1");
   USB.begin();
-  Serial0.println("[PULT 3.3] USB report protocol configured");
+  Serial0.println("[PULT 4.0.1] USB report protocol configured");
 
   // watchdog: если loop зависнет больше 15 сек — автоматический рестарт
   esp_task_wdt_config_t wdt_cfg = {};

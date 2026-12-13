@@ -19,7 +19,7 @@ try {
     $serial.Open()
     Start-Sleep -Milliseconds 1200
     $info = Invoke-PultCommand 'mouse_diag'
-    if ($info -notmatch 'FW=3\.[0123]') { throw 'Expected Pult firmware 3.x. Check port and firmware.' }
+    if ($info -notmatch 'FW=(3\.[0123]|4\.0\.1)') { throw 'Expected Pult firmware 3.x or 4.0.1. Check port and firmware.' }
     if ($info -notmatch 'USB=connected HID=ready') { throw 'USB HID is not ready.' }
     Write-Host 'Put the cursor near the center. Release mouse buttons and do not touch the mouse during the test.'
     [void](Read-Host 'Press Enter to move the cursor right, down, left and up')

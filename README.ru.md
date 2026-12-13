@@ -4,9 +4,9 @@
 
 **[Сайт проекта · QR-коды и установка по USB](https://fanxcz.github.io/esp32s3superminipult/)**
 
-**Android 4.0 · Комплект прошивки 4.0 · Flash 4 МиБ**
+**Android 4.0.1 · Прошивка 4.0.1 · Flash 4 МиБ**
 
-Для обновления телефона установите Pult-Android-4.0.apk. Прошивка 3.3 остаётся прежней. ZIP нужен только для чистой установки STORAGE и удаляет файлы диска PULT.
+**Ошибка канала уведомлений BLE?** [Обновление платы 4.0.1 без форматирования](https://github.com/fanxcz/esp32s3superminipult/releases/download/v4.0.1/Pult-Update-BLE-4.0.1.zip). Скопируйте важные файлы, безопасно извлеките PULT и запустите UPDATE-BLE.bat. После записи переподключите плату и перезапустите Bluetooth телефона. Одного обновления APK недостаточно.
 
 В разделе «Режимы → Геймпад» доступны последовательная нумерация кнопок, мёртвая зона и инверсия Y. Для игр без поддержки USB HID попробуйте режим WASD. XInput не поддерживается.
 
@@ -16,11 +16,11 @@
 
 ## Скачать
 
-[Релиз 4.0](https://github.com/fanxcz/esp32s3superminipult/releases/tag/v4.0) · [Сборки и тесты](https://github.com/fanxcz/esp32s3superminipult/actions/workflows/build.yml)
+[Релиз 4.0.1](https://github.com/fanxcz/esp32s3superminipult/releases/tag/v4.0.1) · [Сборки и тесты](https://github.com/fanxcz/esp32s3superminipult/actions/workflows/build.yml)
 
 | Файл | Когда нужен |
 | --- | --- |
-| [Android 4.0 APK](https://github.com/fanxcz/esp32s3superminipult/raw/refs/heads/main/artifacts/Pult-Android-4.0.apk) | Обновление приложения на Android 8 и новее. Если плата уже работает на 3.3, перепрошивка не нужна |
+| [Android 4.0.1 APK](https://github.com/fanxcz/esp32s3superminipult/raw/refs/heads/main/artifacts/Pult-Android-4.0.1.apk) | Обновление приложения на Android 8 и новее. Для Bluetooth обновите и прошивку |
 | [Установщик STORAGE для Windows](https://github.com/fanxcz/esp32s3superminipult/raw/refs/heads/main/artifacts/Pult-Firmware-4.0-Direct.zip) | Быстрая установка с пустым диском на 2 МиБ. **Удаляет все файлы PULT без резервной копии** |
 | [Проект и установщики FULL и STORAGE](https://github.com/fanxcz/esp32s3superminipult/archive/refs/heads/main.zip) | Установка с резервной копией, диагностика и сборка из исходников |
 
@@ -48,7 +48,7 @@
 
 В разделе **Плата → Копия настроек** сохраняются оформление, жесты и параметры геймпада. Импорт заменяет эти настройки после подтверждения. PIN, сетевые профили, команды панелей и макросы в файл не попадают.
 
-[Скачайте Pult-Web-4.0.zip](https://github.com/fanxcz/esp32s3superminipult/releases/download/v4.0/Pult-Web-4.0.zip), распакуйте и запустите **START-WEB.bat**. Для веб-установки нужны интернет и Chrome или Edge на компьютере. **Установка через браузер очищает диск PULT без резервной копии и записывает разметку STORAGE.**
+[Скачайте Pult-Web-4.0.1.zip](https://github.com/fanxcz/esp32s3superminipult/releases/download/v4.0.1/Pult-Web-4.0.1.zip), распакуйте и запустите **START-WEB.bat**. Для веб-установки нужны интернет и Chrome или Edge на компьютере. **Установка через браузер очищает диск PULT без резервной копии и записывает разметку STORAGE.**
 
 Если кнопки в игре перепутаны, откройте в Windows `joy.cpl`, выберите контроллер и откройте «Свойства». В приложении включите «Кнопки подряд 1–12» и проверьте номера при нажатии A, B, X и Y. Если курсор стика дрожит у центра, включите мёртвую зону.
 

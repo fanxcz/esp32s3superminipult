@@ -31,7 +31,7 @@ try {
     $checks = @{
         'table.bin' = 'f5441f03d8a69f1b21d64e207fbded419c5e0b3764aa365398713aa19cc7cd6f'
         'empty.bin' = '7c662362223377b6b73149c18812f2ba41b0f4e3f7460d996af89cb6cd955189'
-        'app.bin' = 'af7049d7e5ea808df1683e68feae1490ac567652656f07c0c75a872d450712ab'
+        'app.bin' = 'dbdcdcf75e89faf2e52a521732ee18bc0f66bd299c46794cddbf6b01bc9f066b'
         'boot.bin' = '9e32220873b34107b3e49cfb9404c4380c7d6a5863cae337f6552bd619343062'
 
     }
@@ -48,7 +48,7 @@ try {
     }
     if (-not $cli) { throw 'esptool.exe is missing after setup.' }
 
-    Write-Host 'ESP32-S3 4MB / PULT 3.3 STORAGE / NO BACKUP' -ForegroundColor Yellow
+    Write-Host 'ESP32-S3 4MB / PULT 4.0.1 STORAGE / NO BACKUP' -ForegroundColor Yellow
     Write-Host 'This will replace firmware and DELETE ALL FILES on the internal PULT drive.'
     Write-Host 'Close the old installer. Hold BOOT, tap RESET and release BOOT.'
     Write-Host 'No RESET? Reconnect USB while holding BOOT, then release BOOT.'

@@ -182,12 +182,21 @@ final class BleLink implements Link {
 
     private void subscribe() {
         BluetoothGattService service = gatt.getService(SERVICE);
+        if(service==null){fail(Lang.t("Сервис BLE исчез. Переподключите плату","BLE service disappeared. Reconnect."));return;}
         rx = service.getCharacteristic(RX);
         BluetoothGattCharacteristic tx = service.getCharacteristic(TX);
-        BluetoothGattDescriptor descriptor = tx == null ? null : tx.getDescriptor(CCCD);
-        if (rx == null || descriptor == null || !gatt.setCharacteristicNotification(tx, true)) {
-            fail(Lang.t("у платы нет канала уведомлений BLE","Notification channel missing"));
-            return;
+        if(rx==null || (rx.getProperties() & BluetoothGattCharacteristic.PROPERTY_WRITE)==0){
+            fail(Lang.t("Нет записи RX 0002. Проверьте устройство","Missing RX 0002 write channel. Check device."));return;
+        }
+        if(tx==null || (tx.getProperties() & BluetoothGattCharacteristic.PROPERTY_NOTIFY)==0){
+            fail(Lang.t("Нет TX 0003. Обновите прошивку до 4.0.1 через UPDATE-BLE.bat","Missing TX 0003. Install firmware 4.0.1 with UPDATE-BLE.bat."));return;
+        }
+        BluetoothGattDescriptor descriptor=tx.getDescriptor(CCCD);
+        if(descriptor==null){
+            fail(Lang.t("Нет CCCD 2902. Перевключите Bluetooth и проверьте прошивку","No CCCD 2902. Restart Bluetooth and check firmware."));return;
+        }
+        if(!gatt.setCharacteristicNotification(tx,true)){
+            fail(Lang.t("Android не включил уведомления TX. Перевключите Bluetooth","Android could not enable TX notifications. Restart Bluetooth."));return;
         }
         byte[] value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE;
         boolean accepted;

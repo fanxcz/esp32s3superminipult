@@ -130,7 +130,7 @@ public final class MainActivity extends Activity {
         root.setBackgroundColor(BG);
         root.setPadding(dp(13), dp(6), dp(13), dp(4));
         LinearLayout header = row();
-        TextView title = label(Lang.t("Пульт  4.0","Pult  4.0"), 23, TEXT);
+        TextView title = label(Lang.t("Пульт  4.0.1","Pult  4.0.1"), 23, TEXT);
         title.setTypeface(null, Typeface.BOLD);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         header.addView(button("?",ACCENT,()->guide(0)),new LinearLayout.LayoutParams(dp(48),dp(48)));
@@ -921,7 +921,7 @@ public final class MainActivity extends Activity {
                 if(pings>0)return;
                 pings=10;totalPing=0;worst=0;send(new Command("ping"),false);
             }),4);
-            add(c,button(Lang.t("Сохранить отчёт без текста команд","Save report without command text"),TEXT,()->export(Lang.t("Пульт 4.0 · ","Pult 4.0 · ")+channel+"\n"+diag+"\n"+latestStats+"\n"+live.getText()+"\n"+String.join("\n",events),false)),4);
+            add(c,button(Lang.t("Сохранить отчёт без текста команд","Save report without command text"),TEXT,()->export(Lang.t("Пульт 4.0.1 · ","Pult 4.0.1 · ")+channel+"\n"+diag+"\n"+latestStats+"\n"+live.getText()+"\n"+String.join("\n",events),false)),4);
             LinearLayout logs=section(Lang.t("События сеанса","Session events"));
             logEvents=label(String.join("\n",events),12,MUTED);
             logEvents.setTextIsSelectable(true);add(logs,logEvents,4);
@@ -930,7 +930,7 @@ public final class MainActivity extends Activity {
             LinearLayout c=section(Lang.t("Обновление по Wi-Fi","Wi-Fi update"));
             info=label(Lang.t("Плата ","Board ")+board+"  ·  "+host+"\n"+layoutInfo(),14,ACCENT);add(c,info,2);
             add(c,label(Lang.t("Подключитесь к Wi-Fi платы. Если PIN ещё не задан, один раз запустите Set-PIN.bat через USB. Введите PIN в разделе «Связь».","Join board Wi-Fi. Set a PIN once over USB with Set-PIN.bat, then enter it under Connection."),13,MUTED),6);
-            add(c,button(Lang.t("Встроенная прошивка 3.3","Bundled firmware 3.3"),ACCENT,()->loadImage(null)),10);
+            add(c,button(Lang.t("Встроенная прошивка 4.0.1","Bundled firmware 4.0.1"),ACCENT,()->loadImage(null)),10);
             add(c,button(Lang.t("Выбрать свой файл .bin","Choose .bin file"),TEXT,()->{
                 if(!busy&&!reading)startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),310);
             }),5);
@@ -1016,7 +1016,7 @@ public final class MainActivity extends Activity {
         reading=true;selectedImage=null;ota(Lang.t("Проверяю образ…","Checking image…"),0);
         new Thread(()->{
             try{
-                String name=Lang.t("Пульт 3.3 · встроенный","Pult 3.3 · bundled");
+                String name=Lang.t("Пульт 4.0.1 · встроенный","Pult 4.0.1 · bundled");
                 if(uri!=null){
                     name=Lang.t("Файл с телефона","Local file");
                     try(android.database.Cursor cursor=getContentResolver().query(uri,new String[]{"_display_name"},null,null,null)){
@@ -1127,7 +1127,7 @@ public final class MainActivity extends Activity {
     }
     private void guide(int step){
         String[] titles={Lang.t("Подключите плату","Plug in the board"),Lang.t("Подключите телефон","Connect your phone"),Lang.t("Проверьте управление","Test the controls")};
-        String[] hints={Lang.t("Подключите ESP32-S3 к ПК USB-кабелем передачи данных без BOOT. Если установлена версия 3.3, обновлять плату не нужно.","Use a USB data cable to connect the ESP32-S3 to your PC without holding BOOT. Firmware 3.3 is ready to use."),
+        String[] hints={Lang.t("Подключите ESP32-S3 к ПК USB-кабелем передачи данных без BOOT. Для Bluetooth нужна прошивка 4.0.1.","Use a USB data cable to connect the ESP32-S3 to your PC without holding BOOT. For Bluetooth, install firmware 4.0.1."),
             Lang.t("Выберите сеть ESP32-HID-AP и останьтесь в сети без интернета. Заводской пароль 12345678. Смените его после подключения.","Join ESP32-HID-AP and stay connected without internet. The default password is 12345678. Change it after setup."),
             Lang.t("Откройте поиск и подтвердите адрес платы. Если включён PIN, введите его в разделе связи. Проведите пальцем по трекпаду.","Find the board and confirm its address. If a PIN is enabled, enter it under Connection. Swipe on the trackpad.")};
         AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle((step+1)+" / 3    "+titles[step]).setMessage(hints[step])
@@ -1224,7 +1224,7 @@ public final class MainActivity extends Activity {
         LinearLayout quick=section(Lang.t("Быстрый старт","Quick start"));
         add(quick,button(Lang.t("Найти плату","Find board"),ACCENT,this::discover),3);
         add(quick,button(Lang.t("Обучение","Walkthrough"),TEXT,()->guide(0)),4);
-        LinearLayout updates=section("Pult 4.0 · GitHub");
+        LinearLayout updates=section("Pult 4.0.1 · GitHub");
         add(updates,button(Lang.t("Проверить обновления","Check for updates"),ACCENT,()->checkUpdate(true)),3);
         setting(updates,Lang.t("Проверять раз в день","Check daily"),"autoUpdate",true,v->{});
         LinearLayout files=section(Lang.t("Копия настроек","Settings backup"));
