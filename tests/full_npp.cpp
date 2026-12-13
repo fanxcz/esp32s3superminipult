@@ -10,6 +10,10 @@ int main() {
     assert(!PultPolicy::gameButtonsAllowed(-1));
     assert(PultPolicy::gameButtonsAllowed(65535));
     assert(!PultPolicy::gameButtonsAllowed(65536));
+    assert(!PultPolicy::releaseDue(49, true));
+    assert(PultPolicy::releaseDue(50, true));
+    assert(!PultPolicy::releaseDue(700, false));
+    assert(PultPolicy::releaseDue(701, false));
     assert(!PultPolicy::gameExpired(700) && PultPolicy::gameExpired(701));
     assert(!PultPolicy::pointerExpired(12000) && PultPolicy::pointerExpired(12001));
     assert(PultPolicy::motionLimit() == 4096);

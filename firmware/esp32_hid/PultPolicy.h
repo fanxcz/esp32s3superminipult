@@ -5,6 +5,7 @@
 #if PULT_NPP_FIRMWARE
 extern "C" bool npp_fw_game_axis_allowed(uint64_t magnitude);
 extern "C" bool npp_fw_game_buttons_allowed(uint64_t buttons);
+extern "C" bool npp_fw_release_due(uint64_t, bool);
 extern "C" bool npp_fw_game_expired(uint64_t elapsed_ms);
 extern "C" bool npp_fw_pointer_expired(uint64_t elapsed_ms);
 extern "C" uint64_t npp_fw_pointer_distance(uint64_t);
@@ -38,6 +39,14 @@ inline bool gameExpired(uint32_t elapsedMs) {
     return npp_fw_game_expired(elapsedMs);
 #else
     return elapsedMs > 700;
+#endif
+}
+
+inline bool releaseDue(uint32_t elapsedMs, bool pending) {
+#if PULT_NPP_FIRMWARE
+    return npp_fw_release_due(elapsedMs, pending);
+#else
+    return pending ? elapsedMs >= 50 : gameExpired(elapsedMs);
 #endif
 }
 

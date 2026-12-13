@@ -2,6 +2,8 @@
 
 # Pult for ESP32-S3 SuperMini
 
+**Author** · [fanxcz](https://github.com/fanxcz) · [Hardware & verification](docs/demo.md)
+
 **An Android remote and USB drive built around one ESP32-S3.** Plug the board into a computer and use your phone as a trackpad, keyboard, presentation clicker or gamepad. Send a presentation to the board over Wi-Fi, then open it on the computer from the PULT drive.
 
 [Download 4.1.0](https://github.com/fanxcz/pultesp32s3/releases) · [Setup guide](docs/guide.md) · [Panel editor](site/panels.html) · [Builds and tests](https://github.com/fanxcz/pultesp32s3/actions/workflows/build.yml)

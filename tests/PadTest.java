@@ -3,6 +3,12 @@ import java.net.*;
 public class PadTest {
  static Command g(int x,int b){return Command.parse("game "+x+" 0 0 0 "+b);}
  public static void main(String[] args)throws Exception{
+        for (int x : new int[]{Integer.MIN_VALUE,-128,-127,0,127,128,Integer.MAX_VALUE}) {
+            int clamped = Math.max(-127, Math.min(127, x));
+            assert PadKeys.axis(x, false, false) == clamped;
+            assert PadKeys.axis(x, true, true) == -clamped;
+        }
+
     CommandQueue q=new CommandQueue(32);
     for(int i=0;i<12;i++) assert PadKeys.mapping(true)[i]==i;
     for(int i=-127;i<=127;i++){

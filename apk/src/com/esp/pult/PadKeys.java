@@ -3,6 +3,7 @@ final class PadKeys {
     static final int[] bits={0,1,3,4,6,7,10,11,8,9,13,14};
     static int[] mapping(boolean sequential){return sequential?new int[]{0,1,2,3,4,5,6,7,8,9,10,11}:bits;}
     static int axis(int x,boolean dead,boolean invert){
+        x = Math.max(-127, Math.min(127, x));
         int v=dead?Integer.signum(x)*Math.max(0,Math.abs(x)-25)*127/102:x;
         return invert?-v:v;
     }

@@ -36,3 +36,9 @@ fn wheel_distance(distance: u64) -> u64 {
     if distance > 127 { return 127 }
     return distance
 }
+
+// Retry a failed neutral report sooner than an ordinary idle timeout.
+fn release_due(elapsed_ms: u64, pending: bool) -> bool {
+    if pending { return elapsed_ms >= 50 }
+    return game_expired(elapsed_ms)
+}

@@ -65,12 +65,13 @@ static String blePasskey;
 static bool clearBleBonds;
 static bool unlocked[256]={};
 static uint32_t lastTry,gameTime,frames,missing;
-static bool gameLive;
+static bool gameLive, releasePending;
 static std::atomic<bool> releaseOnDisconnect{false};
 static uint16_t sequenceId[256];
 static bool sequenced[256];
 static void neutral(){
   gameLive=!Game.send(0,0,0,0,0,0,0,0);
+  releasePending = gameLive;
   gameTime=millis();
 }
 USBHIDConsumerControl Consumer;
@@ -446,6 +447,7 @@ static void handleCommand(char *line) {
     const bool sent = USB && Game.send(report[0], report[1], report[2], report[3], 0, 0, 0,
                                        static_cast<uint32_t>(report[4]));
     // If transmission failed, keep the neutral-release watchdog armed.
+    releasePending = !sent;
     gameLive = !sent || report[0] || report[1] || report[2] || report[3] || report[4];
     outln(sent ? "ok" : "err: game USB");
     return;
@@ -1280,7 +1282,7 @@ void loop() {
     Mouse.release(MOUSE_ALL);
     if(gameLive) neutral();
   }
-  if (gameLive && PultPolicy::gameExpired(millis() - gameTime)) neutral();
+  if (gameLive && PultPolicy::releaseDue(millis() - gameTime, releasePending)) neutral();
   Mouse.syncIfReady();
   if (Mouse.isPressed(MOUSE_ALL) && PultPolicy::pointerExpired(millis() - lastPointerInput)) Mouse.release(MOUSE_ALL);
   httpServer.handleClient();

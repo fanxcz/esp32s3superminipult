@@ -2,6 +2,8 @@
 
 # Pult для ESP32-S3 SuperMini
 
+**Автор** · [fanxcz](https://github.com/fanxcz) · [Hardware & verification](docs/demo.md)
+
 **Пульт для компьютера и USB-накопитель на одной ESP32-S3.** Подключи плату к компьютеру и используй Android как трекпад, клавиатуру, пульт для слайдов или геймпад. Презентацию можно отправить с телефона по Wi-Fi и открыть на компьютере с диска PULT.
 
 [Скачать 4.1.0](https://github.com/fanxcz/pultesp32s3/releases) · [Руководство](docs/guide.ru.md) · [Редактор панелей](site/panels.html) · [Сборки и тесты](https://github.com/fanxcz/pultesp32s3/actions/workflows/build.yml)
