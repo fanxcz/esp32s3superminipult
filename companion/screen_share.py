@@ -79,7 +79,7 @@ class ViewerHandler(BaseHTTPRequestHandler):
         # The capability URL is a secret; do not log it.
         pass
 
-    def headers(self, content_type):
+    def send_viewer_headers(self, content_type):
         self.send_response(200)
         self.send_header("Content-Type", content_type)
         self.send_header("Cache-Control", "no-store")
@@ -91,17 +91,17 @@ class ViewerHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         root = "/" + self.server.token
-        if secrets.compare_digest(self.path, root):
-            self.headers("text/html; charset=utf-8")
+        if secrets.compare_digest(self.path.encode(), root.encode()):
+            self.send_viewer_headers("text/html; charset=utf-8")
             self.wfile.write(("<!doctype html><meta name=viewport content='width=device-width'>"
                               "<title>Pult Desktop Live</title><style>body{margin:0;background:#111}"
                               "img{width:100%;height:100vh;object-fit:contain}</style>"
                               "<img alt='Desktop live stream' src='" + root + "/live'>").encode())
             return
-        if not secrets.compare_digest(self.path, root + "/live"):
+        if not secrets.compare_digest(self.path.encode(), (root + "/live").encode()):
             self.send_error(404)
             return
-        self.headers("multipart/x-mixed-replace; boundary=pultframe")
+        self.send_viewer_headers("multipart/x-mixed-replace; boundary=pultframe")
         sequence = 0
         frames = self.server.frames
         try:
