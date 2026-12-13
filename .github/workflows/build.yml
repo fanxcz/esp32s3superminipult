@@ -19,7 +19,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y mtools
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0"
-      - run: python3 -m unittest discover -s tests -p repository_checks.py\n      - run: bash tests/run.sh
+      - run: python3 -m unittest discover -s tests -p repository_checks.py
+      - run: bash tests/run.sh
       - run: bash ci/android.sh
       - uses: actions/upload-artifact@v4
         with:
