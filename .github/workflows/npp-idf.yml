@@ -1,0 +1,41 @@
+name: Pult native N++ ESP-IDF
+on:
+  push:
+    paths: ['firmware/npp-idf/**', '.github/workflows/npp-idf.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v5.5.2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: fanxcz/nplusplus
+          ref: 37afa7a7d1e215cb9c95ba161bfb872a92830816
+          path: npp-source
+      - run: apt-get update && apt-get install -y cmake g++ ninja-build
+      - run: |
+          cmake -S npp-source -B npp-build -G Ninja -DNPP_USE_CLANG=OFF -DNPP_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build npp-build --target npp --parallel 2
+          npp-build/npp emit-embedded-c firmware/npp-idf/main/controller.npp > /tmp/controller.c
+          cc -std=c11 -Wall -Wextra -Werror /tmp/controller.c firmware/npp-idf/test_controller.c -o /tmp/controller-test
+          /tmp/controller-test
+      - shell: bash
+        run: |
+          . /opt/esp/idf/export.sh
+          export NPP_COMPILER="$PWD/npp-build/npp"
+          cd firmware/npp-idf
+          idf.py set-target esp32s3
+          idf.py build
+          test -s build/pult_npp_idf.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pult-npp-idf-esp32s3
+          path: |
+            firmware/npp-idf/build/pult_npp_idf.bin
+            firmware/npp-idf/build/bootloader/bootloader.bin
+            firmware/npp-idf/build/partition_table/partition-table.bin
+            firmware/npp-idf/build/flasher_args.json

@@ -75,3 +75,7 @@ Full ESP32-S3 builds can also select the N++ policy engine via `python3 companio
 ## Pult 5 development builds
 
 See the [development guide](docs/pult-5.md) for both firmware engines, the cross-platform flash manager, desktop tools and physical-board release gates.
+
+## Native N++ / ESP-IDF
+
+[Experimental Arduino-free S3 portable firmware](firmware/npp-idf/README.md) with an N++ controller and ESP-IDF hardware adapter. Not a replacement for the existing HID/BLE/storage firmware.

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pult N++ / ESP-IDF</title>
+<style>
+*{box-sizing:border-box}body{max-width:38em;margin:auto;padding:20px;font:18px system-ui}
+#pad{background:#e5efea;border:1px solid #67978a;border-radius:6px;min-height:180px;padding:18px;touch-action:none}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}button{font:inherit;padding:12px}output{display:block;min-height:2em}
+</style>
+<h1>Pult N++ / ESP-IDF</h1>
+<p>Keep the desktop companion open. Drag to move the pointer.</p>
+<div id="pad" aria-label="Trackpad">Trackpad</div>
+<nav>
+<button data-command="left">Left click</button><button data-command="right">Right click</button>
+<button data-command="scroll 3">Scroll up</button><button data-command="scroll -3">Scroll down</button>
+<button data-command="previous">Previous slide</button><button data-command="next">Next slide</button>
+<button data-command="escape">Exit slideshow</button>
+</nav>
+<output id="result" aria-live="polite"></output>
+<script>
+const pad=document.getElementById('pad'),out=document.getElementById('result');
+let busy=false,id=null,x=0,y=0,dx=0,dy=0;
+async function send(action){
+  if(busy)return;
+  busy=true;
+  try{
+    const reply=await fetch('/action',{method:'POST',headers:{'Content-Type':'text/plain'},body:action});
+    out.textContent=reply.ok?'Sent to companion':await reply.text();
+  }catch{out.textContent='Connection lost'}finally{busy=false}
+}
+for(const button of document.querySelectorAll('button[data-command]'))button.onclick=()=>send(button.dataset.command);
+pad.onpointerdown=e=>{if(id!==null)return;id=e.pointerId;pad.setPointerCapture(id);x=e.clientX;y=e.clientY;dx=0;dy=0};
+pad.onpointermove=e=>{if(e.pointerId===id){dx+=e.clientX-x;dy+=e.clientY-y;x=e.clientX;y=e.clientY}};
+pad.onlostpointercapture=()=>{id=null;dx=0;dy=0};
+setInterval(()=>{
+  if(id===null||busy)return;
+  const bound=v=>Math.max(-127,Math.min(127,Math.trunc(v)));
+  const mx=bound(dx),my=bound(dy);
+  if(mx||my){dx-=mx;dy-=my;send('move '+mx+' '+my)}
+},35);
+</script>
+

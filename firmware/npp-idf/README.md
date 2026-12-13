@@ -1,0 +1,25 @@
+# Pult N++ native ESP-IDF (experimental)
+
+An independent Arduino-free ESP32-S3 firmware. The main loop, authorization
+policy, timeout, signed coordinate parsing and command dispatch are compiled
+from main/controller.npp. ESP-IDF's C hardware adapter provides USB Serial/JTAG,
+WPA2 Wi-Fi AP and HTTP. The existing Arduino FULL and N++ hybrid builds remain
+unchanged. This variant needs the desktop Portable companion; it does not yet
+implement native USB HID, BLE, Android FULL protocol or mass storage.
+
+Build with ESP-IDF 5.5.2 and N++ supporting emit-embedded-c:
+
+    export NPP_COMPILER=/absolute/path/to/npp
+    idf.py set-target esp32s3
+    idf.py build
+
+Do not install this on a working Pult board without a complete verified backup.
+The partition scheme differs from FULL/STORAGE and a full IDF flash can
+overwrite the storage layout. Use a spare S3. Run companion/pult_portable.py
+with the selected serial port; it prints the per-boot random private Wi-Fi
+credentials and browser login. The web interface is local HTTP, not encrypted
+end-to-end. Requests require authentication, exact local Origin, and a live
+desktop heartbeat. No remote shell or arbitrary text execution is exposed.
+
+The N++ request parser is tested with a native C harness in CI. Hardware
+validation is required before distributing this variant as a release.

@@ -1,0 +1,103 @@
+// Pult native controller: all request validation and dispatch run in N++.
+extern "C" fn npp_hal_start() -> bool
+extern "C" fn npp_hal_serial_poll()
+extern "C" fn npp_hal_idle()
+extern "C" fn npp_hal_request_length() -> u64
+extern "C" fn npp_hal_request_byte(index: u64) -> u64
+extern "C" fn npp_hal_command_kind() -> u64
+extern "C" fn npp_hal_emit_action(kind: u64, x: u64, y: u64) -> bool
+
+// Encode signed HID deltas -127..127 as 0..254; 255 means invalid.
+fn parse_axis(start: u64, end: u64) -> u64 {
+    if start >= end {
+        return 255
+    }
+    let mut i: u64 = start
+    let first: u64 = npp_hal_request_byte(i)
+    let negative: bool = first == 45
+    if negative {
+        i = i + 1
+    }
+    if i >= end || end - i > 3 {
+        return 255
+    }
+    let mut magnitude: u64 = 0
+    while i < end {
+        let digit: u64 = npp_hal_request_byte(i)
+        if digit < 48 || digit > 57 {
+            return 255
+        }
+        magnitude = magnitude * 10 + digit - 48
+        if magnitude > 127 {
+            return 255
+        }
+        i = i + 1
+    }
+    if negative {
+        return 127 - magnitude
+    }
+    return 127 + magnitude
+}
+
+fn find_space(start: u64, end: u64) -> u64 {
+    let mut i: u64 = start
+    while i < end {
+        let byte: u64 = npp_hal_request_byte(i)
+        if byte == 32 {
+            return i
+        }
+        i = i + 1
+    }
+    return end
+}
+
+fn handle_request(authenticated: bool, same_origin: bool, connected: bool, elapsed_ms: u64) -> u64 {
+    if !authenticated || !same_origin {
+        return 403
+    }
+    if !connected || elapsed_ms >= 3000 {
+        return 409
+    }
+    let length: u64 = npp_hal_request_length()
+    if length == 0 || length > 18 {
+        return 400
+    }
+    let kind: u64 = npp_hal_command_kind()
+    let mut x: u64 = 127
+    let mut y: u64 = 127
+    if kind == 1 {
+        let split: u64 = find_space(5, length)
+        if split >= length {
+            return 400
+        }
+        x = parse_axis(5, split)
+        y = parse_axis(split + 1, length)
+    } else {
+        if kind == 2 {
+            x = parse_axis(7, length)
+        } else {
+            if kind < 3 || kind > 7 {
+                return 400
+            }
+        }
+    }
+    if x > 254 || y > 254 {
+        return 400
+    }
+    let sent: bool = npp_hal_emit_action(kind, x, y)
+    if !sent {
+        return 503
+    }
+    return 200
+}
+
+fn run() {
+    let started: bool = npp_hal_start()
+    if !started {
+        return
+    }
+    while true {
+        npp_hal_serial_poll()
+        npp_hal_idle()
+    }
+}
