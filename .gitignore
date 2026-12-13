@@ -33,3 +33,7 @@ espidf/sdkconfig.esp32*
 
 /firmware/portable/build/
 /companion/__pycache__/
+
+.pult-venv/
+__pycache__/
+*.partial

@@ -1,0 +1,22 @@
+name: Pult Desktop tests
+on:
+  push:
+    paths: ['companion/**', 'tests/test_screen_share.py', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_screen_share.py
+      - run: python tests/portable_companion.py
+      - run: python -m compileall -q companion tools/flasher
