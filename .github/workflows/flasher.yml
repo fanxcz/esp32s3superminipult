@@ -1,0 +1,30 @@
+name: Pult Flasher
+on:
+  push:
+    paths: ['tools/flasher/**', 'tests/test_flasher.py', '.github/workflows/flasher.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r tools/flasher/requirements.txt pyinstaller
+      - run: python -m unittest discover -s tests -p test_flasher.py
+      - run: python -m PyInstaller --clean --onefile --name Pult-Flasher --collect-all esptool --collect-submodules serial tools/flasher/pult_flasher.py
+      - if: runner.os == 'Windows'
+        run: .\dist\Pult-Flasher.exe --help
+      - if: runner.os != 'Windows'
+        run: ./dist/Pult-Flasher --help
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pult-Flasher-${{ runner.os }}
+          path: dist/Pult-Flasher*

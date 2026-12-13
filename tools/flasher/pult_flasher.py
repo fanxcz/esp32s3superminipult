@@ -1,0 +1,164 @@
+"""Pult firmware manager. All flash writes require a verified backup."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timezone
+
+SUPPORTED = {"esp32", "esp32s2", "esp32s3", "esp32c3", "esp32c6"}
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def esptool(port, *arguments):
+    command = [sys.executable]
+    if not getattr(sys, "frozen", False):
+        command.append(str(Path(__file__).resolve()))
+    command.extend(("_esptool", "--port", port, "--baud", "115200", *arguments))
+    result = subprocess.run(command, capture_output=True, text=True,
+                            errors="replace", timeout=900)
+    if result.returncode:
+        raise RuntimeError(result.stdout + "\n" + result.stderr)
+    return result.stdout + "\n" + result.stderr
+
+
+def parse_device(output):
+    match = re.search(
+        r"(?:Chip type:\s*|Chip is\s+|Connected to\s+)(ESP32(?:-S[23]|-C[36])?)(?=[\s(:]|$)",
+        output, re.I,
+    )
+    capacity = re.search(r"Detected flash size:\s*(\d+)\s*MB", output, re.I)
+    mac = re.search(r"(?:^|\n)\s*MAC(?: address)?:\s*((?:[0-9a-f]{2}:){5}[0-9a-f]{2})",
+                    output, re.I)
+    if not match or not capacity or not mac:
+        raise ValueError("Could not verify chip, flash size and MAC. No write performed.")
+    chip = match.group(1).lower().replace("-", "")
+    size = int(capacity.group(1)) * 1024 * 1024
+    if chip not in SUPPORTED or not 1 <= size // (1024 * 1024) <= 64:
+        raise ValueError("Unsupported chip or flash size")
+    return {"chip": chip, "flash_size": size, "mac": mac.group(1).lower()}
+
+
+def ports():
+    from serial.tools import list_ports
+    return list(list_ports.comports())
+
+
+def select_port(requested):
+    if requested:
+        return requested
+    # Auto-select only a single native Espressif USB device. USB-UART bridges
+    # are not unique to ESP32; those ports must be selected by the operator.
+    candidates = [p.device for p in ports() if p.vid == 0x303A]
+    if len(candidates) != 1:
+        raise ValueError("Select an explicit --port after running list.")
+    return candidates[0]
+
+
+def inspect(port):
+    return parse_device(esptool(port, "flash-id"))
+
+
+def save_backup(port, directory, device):
+    directory.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
+    image = directory / f"{device['chip']}-{stamp}.bin"
+    temporary = image.with_suffix(".partial")
+    try:
+        esptool(port, "--chip", device["chip"], "read-flash", "0",
+                str(device["flash_size"]), str(temporary))
+        if temporary.stat().st_size != device["flash_size"]:
+            raise ValueError("Incomplete backup")
+        temporary.replace(image)
+        manifest = image.with_suffix(".json")
+        manifest.write_text(json.dumps({
+            **device, "kind": "backup", "image": image.name, "sha256": digest(image),
+        }, indent=2) + "\n", encoding="utf-8")
+        return manifest
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def validate_manifest(path, device, restore=False):
+    data = json.loads(path.read_text(encoding="utf-8"))
+    expected_kind = "backup" if restore else "firmware"
+    if data.get("kind") != expected_kind or data.get("chip") != device["chip"]:
+        raise ValueError("Manifest type or target mismatch")
+    if data.get("flash_size") != device["flash_size"]:
+        raise ValueError("Flash capacity mismatch")
+    if restore and data.get("mac") != device["mac"]:
+        raise ValueError("Backup belongs to a different device")
+    name = data.get("image")
+    if not isinstance(name, str) or Path(name).name != name or not name.endswith(".bin"):
+        raise ValueError("Invalid image filename")
+    image = path.parent / name
+    size = image.stat().st_size
+    if size <= 0 or size > device["flash_size"] or (restore and size != device["flash_size"]):
+        raise ValueError("Invalid image size")
+    if not restore and data.get("offset") != 0:
+        raise ValueError("Only merged flash images at offset zero are supported")
+    if digest(image) != data.get("sha256"):
+        raise ValueError("Image SHA-256 mismatch")
+    return image
+
+
+def write_firmware(port, manifest, directory, restore):
+    device = inspect(port)
+    image = validate_manifest(manifest, device, restore)
+    print(f"Target: {device['chip']}, {device['flash_size']} bytes")
+    print("Writing this image may overwrite PULT files, settings and partitions.")
+    if input("Type FLASH to continue: ") != "FLASH":
+        raise RuntimeError("Cancelled")
+    backup = save_backup(port, directory, device)
+    print(f"Backup: {backup}")
+    if inspect(port) != device:
+        raise RuntimeError("Device changed after backup; write cancelled")
+    # Copy to a private temporary location and verify again before writing.
+    with tempfile.TemporaryDirectory(prefix="pult-flash-") as work:
+        staged = Path(work) / image.name
+        staged.write_bytes(image.read_bytes())
+        if digest(staged) != json.loads(manifest.read_text(encoding="utf-8"))["sha256"]:
+            raise ValueError("Image changed before write")
+        output = esptool(port, "--chip", device["chip"], "write-flash", "0", str(staged))
+        print(output)
+
+
+def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "_esptool":
+        import esptool as tool
+        tool.main(sys.argv[2:])
+        return
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", help="Serial port, e.g. COM3")
+    parser.add_argument("--backups", type=Path, default=Path.home() / "PultBackups")
+    sub = parser.add_subparsers(dest="action", required=True)
+    for name in ("list", "inspect", "backup"):
+        sub.add_parser(name)
+    for name in ("flash", "restore"):
+        sub.add_parser(name).add_argument("manifest", type=Path)
+    args = parser.parse_args()
+    try:
+        if args.action == "list":
+            for port in ports():
+                print(f"{port.device}: {port.description}")
+            return
+        port = select_port(args.port)
+        if args.action == "inspect":
+            print(json.dumps(inspect(port), indent=2))
+        elif args.action == "backup":
+            print(save_backup(port, args.backups, inspect(port)))
+        else:
+            write_firmware(port, args.manifest, args.backups, args.action == "restore")
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        parser.exit(1, f"ERROR: {error}\n")
+
+
+if __name__ == "__main__":
+    main()
