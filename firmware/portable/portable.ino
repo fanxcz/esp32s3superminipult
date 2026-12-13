@@ -3,6 +3,12 @@
 #include <esp_random.h>
 
 #include "PortableActions.h"
+#include "FirmwareMode.h"
+
+#if PULT_NPP_FIRMWARE
+extern "C" void npp_fw_step(void);
+extern "C" bool npp_fw_action_allowed(bool authenticated, bool same_origin, bool connected, uint64_t elapsed_ms);
+#endif
 
 static WebServer server(80);
 static char wifiName[24], wifiPassword[17], remotePin[9];
@@ -10,6 +16,7 @@ static uint32_t lastDesktopPing;
 static bool desktopSeen;
 static char serialLine[12];
 static unsigned serialLength;
+static bool serialOverflow;
 
 static void sendSetup() {
     Serial.printf("PULT_SETUP Wi-Fi=%s password=%s login=pult pin=%s address=http://192.168.4.1/\n",
@@ -82,7 +89,12 @@ void setup() {
             server.send(403, "text/plain", "Open the controller on the board Wi-Fi and sign in.");
             return;
         }
-        if (!desktopSeen || !npp_fw_companion_ready(uint32_t(millis() - lastDesktopPing))) {
+        const uint32_t elapsed = millis() - lastDesktopPing;
+#if PULT_NPP_FIRMWARE
+        if (!npp_fw_action_allowed(true, true, desktopSeen, elapsed)) {
+#else
+        if (!desktopSeen || !npp_fw_companion_ready(elapsed)) {
+#endif
             server.send(409, "text/plain", "Start the desktop companion.");
             return;
         }
@@ -98,21 +110,37 @@ void setup() {
     server.begin();
 }
 
-void loop() {
+extern "C" void npp_hal_serial_poll() {
     while (Serial.available()) {
         const int c = Serial.read();
         if (c == '\n') {
             serialLine[serialLength] = '\0';
-            if (!strcmp(serialLine, "HELLO")) sendSetup();
-            else if (!strcmp(serialLine, "PING")) {
+            if (!serialOverflow && !strcmp(serialLine, "HELLO")) sendSetup();
+            else if (!serialOverflow && !strcmp(serialLine, "PING")) {
                 lastDesktopPing = millis();
                 desktopSeen = true;
             }
             serialLength = 0;
-        } else if (c != '\r' && serialLength < sizeof(serialLine) - 1) {
-            serialLine[serialLength++] = static_cast<char>(c);
+            serialOverflow = false;
+        } else if (c != '\r') {
+            if (serialLength < sizeof(serialLine) - 1 && !serialOverflow) {
+                serialLine[serialLength++] = static_cast<char>(c);
+            } else {
+                serialOverflow = true;
+            }
         }
     }
-    server.handleClient();
-    delay(1);
+}
+
+extern "C" void npp_hal_http_poll() { server.handleClient(); }
+extern "C" void npp_hal_idle() { delay(1); }
+
+void loop() {
+#if PULT_NPP_FIRMWARE
+    npp_fw_step();
+#else
+    npp_hal_serial_poll();
+    npp_hal_http_poll();
+    npp_hal_idle();
+#endif
 }

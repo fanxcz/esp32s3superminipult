@@ -65,3 +65,7 @@ The Android build and automated tests run in GitHub Actions. Bluetooth was teste
 ## Maintainer / Сопровождение
 
 Maintained by [fanxcz](https://github.com/fanxcz). Firmware and Android release artifacts must be verified before installation. ESP-IDF in `espidf/` is experimental and currently does not enable USB HID; production users should follow the documented Arduino firmware path.
+
+## N++ firmware variant
+
+See [Pult N++](firmware/npp/README.md) for a separate experimental build generated from `.npp` application logic with an Arduino hardware adapter. The full Arduino S3 firmware is unchanged. The portable builds target ESP32, S2, S3, C3 and C6.

@@ -22,5 +22,11 @@
     "serial": "USB-to-UART adapter",
     "wifi_remote": true,
     "desktop_companion": true
+  },
+  "esp32c6": {
+    "fqbn": "esp32:esp32:esp32c6:CDCOnBoot=cdc",
+    "serial": "native USB Serial/JTAG",
+    "wifi_remote": true,
+    "desktop_companion": true
   }
 }

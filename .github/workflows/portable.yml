@@ -1,9 +1,9 @@
 name: Pult Portable
 on:
   push:
-    paths: ['firmware/portable/**', 'companion/**', 'tests/portable_*', '.github/workflows/portable.yml']
+    paths: ['firmware/portable/**', 'firmware/npp/**', 'companion/**', 'tests/portable_*', '.github/workflows/portable.yml']
   pull_request:
-    paths: ['firmware/portable/**', 'companion/**', 'tests/portable_*', '.github/workflows/portable.yml']
+    paths: ['firmware/portable/**', 'firmware/npp/**', 'companion/**', 'tests/portable_*', '.github/workflows/portable.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        chip: [esp32s3, esp32s2, esp32c3, esp32]
+        chip: [esp32s3, esp32s2, esp32c3, esp32c6, esp32]
     steps:
       - uses: actions/checkout@v4
       - uses: arduino/setup-arduino-cli@v2
@@ -38,3 +38,50 @@ jobs:
         with:
           name: pult-portable-${{ matrix.chip }}
           path: dist/portable/${{ matrix.chip }}/*.bin
+
+  npp-compiler:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: fanxcz/nplusplus
+          ref: 5b53978cbb6b6d4a87fc9f042bf0155449dccbea
+          path: npp-source
+      - run: |
+          cmake -S npp-source -B npp-build -G Ninja -DNPP_USE_CLANG=OFF -DNPP_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build npp-build --target npp --parallel 2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npp-host-compiler
+          path: npp-build/npp
+  npp-firmware:
+    needs: npp-compiler
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        chip: [esp32s3, esp32s2, esp32c3, esp32c6, esp32]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: npp-host-compiler
+          path: npp-bin
+      - run: |
+          chmod +x npp-bin/npp
+          npp-bin/npp emit-embedded-c firmware/npp/pult.npp > /tmp/pult-npp.c
+          cc -std=c11 -Wall -Wextra -Werror /tmp/pult-npp.c tests/portable_npp.c -o /tmp/pult-npp-test
+          /tmp/pult-npp-test
+      - uses: arduino/setup-arduino-cli@v2
+      - run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@4.0.0
+      - env:
+          CHIP: ${{ matrix.chip }}
+        run: python3 companion/build_portable.py "$CHIP" --engine npp --npp "$PWD/npp-bin/npp"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pult-npp-${{ matrix.chip }}
+          path: dist/npp/${{ matrix.chip }}/*.bin

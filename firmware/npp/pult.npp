@@ -1,0 +1,21 @@
+extern "C" fn npp_hal_serial_poll()
+extern "C" fn npp_hal_http_poll()
+extern "C" fn npp_hal_idle()
+
+fn motion_allowed(magnitude: u64) -> bool {
+    return magnitude <= 127
+}
+
+fn companion_ready(elapsed_ms: u64) -> bool {
+    return elapsed_ms < 3000
+}
+
+fn action_allowed(authenticated: bool, same_origin: bool, connected: bool, elapsed_ms: u64) -> bool {
+    return authenticated && same_origin && connected && elapsed_ms < 3000
+}
+
+fn step() {
+    npp_hal_serial_poll()
+    npp_hal_http_poll()
+    npp_hal_idle()
+}

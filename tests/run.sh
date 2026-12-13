@@ -7,6 +7,8 @@ src=apk/src/com/esp/pult
 bins=firmware/prebuilt
 python3 tests/check.py
 python3 tests/ble.py
+javac -d "$tmp" "$src/PointerMotion.java" tests/PointerMotionTest.java
+java -ea -cp "$tmp" com.esp.pult.PointerMotionTest
 g++ -std=c++17 -O2 tests/PocketTest.cpp -o "$tmp/pocket"
 (cd "$tmp" && ./pocket)
 g++ -std=c++17 -O2 tests/DriveTest.cpp -o "$tmp/drive"

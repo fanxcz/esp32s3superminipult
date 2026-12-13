@@ -65,3 +65,7 @@ flowchart LR
 ## Maintainer / Сопровождение
 
 Maintained by [fanxcz](https://github.com/fanxcz). Firmware and Android release artifacts must be verified before installation. ESP-IDF in `espidf/` is experimental and currently does not enable USB HID; production users should follow the documented Arduino firmware path.
+
+## Прошивка N++
+
+[Отдельная экспериментальная сборка N++](firmware/npp/README.md) использует логику из `.npp` и аппаратный слой Arduino. Полная Arduino-прошивка S3 сохранена. Portable-сборки предназначены для ESP32, S2, S3, C3 и C6.
