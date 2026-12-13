@@ -52,10 +52,9 @@ const char *run(Mouse &mouse, Delay wait, const char *name, const char *args) {
     if (drag && !mask) return "err: mouse button must be l, m, r, b or f";
     const bool held = drag && mouse.isPressed(mask);
     if (drag && !held && !mouse.press(mask)) return "err: usb mouse report";
-    const int limit = PultPolicy::motionLimit();
-    x = clamp(x, -limit, limit);
-    y = clamp(y, -limit, limit);
-    const int steps = drag ? 12 : clamp(requestedSteps, 1, 100);
+    x = PultPolicy::pointerDelta(x);
+    y = PultPolicy::pointerDelta(y);
+    const int steps = PultPolicy::pointerSteps(requestedSteps, drag);
     int sentX = 0, sentY = 0;
     ok = true;
     for (int i = 1; i <= steps && ok; ++i) {
@@ -75,7 +74,7 @@ const char *run(Mouse &mouse, Delay wait, const char *name, const char *args) {
   } else if (!strcmp(name, "SCROLL")) {
     int amount;
     if (!integer(args, amount) || *args) return "usage: scroll <steps>";
-    ok = mouse.move(0, 0, clamp(amount, -127, 127));
+    ok = mouse.move(0, 0, PultPolicy::pointerDelta(amount, true));
   } else if (!strcmp(name, "CLICK") || !strcmp(name, "DCLICK")
              || !strcmp(name, "DOWN") || !strcmp(name, "UP")) {
     const uint8_t mask = button(args);

@@ -7,6 +7,9 @@ extern "C" bool npp_fw_game_axis_allowed(uint64_t magnitude);
 extern "C" bool npp_fw_game_buttons_allowed(uint64_t buttons);
 extern "C" bool npp_fw_game_expired(uint64_t elapsed_ms);
 extern "C" bool npp_fw_pointer_expired(uint64_t elapsed_ms);
+extern "C" uint64_t npp_fw_pointer_distance(uint64_t);
+extern "C" uint64_t npp_fw_pointer_steps(uint64_t, bool);
+extern "C" uint64_t npp_fw_wheel_distance(uint64_t);
 extern "C" uint64_t npp_fw_motion_limit(void);
 #endif
 
@@ -54,4 +57,23 @@ inline int motionLimit() {
 #endif
 }
 
+
+inline int pointerDelta(int value, bool wheel = false) {
+    const uint64_t distance = value < 0 ? uint64_t(-int64_t(value)) : uint64_t(value);
+#if PULT_NPP_FIRMWARE
+    const int result = int(wheel ? npp_fw_wheel_distance(distance) : npp_fw_pointer_distance(distance));
+#else
+    const uint64_t limit = wheel ? 127 : motionLimit();
+    const int result = int(distance > limit ? limit : distance);
+#endif
+    return value < 0 ? -result : result;
+}
+
+inline int pointerSteps(int requested, bool drag) {
+#if PULT_NPP_FIRMWARE
+    return int(npp_fw_pointer_steps(requested < 0 ? 0 : requested, drag));
+#else
+    return drag ? 12 : (requested < 1 ? 1 : (requested > 100 ? 100 : requested));
+#endif
+}
 }

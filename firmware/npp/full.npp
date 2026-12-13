@@ -17,3 +17,22 @@ fn pointer_expired(elapsed_ms: u64) -> bool {
 fn motion_limit() -> u64 {
     return 4096
 }
+
+// Inputs are magnitudes. The transport restores the direction.
+fn pointer_distance(distance: u64) -> u64 {
+    let limit: u64 = motion_limit()
+    if distance > limit { return limit }
+    return distance
+}
+
+fn pointer_steps(requested: u64, drag: bool) -> u64 {
+    if drag { return 12 }
+    if requested < 1 { return 1 }
+    if requested > 100 { return 100 }
+    return requested
+}
+
+fn wheel_distance(distance: u64) -> u64 {
+    if distance > 127 { return 127 }
+    return distance
+}
