@@ -19,17 +19,18 @@ try {
     $serial.Open()
     Start-Sleep -Milliseconds 1200
     $info = Invoke-PultCommand 'mouse_diag'
-    if ($info -notmatch 'FW=3\.[0123]') { throw 'Expected Pult firmware 3.x. Check port and firmware.' }
+    if ($info -notmatch 'FW=(3\.[0123]|4\.0\.[12])') { throw 'Expected compatible Pult firmware. Check port and firmware.' }
     if ($info -notmatch 'USB=connected HID=ready') { throw 'USB HID is not ready.' }
-    $option = Read-Host 'Type PIN to set a code, OFF to disable PIN, RGB ON or RGB OFF for GPIO48'
+    $option = Read-Host 'PIN = Wi-Fi PIN, OFF = disable PIN, BLE PAIR = new pairing code, BLE OFF = disable protected BLE, RGB ON/OFF'
     if ($option -eq 'PIN') {
-        $secret = Read-Host 'New 8 digit PIN (disables Bluetooth)' -AsSecureString
+        $secret = Read-Host 'New 8 digit Wi-Fi PIN' -AsSecureString
         $code = [System.Net.NetworkCredential]::new('', $secret).Password
         if ($code -notmatch '^[0-9]{8}$') { throw 'Expected 8 digits' }
         $command = "PIN $code"
     } elseif ($option -eq 'OFF') { $command = 'PIN OFF' }
-    elseif ($option -in @('RGB ON','RGB OFF')) { $command = $option.ToUpperInvariant() }
+    elseif ($option -in @('RGB ON','RGB OFF','BLE PAIR','BLE OFF')) { $command = $option.ToUpperInvariant() }
     else { throw 'Cancelled' }
+    if ($option -like 'BLE *' -and $info -notmatch 'FW=4\.0\.2') {throw 'Protected Bluetooth requires firmware 4.0.2.'}
     $serial.DiscardInBuffer()
     $serial.WriteLine($command)
     Write-Host ($serial.ReadLine().Trim())

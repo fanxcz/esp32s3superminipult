@@ -6,9 +6,13 @@
 
 Use your Android phone as a wireless trackpad, keyboard, slide remote or gamepad. Plug the ESP32-S3 into your computer over USB. Your phone talks to the board over Wi-Fi or Bluetooth LE. The computer sees USB input devices and a small drive called **PULT**.
 
-**[Download the Android 4.0.1 APK](https://github.com/fanxcz/esp32s3superminipult/releases/download/v4.0.1/Pult-Android-4.0.1.apk)** · [Release notes](https://github.com/fanxcz/esp32s3superminipult/releases/tag/v4.0.1) · [SHA-256 checksums](SHA256SUMS) · [Builds and tests](https://github.com/fanxcz/esp32s3superminipult/actions/workflows/build.yml)
+**[Download the Android 4.0.2 APK](https://github.com/fanxcz/esp32s3superminipult/releases/download/v4.0.2/Pult-Android-4.0.2.apk)** · [Release notes](https://github.com/fanxcz/esp32s3superminipult/releases/tag/v4.0.2) · [SHA-256 checksums](SHA256SUMS) · [Builds and tests](https://github.com/fanxcz/esp32s3superminipult/actions/workflows/build.yml)
 
-**Missing BLE notification channel?** [Update existing boards to 4.0.1 without formatting](https://github.com/fanxcz/esp32s3superminipult/releases/download/v4.0.1/Pult-Update-BLE-4.0.1.zip). Save important files, eject PULT and run UPDATE-BLE.bat. Reconnect USB and toggle phone Bluetooth after flashing. An APK update alone cannot fix missing TX.
+**Missing BLE notification channel?** [Update existing boards to 4.0.2 without formatting](https://github.com/fanxcz/esp32s3superminipult/releases/download/v4.0.2/Pult-Update-BLE-4.0.2.zip). Save important files, eject PULT and run UPDATE-BLE.bat. Reconnect USB and toggle phone Bluetooth after flashing. An APK update alone cannot fix missing TX.
+
+### Bluetooth and panels in 4.0.2
+
+Use the Android update for reconnects and panel sharing. A page file contains eight buttons, with macro references resolved locally. Upgrade the board for protected pairing and set a Wi-Fi PIN before choosing BLE PAIR. [Setup steps](https://github.com/fanxcz/esp32s3superminipult/releases/tag/v4.0.2)
 
 ## EN / RU typing and seven shortcut panels
 
@@ -32,7 +36,7 @@ Android 9 emulator, board offline. Pult follows the phone language, with English
 - Open **Panels** and select a template for slides, browsing or editing. Confirm before replacing a page. Hold a tile to change its action, size or position.
 - **Board → Settings backup** exports appearance, input and gamepad preferences. Import replaces these settings after confirmation. It excludes PINs, macros, custom buttons and network profiles.
 - [Open the factory Wi-Fi QR](site/wifi.png) on another screen and scan it with your phone. If the password changed, connect manually.
-- [Download Pult-Web-4.0.1.zip](https://github.com/fanxcz/esp32s3superminipult/releases/download/v4.0.1/Pult-Web-4.0.1.zip) and extract it. Run **START-WEB.bat** on Windows. On Linux or macOS run `python3 -m http.server 8080 --bind 127.0.0.1` inside the extracted folder and open http://127.0.0.1:8080 in desktop Chrome or Edge. The installer loads ESP Web Tools over the internet. **Flashing installs STORAGE and erases PULT files without backup.**
+- [Download Pult-Web-4.0.2.zip](https://github.com/fanxcz/esp32s3superminipult/releases/download/v4.0.2/Pult-Web-4.0.2.zip) and extract it. Run **START-WEB.bat** on Windows. On Linux or macOS run `python3 -m http.server 8080 --bind 127.0.0.1` inside the extracted folder and open http://127.0.0.1:8080 in desktop Chrome or Edge. The installer loads ESP Web Tools over the internet. **Flashing installs STORAGE and erases PULT files without backup.**
 
 ## Set up a new board
 
@@ -56,7 +60,7 @@ You need an ESP32-S3 SuperMini with **4 MiB flash**, a USB data cable connected 
 
 ## Connect your phone
 
-1. With the board in normal USB mode, run `Set-PIN.bat` from the project ZIP. Select the port and `PIN`, then set eight digits. A PIN disables Bluetooth LE. Without a PIN, nearby BLE clients or devices on the network may control your computer.
+1. With the board in normal USB mode, run `Set-PIN.bat` from the project ZIP. Select the port and `PIN`, then set eight digits. A PIN disables open Bluetooth. Use BLE PAIR on firmware 4.0.2 for protected Bluetooth. Without a PIN, nearby BLE clients or devices on the network may control your computer.
 2. Join **ESP32-HID-AP** on the phone. The factory password is `12345678`. Stay connected when Android reports no internet. Existing boards may retain earlier settings.
 3. Open [board settings](http://192.168.4.1/) and change the default Wi-Fi password. If prompted, sign in as `pult` with your PIN. Reconnect after changing the password.
 4. In Pult, open **Board → Connection**. Use `192.168.4.1`, port `8765`, and your PIN. Open **Remote** and move one finger across the trackpad. You can also use the [browser remote](http://192.168.4.1/remote) on the board network.

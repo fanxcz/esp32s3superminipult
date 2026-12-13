@@ -16,6 +16,9 @@ import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanResult;
 import android.bluetooth.le.ScanSettings;
 import android.content.Context;
+import android.content.BroadcastReceiver;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -27,6 +30,8 @@ import java.util.UUID;
 @SuppressLint("MissingPermission")
 final class BleLink implements Link {
     private static final UUID SERVICE = UUID.fromString("6e400001-b5a3-f393-e0a9-e50e24dcca9e");
+    private static final UUID SECURE = UUID.fromString("6e400011-b5a3-f393-e0a9-e50e24dcca9e");
+    private UUID serviceId = SERVICE;
     private static final UUID RX = UUID.fromString("6e400002-b5a3-f393-e0a9-e50e24dcca9e");
     private static final UUID TX = UUID.fromString("6e400003-b5a3-f393-e0a9-e50e24dcca9e");
     private static final UUID CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
@@ -44,7 +49,22 @@ final class BleLink implements Link {
     private boolean closed;
     private int mtu = 23;
     private long started;
-    private final Runnable timeout = () -> fail(Lang.t("плата не ответила вовремя","Board timed out"));
+    private String timeoutMessage;
+    private final Runnable timeout = () -> fail(timeoutMessage);
+    private boolean waitingForBond;
+    private boolean bondReceiverRegistered;
+    private final BroadcastReceiver bondReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context ignored, Intent intent) {
+            BluetoothDevice device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+            if (!waitingForBond || gatt == null || !gatt.getDevice().equals(device)) return;
+            if (device.getBondState() == BluetoothDevice.BOND_BONDED) {
+                waitingForBond = false;
+                negotiateMtu();
+            } else if (device.getBondState() == BluetoothDevice.BOND_NONE) {
+                fail(Lang.t("Привязка отклонена. Проверьте код Bluetooth","Pairing failed. Check the Bluetooth code"));
+            }
+        }
+    };
     private final Runnable keepAlive = () -> send(new Command("ping"));
 
     BleLink(Context context, Listener listener) {
@@ -66,7 +86,7 @@ final class BleLink implements Link {
                 return;
             }
             listener.state(Lang.t("Bluetooth · ищу ESP32-HID","Bluetooth · searching for ESP32-HID"), false, false);
-            deadline(11_000);
+            deadline(11_000, Lang.t("Не найден сигнал платы","Board advertisement not found"));
             scanner.startScan(null, new ScanSettings.Builder()
                     .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), scan);
         } catch (RuntimeException error) {
@@ -78,13 +98,16 @@ final class BleLink implements Link {
         @Override public void onScanResult(int type, ScanResult result) {
             if (result.getScanRecord() == null) return;
             var uuids = result.getScanRecord().getServiceUuids();
-            if (!"ESP32-HID".equals(result.getScanRecord().getDeviceName())
+            String deviceName = result.getScanRecord().getDeviceName();
+            boolean secured = "Pult Secure".equals(deviceName) || (uuids != null && uuids.contains(new ParcelUuid(SECURE)));
+            if (!secured && !"ESP32-HID".equals(deviceName)
                     && (uuids == null || !uuids.contains(new ParcelUuid(SERVICE)))) return;
             ui.post(() -> {
                 if (closed || gatt != null) return;
                 stopScan();
                 listener.state(Lang.t("Bluetooth · настраиваю GATT","Bluetooth · configuring"), false, false);
-                deadline(10_000);
+                serviceId = secured ? SECURE : SERVICE;
+                deadline(10_000, Lang.t("Нет ответа при подключении GATT","GATT connection timed out"));
                 try {
                     gatt = result.getDevice().connectGatt(context, false, callbacks, BluetoothDevice.TRANSPORT_LE);
                     if (gatt == null) fail(Lang.t("не удалось открыть GATT","Could not open Bluetooth"));
@@ -114,11 +137,13 @@ final class BleLink implements Link {
         @Override public void onServicesDiscovered(BluetoothGatt source, int status) {
             ui.post(() -> {
                 if (!current(source)) return;
-                BluetoothGattService service = source.getService(SERVICE);
+                BluetoothGattService service = source.getService(serviceId);
                 if (status != BluetoothGatt.GATT_SUCCESS || service == null) {
                     fail(Lang.t("у платы нет сервиса ESP32 HID","Service missing"));
-                } else if (!source.requestMtu(517)) {
-                    subscribe();
+                } else if (serviceId.equals(SECURE) && source.getDevice().getBondState() != BluetoothDevice.BOND_BONDED) {
+                    pair(source.getDevice());
+                } else {
+                    negotiateMtu();
                 }
             });
         }
@@ -180,8 +205,34 @@ final class BleLink implements Link {
 
     private boolean current(BluetoothGatt source) { return !closed && gatt == source; }
 
+    private void pair(BluetoothDevice device) {
+        try {
+            IntentFilter filter = new IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
+            if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(bondReceiver, filter, Context.RECEIVER_EXPORTED);
+            else context.registerReceiver(bondReceiver, filter);
+            bondReceiverRegistered = true;
+            waitingForBond = true;
+            listener.state(Lang.t("Bluetooth · введите код привязки","Bluetooth · enter pairing code"), false, false);
+            deadline(60_000, Lang.t("Истекло время привязки","Pairing timed out"));
+            int state = device.getBondState();
+            if (state == BluetoothDevice.BOND_BONDED) {
+                waitingForBond = false;
+                negotiateMtu();
+            } else if (state != BluetoothDevice.BOND_BONDING && !device.createBond()) {
+                fail(Lang.t("Не удалось начать привязку Bluetooth","Could not start Bluetooth pairing"));
+            }
+        } catch (RuntimeException error) {
+            fail(Lang.t("Ошибка доступа при привязке Bluetooth","Bluetooth pairing unavailable"));
+        }
+    }
+
+    private void negotiateMtu() {
+        deadline(7_000, Lang.t("Нет ответа на настройку MTU","MTU negotiation timed out"));
+        if (!gatt.requestMtu(517)) subscribe();
+    }
+
     private void subscribe() {
-        BluetoothGattService service = gatt.getService(SERVICE);
+        BluetoothGattService service = gatt.getService(serviceId);
         if(service==null){fail(Lang.t("Сервис BLE исчез. Переподключите плату","BLE service disappeared. Reconnect."));return;}
         rx = service.getCharacteristic(RX);
         BluetoothGattCharacteristic tx = service.getCharacteristic(TX);
@@ -198,6 +249,7 @@ final class BleLink implements Link {
         if(!gatt.setCharacteristicNotification(tx,true)){
             fail(Lang.t("Android не включил уведомления TX. Перевключите Bluetooth","Android could not enable TX notifications. Restart Bluetooth."));return;
         }
+        deadline(7_000, Lang.t("Нет ответа на подписку BLE","BLE subscription timed out"));
         byte[] value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE;
         boolean accepted;
         if (Build.VERSION.SDK_INT >= 33) {
@@ -234,7 +286,7 @@ final class BleLink implements Link {
         writeDone = false;
         notification = null;
         started = SystemClock.elapsedRealtime();
-        deadline(6_000);
+        deadline(9_000, Lang.t("Нет ответа на команду BLE","No response to BLE command") + " · " + pending.name);
         byte[] bytes = pending.bytes();
         int type = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT;
         boolean accepted;
@@ -261,13 +313,14 @@ final class BleLink implements Link {
                 return;
             }
             verified = true;
-            listener.state("Bluetooth · ESP32-HID · MTU " + mtu, true, false);
+            listener.state("Bluetooth · " + (serviceId.equals(SECURE) ? "Pult Secure" : "ESP32-HID") + " · MTU " + mtu, true, false);
         }
         listener.reply(command, notification, SystemClock.elapsedRealtime() - started);
         drain();
     }
 
-    private void deadline(long millis) {
+    private void deadline(long millis, String message) {
+        timeoutMessage = message;
         ui.removeCallbacks(timeout);
         ui.postDelayed(timeout, millis);
     }
@@ -287,6 +340,11 @@ final class BleLink implements Link {
     @Override public void close() {
         closed = true;
         verified = false;
+        waitingForBond = false;
+        if (bondReceiverRegistered) {
+            context.unregisterReceiver(bondReceiver);
+            bondReceiverRegistered = false;
+        }
         ui.removeCallbacksAndMessages(null);
         queue.clear();
         stopScan();

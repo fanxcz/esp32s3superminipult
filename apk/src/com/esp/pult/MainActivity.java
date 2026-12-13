@@ -66,7 +66,19 @@ public final class MainActivity extends Activity {
     private JSONArray recording;
     private long lastRecorded;
 
-    private final Runnable reconnect = () -> connect(mode.equals("ble") ? "ble" : "wifi");
+    private final Runnable reconnect = () -> connect(mode.equals("auto") ? channel : mode);
+    private final android.content.BroadcastReceiver bluetoothState = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(android.content.Context context, Intent intent) {
+            if (!active || !desired || (!mode.equals("ble") && !channel.equals("ble"))) return;
+            int state = intent.getIntExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, -1);
+            if (state == android.bluetooth.BluetoothAdapter.STATE_OFF) {
+                disconnect();
+                updateStatus(Lang.t("Bluetooth выключен","Bluetooth is off"), false);
+            } else if (state == android.bluetooth.BluetoothAdapter.STATE_ON && !ready) {
+                connect("ble");
+            }
+        }
+    };
     private final Runnable telemetry = () -> {
         send(new Command("stats"), false);
         scheduleStats();
@@ -99,7 +111,11 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStart() {
         super.onStart();
-        active = true;transfer.removeCallbacks(streamTick);streamTick.run();
+        active = true;
+        android.content.IntentFilter bluetooth = new android.content.IntentFilter(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(bluetoothState, bluetooth, android.content.Context.RECEIVER_EXPORTED);
+        else registerReceiver(bluetoothState, bluetooth);
+        transfer.removeCallbacks(streamTick);streamTick.run();
         if(busy)return;
         checkUpdate(false);
         if (desired) connect(mode.equals("ble") ? "ble" : "wifi");
@@ -109,6 +125,7 @@ public final class MainActivity extends Activity {
     @Override protected void onStop() {
         stopModes();
         active = false;
+        unregisterReceiver(bluetoothState);
         disconnect();
         super.onStop();
     }
@@ -130,7 +147,7 @@ public final class MainActivity extends Activity {
         root.setBackgroundColor(BG);
         root.setPadding(dp(13), dp(6), dp(13), dp(4));
         LinearLayout header = row();
-        TextView title = label(Lang.t("Пульт  4.0.1","Pult  4.0.1"), 23, TEXT);
+        TextView title = label(Lang.t("Пульт  4.0.2","Pult  4.0.2"), 23, TEXT);
         title.setTypeface(null, Typeface.BOLD);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         header.addView(button("?",ACCENT,()->guide(0)),new LinearLayout.LayoutParams(dp(48),dp(48)));
@@ -467,6 +484,10 @@ public final class MainActivity extends Activity {
     }
     private void deck(LinearLayout c){
         int n=prefs.getInt("deck",0);
+        LinearLayout files = row();
+        weighted(files,button(Lang.t("Экспорт листа","Export page"),TEXT,()->pickPanelFile(n,true)));
+        weighted(files,button(Lang.t("Импорт листа","Import page"),TEXT,()->pickPanelFile(n,false)));
+        add(c,files,4);
         LinearLayout bar=row();
         for(int i=0;i<3;i++){int j=i;weighted(bar,button(Lang.t("Лист ","Page ")+(i+1),i==n?ACCENT:TEXT,()->{prefs.edit().putInt("deck",j).apply();selected=-1;render();}));}
         add(c,bar,4);
@@ -497,6 +518,53 @@ public final class MainActivity extends Activity {
             }add(c,row,5);
         }
     }
+    private static final int PANEL_EXPORT = 410, PANEL_IMPORT = 413;
+
+    private void pickPanelFile(int page, boolean export) {
+        Intent picker = new Intent(export ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(export ? "text/plain" : "*/*");
+        if (export) picker.putExtra(Intent.EXTRA_TITLE, "Pult-panel-" + (page + 1) + ".pultpanel.txt");
+        startActivityForResult(picker, (export ? PANEL_EXPORT : PANEL_IMPORT) + page);
+    }
+
+    private void panelFile(int page, boolean export, android.net.Uri uri) {
+        new Thread(() -> {
+            try {
+                if (export) {
+                    try (java.io.OutputStream out = getContentResolver().openOutputStream(uri,"wt")) {
+                        PanelFile.write(PanelFile.snapshot(prefs,page),out);
+                    }
+                    runOnUiThread(() -> notice(Lang.t("Лист сохранён","Page saved"),false));
+                    return;
+                }
+                java.util.Properties data;
+                try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+                    data = PanelFile.read(in);
+                }
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    new AlertDialog.Builder(this)
+                        .setTitle(Lang.t("Заменить лист ","Replace page ") + (page + 1) + "?")
+                        .setMessage(Lang.t("Файл заменит восемь кнопок. Ссылки #1–#8 используют местные макросы. Импорт ничего не запускает.",
+                                "This replaces eight buttons. Links #1–#8 use local macros. Import does not run any actions."))
+                        .setNegativeButton(android.R.string.cancel,null)
+                        .setPositiveButton(android.R.string.ok,(dialog,which)->{
+                            SharedPreferences.Editor editor = prefs.edit();
+                            for (int tile = 0; tile < PanelFile.TILES; tile++)
+                                for (String field : PanelFile.FIELDS)
+                                    editor.putString(field + (page * PanelFile.TILES + tile),data.getProperty(field + tile));
+                            editor.apply();
+                            selected = -1;
+                            render();
+                        }).show();
+                });
+            } catch (java.io.IOException | RuntimeException error) {
+                runOnUiThread(() -> notice(Lang.t("Ошибка файла панели","Panel file error"),true));
+            }
+        },"panel-file").start();
+    }
+
     private void editTile(int k){
         LinearLayout box=column();
         EditText name=input(Lang.t("Название","Name"),prefs.getString("tile"+k,""),1);
@@ -921,7 +989,7 @@ public final class MainActivity extends Activity {
                 if(pings>0)return;
                 pings=10;totalPing=0;worst=0;send(new Command("ping"),false);
             }),4);
-            add(c,button(Lang.t("Сохранить отчёт без текста команд","Save report without command text"),TEXT,()->export(Lang.t("Пульт 4.0.1 · ","Pult 4.0.1 · ")+channel+"\n"+diag+"\n"+latestStats+"\n"+live.getText()+"\n"+String.join("\n",events),false)),4);
+            add(c,button(Lang.t("Сохранить отчёт без текста команд","Save report without command text"),TEXT,()->export(Lang.t("Пульт 4.0.2 · ","Pult 4.0.2 · ")+channel+"\n"+diag+"\n"+latestStats+"\n"+live.getText()+"\n"+String.join("\n",events),false)),4);
             LinearLayout logs=section(Lang.t("События сеанса","Session events"));
             logEvents=label(String.join("\n",events),12,MUTED);
             logEvents.setTextIsSelectable(true);add(logs,logEvents,4);
@@ -930,7 +998,7 @@ public final class MainActivity extends Activity {
             LinearLayout c=section(Lang.t("Обновление по Wi-Fi","Wi-Fi update"));
             info=label(Lang.t("Плата ","Board ")+board+"  ·  "+host+"\n"+layoutInfo(),14,ACCENT);add(c,info,2);
             add(c,label(Lang.t("Подключитесь к Wi-Fi платы. Если PIN ещё не задан, один раз запустите Set-PIN.bat через USB. Введите PIN в разделе «Связь».","Join board Wi-Fi. Set a PIN once over USB with Set-PIN.bat, then enter it under Connection."),13,MUTED),6);
-            add(c,button(Lang.t("Встроенная прошивка 4.0.1","Bundled firmware 4.0.1"),ACCENT,()->loadImage(null)),10);
+            add(c,button(Lang.t("Встроенная прошивка 4.0.2","Bundled firmware 4.0.2"),ACCENT,()->loadImage(null)),10);
             add(c,button(Lang.t("Выбрать свой файл .bin","Choose .bin file"),TEXT,()->{
                 if(!busy&&!reading)startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),310);
             }),5);
@@ -994,6 +1062,11 @@ public final class MainActivity extends Activity {
         }
         if(code!=RESULT_OK||data==null||data.getData()==null)return;
         android.net.Uri uri=data.getData();
+        if (request >= PANEL_EXPORT && request < PANEL_IMPORT + 3) {
+            boolean export = request < PANEL_IMPORT;
+            panelFile(request - (export ? PANEL_EXPORT : PANEL_IMPORT), export, uri);
+            return;
+        }
         if(request==401||request==402){settingsFile(request,uri);return;}
         if(request==310)loadImage(uri);
         if(request==311 && exportData!=null){
@@ -1016,7 +1089,7 @@ public final class MainActivity extends Activity {
         reading=true;selectedImage=null;ota(Lang.t("Проверяю образ…","Checking image…"),0);
         new Thread(()->{
             try{
-                String name=Lang.t("Пульт 4.0.1 · встроенный","Pult 4.0.1 · bundled");
+                String name=Lang.t("Пульт 4.0.2 · встроенный","Pult 4.0.2 · bundled");
                 if(uri!=null){
                     name=Lang.t("Файл с телефона","Local file");
                     try(android.database.Cursor cursor=getContentResolver().query(uri,new String[]{"_display_name"},null,null,null)){
@@ -1127,7 +1200,7 @@ public final class MainActivity extends Activity {
     }
     private void guide(int step){
         String[] titles={Lang.t("Подключите плату","Plug in the board"),Lang.t("Подключите телефон","Connect your phone"),Lang.t("Проверьте управление","Test the controls")};
-        String[] hints={Lang.t("Подключите ESP32-S3 к ПК USB-кабелем передачи данных без BOOT. Для Bluetooth нужна прошивка 4.0.1.","Use a USB data cable to connect the ESP32-S3 to your PC without holding BOOT. For Bluetooth, install firmware 4.0.1."),
+        String[] hints={Lang.t("Подключите ESP32-S3 к ПК USB-кабелем передачи данных без BOOT. Для Bluetooth нужна прошивка 4.0.2.","Use a USB data cable to connect the ESP32-S3 to your PC without holding BOOT. For Bluetooth, install firmware 4.0.2."),
             Lang.t("Выберите сеть ESP32-HID-AP и останьтесь в сети без интернета. Заводской пароль 12345678. Смените его после подключения.","Join ESP32-HID-AP and stay connected without internet. The default password is 12345678. Change it after setup."),
             Lang.t("Откройте поиск и подтвердите адрес платы. Если включён PIN, введите его в разделе связи. Проведите пальцем по трекпаду.","Find the board and confirm its address. If a PIN is enabled, enter it under Connection. Swipe on the trackpad.")};
         AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle((step+1)+" / 3    "+titles[step]).setMessage(hints[step])
@@ -1224,7 +1297,7 @@ public final class MainActivity extends Activity {
         LinearLayout quick=section(Lang.t("Быстрый старт","Quick start"));
         add(quick,button(Lang.t("Найти плату","Find board"),ACCENT,this::discover),3);
         add(quick,button(Lang.t("Обучение","Walkthrough"),TEXT,()->guide(0)),4);
-        LinearLayout updates=section("Pult 4.0.1 · GitHub");
+        LinearLayout updates=section("Pult 4.0.2 · GitHub");
         add(updates,button(Lang.t("Проверить обновления","Check for updates"),ACCENT,()->checkUpdate(true)),3);
         setting(updates,Lang.t("Проверять раз в день","Check daily"),"autoUpdate",true,v->{});
         LinearLayout files=section(Lang.t("Копия настроек","Settings backup"));
@@ -1402,6 +1475,11 @@ public final class MainActivity extends Activity {
                 : new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION};
     }
 
+    private boolean bluetoothEnabled() {
+        android.bluetooth.BluetoothManager manager = getSystemService(android.bluetooth.BluetoothManager.class);
+        return manager != null && manager.getAdapter() != null && manager.getAdapter().isEnabled();
+    }
+
     private boolean bleAllowed() {
         for (String permission : blePermissions()) {
             if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) return false;
@@ -1452,7 +1530,7 @@ public final class MainActivity extends Activity {
                             ui.postDelayed(() -> {
                                 if (session == generation) connect("ble");
                             }, 850);
-                        } else if (desired) {
+                        } else if (desired && (!type.equals("ble") || bluetoothEnabled())) {
                             ui.postDelayed(reconnect, 4_000);
                         }
                     }

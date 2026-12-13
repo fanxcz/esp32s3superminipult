@@ -30,7 +30,7 @@ try {
     $data = Join-Path $root 'data'
     $app = Join-Path $data 'app.bin'
     $selector = Join-Path $data 'boot_app0.bin'
-    if ((Get-Item $app).Length -gt 0x190000 -or (Get-FileHash $app).Hash -ne 'dbdcdcf75e89faf2e52a521732ee18bc0f66bd299c46794cddbf6b01bc9f066b') {throw 'Invalid application image'}
+    if ((Get-Item $app).Length -gt 0x190000 -or (Get-FileHash $app).Hash -ne '15451b89d0d60a96ca856afff373fc3d41f061fbc4f1231981032adc9e3ad774') {throw 'Invalid application image'}
     if ((Get-Item $selector).Length -ne 8192 -or (Get-FileHash $selector).Hash -ne 'f94c5d786a7a8fab06ac5d10e33bf37711a6697636dc037559ea19cc410a17f0') {throw 'Invalid boot selector'}
     New-Item -ItemType Directory -Force $tools | Out-Null
     $flashTool = Join-Path $tools 'esptool-5.3.1'
@@ -43,7 +43,7 @@ try {
     if (-not $cli) { throw 'esptool.exe is missing after setup.' }
 
 
-    Write-Host 'Pult 4.0.1 BLE update for existing FULL or STORAGE boards. No drive format.'
+    Write-Host 'Pult 4.0.2 BLE update for existing FULL or STORAGE boards. No drive format.'
     Write-Host 'Save important files. Safely eject PULT and close serial monitors.'
     Write-Host 'Hold BOOT, tap RESET and release BOOT. No RESET? Reconnect USB holding BOOT, then release.'
     [void](Read-Host 'Press Enter after Windows detects the board')

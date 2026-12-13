@@ -60,6 +60,8 @@ USBHIDKeyboard Keyboard;
 USBHIDGamepad Game;
 static bool rgbEnabled;
 static String pinCode;
+static String blePasskey;
+static bool clearBleBonds;
 static bool unlocked[256]={};
 static uint32_t lastTry,gameTime,frames,missing;
 static bool gameLive;
@@ -213,7 +215,7 @@ static int cyrUsage(uint16_t cp, bool &shift) {
   shift = false;
   uint16_t low = cp;
   if (low >= 0x0410 && low <= 0x042F) { low += 0x20; shift = true; }   // А-Я -> а-я + shift
-  if (low == 0x0401) { shift = true; low = 0x0451; }                  // Ё
+  if (low == 0x0402) { shift = true; low = 0x0451; }                  // Ё
   if (low == 0x0451) { return 0x35; }                                 // ё -> `
   if (low < 0x0430 || low > 0x044F) return -1;
   // порядок русского алфавита без ё:
@@ -446,7 +448,7 @@ static void handleCommand(char *line) {
   }
   if (!strcmp(line, "MOUSE_DIAG")) {
     char report[128];
-    snprintf(report, sizeof(report), "USB=%s HID=%s mouse_sent=%lu mouse_errors=%lu FW=4.0.1",
+    snprintf(report, sizeof(report), "USB=%s HID=%s mouse_sent=%lu mouse_errors=%lu FW=4.0.2",
              USB ? "connected" : "disconnected", Mouse.ready() ? "ready" : "waiting",
              static_cast<unsigned long>(Mouse.sentCount()), static_cast<unsigned long>(Mouse.errorCount()));
     outln(report);
@@ -580,7 +582,7 @@ static void handleCommand(char *line) {
   else if (strcmp(line, "BRIGHTNESS_DOWN") == 0) { tapConsumer(CONSUMER_CONTROL_BRIGHTNESS_DECREMENT); outln("ok"); }
   else if (strcmp(line, "STATS") == 0) {
     String j = "{\"uptime_ms\":" + String(millis());
-    j += ",\"fw\":\"4.0.1\"";
+    j += ",\"fw\":\"4.0.2\"";
     j += ",\"frames\":" + String(frames) + ",\"gaps\":" + String(missing);
     j += ",\"hid_sent\":" + String(Mouse.sentCount()) + ",\"hid_err\":" + String(Mouse.errorCount());
     j += ",\"reset\":" + String((int)esp_reset_reason()) + ",\"slot\":\"" + String(esp_ota_get_running_partition()->label) + "\"";
@@ -868,6 +870,7 @@ static void webSocketEvent(uint8_t num, WStype_t type, uint8_t *payload, size_t 
 // UUIDs — Nordic UART Service (NUS), приложение пишет в RX, читает TX.
 
 #define NUS_SERVICE_UUID "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
+#define NUS_SECURE_UUID "6e400011-b5a3-f393-e0a9-e50e24dcca9e"
 #define NUS_RX_UUID      "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
 #define NUS_TX_UUID      "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
 
@@ -887,7 +890,23 @@ static void bleSendReply() {
 }
 
 static void bleSetup() {
-  BLE.begin("ESP32-HID");
+  const bool secured = blePasskey.length() == 6;
+  if (!BLE.begin(secured ? "Pult Secure" : "ESP32-HID")) return;
+  if (secured) {
+    auto security = BLE.getSecurity();
+    security.setStaticPassKey(blePasskey.toInt());
+    security.setIOCapability(BLEIOCapability::DisplayOnly);
+    security.setAuthenticationMode(true, true, true);
+    if (clearBleBonds) {
+      if (!security.deleteAllBonds()) {
+        Console.println("[BLE] Could not clear bonds; pairing is disabled");
+        return;
+      }
+      prefs.begin("access", false);
+      prefs.remove("bleReset");
+      prefs.end();
+    }
+  }
   BLE.setMTU(517);  // вместить JSON-ответ STATS в одно уведомление
   bleServer = BLE.createServer();
   bleServer.onConnect([](BLEServer &s, const BLEConnInfo &c) {
@@ -899,11 +918,12 @@ static void bleSetup() {
     Console.println("[BLE] client disconnected");
     BLE.startAdvertising();
   });
-  BLEService svc = bleServer.createService(BLEUUID("6e400001-b5a3-f393-e0a9-e50e24dcca9e"));
+  const BLEUUID serviceUuid(secured ? NUS_SECURE_UUID : NUS_SERVICE_UUID);
+  BLEService svc = bleServer.createService(serviceUuid);
   BLECharacteristic rx = svc.createCharacteristic(
       BLEUUID("6e400002-b5a3-f393-e0a9-e50e24dcca9e"),
       BLEProperty::Write | BLEProperty::WriteNR,
-      BLEPermission::WriteOpen);
+      secured ? BLEPermission::WriteAuthenticated : BLEPermission::WriteOpen);
   rx.onWrite([](BLECharacteristic &chr, const BLEConnInfo &conn) {
     size_t len = 0;
     const uint8_t *d = chr.getValue(&len);
@@ -920,7 +940,8 @@ static void bleSetup() {
   });
   bleTx = svc.createCharacteristic(
       BLEUUID("6e400003-b5a3-f393-e0a9-e50e24dcca9e"),
-      BLEProperty::Read | BLEProperty::Notify, BLEPermission::ReadOpen);
+      BLEProperty::Read | BLEProperty::Notify,
+      secured ? BLEPermission::ReadAuthenticated : BLEPermission::ReadOpen);
   if (!rx || !bleTx) {
     Console.println("[BLE] RX/TX creation failed");
     return;
@@ -930,7 +951,7 @@ static void bleSetup() {
     return;
   }
   BLEAdvertising adv = BLE.getAdvertising();
-  adv.addServiceUUID(BLEUUID("6e400001-b5a3-f393-e0a9-e50e24dcca9e"));
+  adv.addServiceUUID(serviceUuid);
   adv.setScanResponse(true);
   adv.setInterval(100, 200);   // реже анонсы = меньше радиопомех для Wi-Fi
   BLE.startAdvertising();
@@ -1084,7 +1105,7 @@ static void webSetup() {
     if(!permitted())return;
     String h = "<!doctype html><meta name=viewport content='width=device-width'>"
       "<title>ESP32-HID</title><body style='font-family:sans-serif;background:#111;color:#ddd;max-width:420px;margin:24px auto'>"
-      "<h2>ESP32-HID 4.0.1</h2><p><a style='color:#8cf' href=/remote>Пульт</a> · <a style='color:#8cf' href=/ota>OTA</a></p>"
+      "<h2>ESP32-HID 4.0.2</h2><p><a style='color:#8cf' href=/remote>Пульт</a> · <a style='color:#8cf' href=/ota>OTA</a></p>"
       "<form method=POST action=/save>"
       "SSID:<br><input name=ssid value='" + htmlEsc(g_ssid) + "' style='width:100%;padding:8px'><br><br>"
       "Пароль (мин. 8):<br><input name=pass type=password required style='width:100%;padding:8px'><br><br>"
@@ -1136,7 +1157,7 @@ void setup() {
   if(esp_partition_get_sha256(esp_ota_get_running_partition(),digest)==ESP_OK){
     for(int i=0;i<32;i++)snprintf(imageHash+i*2,3,"%02x",digest[i]);
   }
-  Serial0.println("[PULT 4.0.1] setup");
+  Serial0.println("[PULT 4.0.2] setup");
   Console.begin(115200);
   Console.setTxTimeoutMs(50);   // echo не должен вешать loop, если хост не читает порт
   pinMode(0, INPUT_PULLUP);
@@ -1144,6 +1165,8 @@ void setup() {
   externalDisk=prefs.getBool("sdDisk",false);
   rgbEnabled=prefs.getBool("rgb",false);
   pinCode=prefs.getString("pin","");
+  blePasskey=prefs.getString("bleKey","");
+  clearBleBonds=prefs.getBool("bleReset",false);
   prefs.end();
   sdSetup();
   driveStart();
@@ -1151,10 +1174,10 @@ void setup() {
   Keyboard.begin();
   Mouse.begin();
   Consumer.begin();
-  USB.firmwareVersion(0x0401);
-  USB.productName("Pult ESP32 4.0.1");
+  USB.firmwareVersion(0x0402);
+  USB.productName("Pult ESP32 4.0.2");
   USB.begin();
-  Serial0.println("[PULT 4.0.1] USB report protocol configured");
+  Serial0.println("[PULT 4.0.2] USB report protocol configured");
 
   // watchdog: если loop зависнет больше 15 сек — автоматический рестарт
   esp_task_wdt_config_t wdt_cfg = {};
@@ -1185,7 +1208,7 @@ void setup() {
   udp.begin(UDP_PORT);
   webSocket.begin();
   webSocket.onEvent(webSocketEvent);
-  if (!pinCode.length()) bleSetup();
+  if (!pinCode.length() || blePasskey.length() == 6) bleSetup();
   webSetup();
 
 
@@ -1254,12 +1277,30 @@ void loop() {
           rgbEnabled=!strcmp(serBuf,"RGB ON");
           prefs.begin("access",false);prefs.putBool("rgb",rgbEnabled);prefs.end();
           rgbLedWrite(48,0,0,0);Console.println("RGB saved");
+        }else if(!strcmp(serBuf,"BLE PAIR") || !strcmp(serBuf,"BLE OFF")){
+          const bool pair = !strcmp(serBuf,"BLE PAIR");
+          if (pair && !pinCode.length()) {
+            Console.println("Set a Wi-Fi PIN first");
+          } else {
+            char passkey[7];
+            snprintf(passkey, sizeof(passkey), "%06lu", (unsigned long)(esp_random() % 1000000));
+            prefs.begin("access", false);
+            if (pair) {
+              prefs.putBool("bleReset", true);
+              prefs.putString("bleKey", passkey);
+            } else prefs.remove("bleKey");
+            prefs.end();
+            if (pair) Console.printf("Pairing code: %s\n", passkey);
+            else Console.println("Secure Bluetooth disabled");
+            delay(600);ESP.restart();
+          }
         }else if(!strncmp(serBuf,"PIN ",4)){
           String next=serBuf+4;
           if(next=="OFF") next="";
           if(!next.length() || (next.length()==8 && strspn(next.c_str(),"0123456789")==8)){
             prefs.begin("access",false);
             prefs.putString("pin",next);
+            if(!next.length()) prefs.remove("bleKey");
             prefs.end();
             Console.println("PIN saved");delay(250);ESP.restart();
           }else Console.println("Invalid PIN");
