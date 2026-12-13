@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Редактор панелей Pult</title>
+<style>
+*{box-sizing:border-box}
+body{max-width:950px;margin:32px auto;padding:0 16px;font:16px/1.5 system-ui;color:#172d2a;background:#f7f6f1}
+a{color:#095d54} button,input,select{font:inherit;padding:8px}button{cursor:pointer}
+nav{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:20px 0}
+#tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+article{min-width:0;background:white;border:1px solid #aeb9b0;padding:12px}
+article input:not([type=checkbox]){width:100%;margin-bottom:8px}
+article button{padding:3px 8px}article span{cursor:grab}
+@media(max-width:780px){#tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<a href="./">Pult</a>
+<h1>Редактор панелей</h1>
+<p>Открой копию из Пульта или выбери набор для текущего листа. Перетащи карточку за номер либо используй стрелки. После редактирования сохрани копию и выбери «Восстановить всё» в приложении. Макросы из открытого файла сохраняются.</p>
+<nav>
+<label>Копия <input id="open" type="file" accept=".json,application/json"></label>
+<button id="save">Скачать копию</button>
+<label>Лист <select id="page"><option>1</option><option>2</option><option>3</option></select></label>
+<label>Набор <select id="preset"><option value="">Выбрать</option><option value="slides">Презентация</option><option value="obs">OBS</option><option value="pdf">PDF</option><option value="music">Музыка</option><option value="edit">Монтаж</option></select></label>
+</nav>
+<output id="message" aria-live="polite"></output>
+<div id="tiles"></div>
+<script>
+const byId=id=>document.getElementById(id);
+const fields=['tile','act','size'];
+const slots=Array.from({length:8},(_,i)=>i);
+const blank=()=>Object.fromEntries(slots.flatMap(i=>[[`tile${i}`,'+'],[`act${i}`,''],[`size${i}`,'64']]));
+let backup={format:'pult-deck-1',pages:[blank(),blank(),blank()],macros:slots.map(()=>({name:'',steps:[]}))};
+const sets={
+ slides:[['Назад','press LEFT'],['Далее','press RIGHT'],['С начала','press F5'],['С текущего','press SHIFT+F5'],['Чёрный экран','press B'],['Выход','press ESC']],
+ obs:[['Сцена 1','press F13'],['Сцена 2','press F14'],['Сцена 3','press F15'],['Микрофон','press F16'],['Повтор','press F17'],['Переход','press F18']],
+ pdf:[['Назад','press PAGEUP'],['Далее','press PAGEDOWN'],['Начало','press CTRL+HOME'],['Конец','press CTRL+END'],['Поиск','press CTRL+F']],
+ music:[['Пуск / пауза','play'],['Назад','prev'],['Далее','next'],['Тише','voldown'],['Громче','volup'],['Без звука','mute']],
+ edit:[['Назад','press J'],['Пауза','press K'],['Вперёд','press L'],['Метка','press M'],['Кадр назад','press LEFT'],['Кадр вперёд','press RIGHT']]
+};
+function current(){return backup.pages[byId('page').selectedIndex]}
+function swap(a,b){
+ if(!slots.includes(a)||!slots.includes(b)||a===b)return;
+ const page=current();
+ for(const key of fields)[page[key+a],page[key+b]]=[page[key+b],page[key+a]];
+ draw();
+}
+function draw(){
+ const page=current(),container=byId('tiles');
+ container.replaceChildren();
+ for(const index of slots){
+  const card=document.createElement('article');
+  const handle=document.createElement('span');
+  handle.textContent=`Кнопка ${index+1} `;
+  handle.draggable=true;
+  handle.ondragstart=event=>event.dataTransfer.setData('text/plain',String(index));
+  card.ondragover=event=>event.preventDefault();
+  card.ondrop=event=>{event.preventDefault();const source=event.dataTransfer.getData('text/plain');if(/^[0-7]$/.test(source))swap(Number(source),index)};
+  card.append(handle);
+  for(const [delta,text] of [[-1,'←'],[1,'→']]){
+   const button=document.createElement('button');
+   button.textContent=text;button.disabled=!slots.includes(index+delta);button.onclick=()=>swap(index,index+delta);
+   card.append(button);
+  }
+  for(const [field,title,max] of [['tile','Название',512],['act','Команда',600]]){
+   const label=document.createElement('label'),input=document.createElement('input');
+   label.textContent=title;input.maxLength=max;input.value=page[field+index];
+   input.oninput=()=>page[field+index]=input.value;
+   label.append(input);card.append(label);
+  }
+  const label=document.createElement('label'),large=document.createElement('input');
+  large.type='checkbox';large.checked=page['size'+index]==='100';
+  large.onchange=()=>page['size'+index]=large.checked?'100':'64';
+  label.append(large,' Крупная');card.append(label);container.append(card);
+ }
+}
+byId('page').onchange=draw;
+byId('preset').onchange=event=>{
+ const choice=event.target.value;event.target.value='';
+ if(!sets[choice]||!confirm('Заменить кнопки этого листа?'))return;
+ Object.assign(current(),blank());
+ sets[choice].forEach(([name,action],i)=>{current()['tile'+i]=name;current()['act'+i]=action});
+ byId('message').textContent=choice==='obs'?'Назначь F13–F18 в настройках горячих клавиш OBS.':
+   choice==='edit'?'Нужен редактор с управлением J/K/L.':'';
+ draw();
+};
+byId('open').onchange=async event=>{
+ const file=event.target.files[0];event.target.value='';
+ if(!file)return;
+ try{
+  if(file.size>5000000)throw Error();
+  const data=JSON.parse(await file.text());
+  if(data.format!=='pult-deck-1'||data.pages?.length!==3||data.macros?.length!==8||
+     data.pages.some(page=>slots.some(i=>fields.some(key=>typeof page[key+i]!=='string')))||
+     data.macros.some(m=>typeof m.name!=='string'||!Array.isArray(m.steps)||m.steps.length>100))throw Error();
+  backup=data;byId('message').textContent='Копия открыта';draw();
+ }catch{byId('message').textContent='Не удалось открыть копию Pult'}
+};
+byId('save').onclick=()=>{
+ const link=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(backup,null,2)],{type:'application/json'}));
+ link.href=url;link.download='Pult-Backup.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+};
+draw();
+</script>
+</body>
+</html>

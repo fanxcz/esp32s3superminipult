@@ -116,7 +116,7 @@ function Build-Apk {
     $base = Join-Path $stage 'base.apk'
     $aligned = Join-Path $stage 'aligned.apk'
     $signed = Join-Path $stage 'signed.apk'
-    $output = Join-Path $dist 'Pult-Android-4.0.2.apk'
+    $output = Join-Path $dist 'Pult-Android-4.1.0.apk'
     $keystore = Join-Path $root 'signing\debug.jks'
     if (-not (Test-Path -LiteralPath $keystore)) {
         $signing = Join-Path $tools 'development-signing'

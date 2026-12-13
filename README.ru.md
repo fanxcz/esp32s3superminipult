@@ -2,6 +2,8 @@
 
 # Пульт 4.0 для ESP32-S3 SuperMini
 
+**4.1.0** · [Файлы с телефона на диске PULT, установка и перенос панелей](https://github.com/fanxcz/esp32s3superminipult/releases/tag/v4.1.0) · [Редактор панелей](https://fanxcz.github.io/esp32s3superminipult/panels.html)
+
 **[Сайт проекта · QR-коды и установка по USB](https://fanxcz.github.io/esp32s3superminipult/)**
 
 **Android 4.0.2 · Прошивка 4.0.2 · Flash 4 МиБ**

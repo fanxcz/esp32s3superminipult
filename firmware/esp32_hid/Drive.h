@@ -14,8 +14,10 @@ static bool externalDisk=false;
 static uint32_t sectors=0;
 static volatile bool ejected=false;
 static volatile uint32_t ioErrors=0;
-static int32_t diskIO(uint32_t lba,uint32_t offset,uint8_t* data,uint32_t size,bool writing){
-    if(ejected || !sectors)return -1;
+static SemaphoreHandle_t diskMutex;
+static bool phoneOwnsDisk=false;
+static int32_t diskRaw(uint32_t lba,uint32_t offset,uint8_t* data,uint32_t size,bool writing){
+    if(!sectors)return -1;
     if(!externalDisk)return pocket.io(lba,offset,data,size,writing);
     uint64_t pos=uint64_t(lba)*512+offset;
     if(pos+size>uint64_t(sectors)*512)return -1;
@@ -31,7 +33,30 @@ static int32_t diskIO(uint32_t lba,uint32_t offset,uint8_t* data,uint32_t size,b
     }
     return size;
 }
+static int32_t diskIO(uint32_t lba,uint32_t offset,uint8_t* data,uint32_t size,bool writing){
+    if (!diskMutex || xSemaphoreTake(diskMutex, pdMS_TO_TICKS(500)) != pdTRUE) return -1;
+    int32_t result = ejected || phoneOwnsDisk ? -1 : diskRaw(lba,offset,data,size,writing);
+    xSemaphoreGive(diskMutex);
+    return result;
+}
+static bool claimPhoneDisk(){
+    if (!diskMutex || xSemaphoreTake(diskMutex, pdMS_TO_TICKS(500)) != pdTRUE) return false;
+    bool available = sectors && ejected && !phoneOwnsDisk;
+    if (available) phoneOwnsDisk = true;
+    xSemaphoreGive(diskMutex);
+    return available;
+}
+static void releasePhoneDisk(bool publish){
+    xSemaphoreTake(diskMutex,portMAX_DELAY);
+    phoneOwnsDisk = false;
+    if (publish) {
+        ejected = false;
+        drive.mediaPresent(true);
+    }
+    xSemaphoreGive(diskMutex);
+}
 static void driveStart(){
+    diskMutex = xSemaphoreCreateMutex();
     if(externalDisk){
         if(sdReady&&SD.sectorSize()==512)sectors=SD.numSectors();
         sdReady=false; // No filesystem calls while host owns the SD card.
@@ -50,7 +75,14 @@ static void driveStart(){
         int32_t r=diskIO(l,o,d,n,true);if(r<0)ioErrors++;return r;
     });
     drive.onStartStop([](uint8_t,bool start,bool eject)->bool{
-        if(eject){ejected=!start;drive.mediaPresent(start&&sectors>0);}return true;
+        if (!diskMutex || xSemaphoreTake(diskMutex,pdMS_TO_TICKS(500)) != pdTRUE) return false;
+        bool permitted = !start || !phoneOwnsDisk;
+        if (eject && permitted) {
+            ejected = !start;
+            drive.mediaPresent(start && sectors > 0);
+        }
+        xSemaphoreGive(diskMutex);
+        return permitted;
     });
     drive.isWritable(true);
     bool ok=drive.begin(sectors?sectors:196,512);

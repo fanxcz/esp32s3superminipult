@@ -147,7 +147,7 @@ public final class MainActivity extends Activity {
         root.setBackgroundColor(BG);
         root.setPadding(dp(13), dp(6), dp(13), dp(4));
         LinearLayout header = row();
-        TextView title = label(Lang.t("Пульт  4.0.2","Pult  4.0.2"), 23, TEXT);
+        TextView title = label(Lang.t("Пульт  4.1.0","Pult  4.1.0"), 23, TEXT);
         title.setTypeface(null, Typeface.BOLD);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         header.addView(button("?",ACCENT,()->guide(0)),new LinearLayout.LayoutParams(dp(48),dp(48)));
@@ -397,6 +397,18 @@ public final class MainActivity extends Activity {
         LinearLayout drive=section(Lang.t("USB-накопитель","USB drive"));
         storageState=label(diskStatus,14,ACCENT);add(drive,storageState,4);
         add(drive,label(Lang.t("Размер внутреннего PULT зависит от разметки. Для microSD используйте Disk-Mode.bat. Перед обновлением или отключением безопасно извлеките накопитель.","Internal drive size"),13,MUTED),6);
+        add(drive,button(Lang.t("Отправить файлы на плату","Send files to board"),ACCENT,()->{
+            if (!validAddress(host)) {
+                notice(Lang.t("Проверьте адрес платы","Check the board address"),true);
+                return;
+            }
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW,new android.net.Uri.Builder()
+                    .scheme("http").encodedAuthority(host).path("/files").build()));
+            } catch (android.content.ActivityNotFoundException error) {
+                notice(Lang.t("Откройте /files в браузере","Open /files in your browser"),true);
+            }
+        }),4);
         add(drive,button(Lang.t("Обновить состояние","Refresh status"),TEXT,()->run("stats")),4);
         transfer.removeCallbacks(streamTick);streamTick.run();
     }
@@ -488,6 +500,10 @@ public final class MainActivity extends Activity {
         weighted(files,button(Lang.t("Экспорт листа","Export page"),TEXT,()->pickPanelFile(n,true)));
         weighted(files,button(Lang.t("Импорт листа","Import page"),TEXT,()->pickPanelFile(n,false)));
         add(c,files,4);
+        LinearLayout backups = row();
+        weighted(backups,button(Lang.t("Копия всех панелей","Back up all panels"),TEXT,()->pickDeck(true)));
+        weighted(backups,button(Lang.t("Восстановить всё","Restore all panels"),TEXT,()->pickDeck(false)));
+        add(c,backups,4);
         LinearLayout bar=row();
         for(int i=0;i<3;i++){int j=i;weighted(bar,button(Lang.t("Лист ","Page ")+(i+1),i==n?ACCENT:TEXT,()->{prefs.edit().putInt("deck",j).apply();selected=-1;render();}));}
         add(c,bar,4);
@@ -563,6 +579,105 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> notice(Lang.t("Ошибка файла панели","Panel file error"),true));
             }
         },"panel-file").start();
+    }
+
+    private static final int EXPORT_DECK = 416, IMPORT_DECK = 417;
+
+    private void pickDeck(boolean export) {
+        Intent picker = new Intent(export ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType(export ? "application/json" : "*/*");
+        if (export) picker.putExtra(Intent.EXTRA_TITLE,"Pult-Backup.json");
+        startActivityForResult(picker,export ? EXPORT_DECK : IMPORT_DECK);
+    }
+
+    private void deckFile(android.net.Uri uri, boolean export) {
+        new Thread(() -> {
+            try {
+                SharedPreferences macros = getSharedPreferences("macros",MODE_PRIVATE);
+                if (export) {
+                    JSONObject backup = new JSONObject().put("format","pult-deck-1");
+                    JSONArray pages = new JSONArray();
+                    for (int page = 0; page < 3; page++) {
+                        java.util.Properties panel = PanelFile.snapshot(prefs,page);
+                        PanelFile.validate(panel);
+                        JSONObject row = new JSONObject();
+                        for (String key : panel.stringPropertyNames()) {
+                            if (!key.equals("format")) row.put(key,panel.getProperty(key));
+                        }
+                        pages.put(row);
+                    }
+                    JSONArray entries = new JSONArray();
+                    for (int i = 0; i < 8; i++) {
+                        String body = macros.getString("m"+i,"");
+                        entries.put(new JSONObject().put("name",macros.getString("n"+i,""))
+                                .put("steps",body.isEmpty()?new JSONArray():macroData(body)));
+                    }
+                    backup.put("pages",pages).put("macros",entries);
+                    try (java.io.OutputStream out = getContentResolver().openOutputStream(uri,"wt")) {
+                        out.write(backup.toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    }
+                    runOnUiThread(() -> notice(Lang.t("Копия сохранена","Backup saved"),false));
+                    return;
+                }
+                JSONObject backup;
+                try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+                    java.io.ByteArrayOutputStream data = new java.io.ByteArrayOutputStream();
+                    byte[] chunk = new byte[8192];
+                    int size;
+                    while ((size = in.read(chunk)) > 0) {
+                        if (data.size() + size > 5_000_000) throw new java.io.IOException();
+                        data.write(chunk,0,size);
+                    }
+                    backup = new JSONObject(new String(data.toByteArray(),java.nio.charset.StandardCharsets.UTF_8));
+                }
+                if (!backup.getString("format").equals("pult-deck-1")) throw new JSONException("Invalid format");
+                JSONArray pages = backup.getJSONArray("pages"), entries = backup.getJSONArray("macros");
+                if (pages.length()!=3 || entries.length()!=8) throw new JSONException("Invalid counts");
+                for (int page = 0; page < 3; page++) {
+                    java.util.Properties panel = new java.util.Properties();
+                    panel.setProperty("format","pult-panel-1");
+                    JSONObject row = pages.getJSONObject(page);
+                    for (int tile = 0; tile < PanelFile.TILES; tile++)
+                        for (String field : PanelFile.FIELDS) panel.setProperty(field+tile,row.getString(field+tile));
+                    PanelFile.validate(panel);
+                }
+                for (int i = 0; i < 8; i++) {
+                    JSONObject entry = entries.getJSONObject(i);
+                    JSONArray steps = entry.getJSONArray("steps");
+                    if (entry.getString("name").length()>512 || steps.length()>100) throw new JSONException("Invalid macro");
+                    for (int step=0;step<steps.length();step++) Command.fromJson(steps.getJSONObject(step));
+                }
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    new AlertDialog.Builder(this).setTitle(Lang.t("Восстановить панели?","Restore panels?"))
+                        .setMessage(Lang.t("Будут заменены три листа и восемь слотов макросов.",
+                                "This replaces three pages and eight macro slots."))
+                        .setNegativeButton(android.R.string.cancel,null)
+                        .setPositiveButton(android.R.string.ok,(dialog,which)->{
+                            SharedPreferences.Editor panelEdit=prefs.edit(), macroEdit=macros.edit();
+                            for (int page=0;page<3;page++){
+                                JSONObject row=pages.optJSONObject(page);
+                                for (int tile=0;tile<PanelFile.TILES;tile++)
+                                    for(String field:PanelFile.FIELDS)
+                                        panelEdit.putString(field+(page*PanelFile.TILES+tile),row.optString(field+tile));
+                            }
+                            for (int i=0;i<8;i++){
+                                JSONObject entry=entries.optJSONObject(i);
+                                JSONArray steps=entry.optJSONArray("steps");
+                                if(steps.length()==0)macroEdit.remove("n"+i).remove("m"+i);
+                                else macroEdit.putString("n"+i,entry.optString("name")).putString("m"+i,steps.toString());
+                            }
+                            ui.removeCallbacksAndMessages(playback);
+                            macroEdit.apply();
+                            panelEdit.apply();
+                            selected=-1;
+                            render();
+                        }).show();
+                });
+            } catch (Exception error) {
+                runOnUiThread(()->notice(Lang.t("Ошибка копии панелей","Panel backup error"),true));
+            }
+        },"deck-backup").start();
     }
 
     private void editTile(int k){
@@ -989,7 +1104,7 @@ public final class MainActivity extends Activity {
                 if(pings>0)return;
                 pings=10;totalPing=0;worst=0;send(new Command("ping"),false);
             }),4);
-            add(c,button(Lang.t("Сохранить отчёт без текста команд","Save report without command text"),TEXT,()->export(Lang.t("Пульт 4.0.2 · ","Pult 4.0.2 · ")+channel+"\n"+diag+"\n"+latestStats+"\n"+live.getText()+"\n"+String.join("\n",events),false)),4);
+            add(c,button(Lang.t("Сохранить отчёт без текста команд","Save report without command text"),TEXT,()->export(Lang.t("Пульт 4.1.0 · ","Pult 4.1.0 · ")+channel+"\n"+diag+"\n"+latestStats+"\n"+live.getText()+"\n"+String.join("\n",events),false)),4);
             LinearLayout logs=section(Lang.t("События сеанса","Session events"));
             logEvents=label(String.join("\n",events),12,MUTED);
             logEvents.setTextIsSelectable(true);add(logs,logEvents,4);
@@ -998,7 +1113,7 @@ public final class MainActivity extends Activity {
             LinearLayout c=section(Lang.t("Обновление по Wi-Fi","Wi-Fi update"));
             info=label(Lang.t("Плата ","Board ")+board+"  ·  "+host+"\n"+layoutInfo(),14,ACCENT);add(c,info,2);
             add(c,label(Lang.t("Подключитесь к Wi-Fi платы. Если PIN ещё не задан, один раз запустите Set-PIN.bat через USB. Введите PIN в разделе «Связь».","Join board Wi-Fi. Set a PIN once over USB with Set-PIN.bat, then enter it under Connection."),13,MUTED),6);
-            add(c,button(Lang.t("Встроенная прошивка 4.0.2","Bundled firmware 4.0.2"),ACCENT,()->loadImage(null)),10);
+            add(c,button(Lang.t("Встроенная прошивка 4.1.0","Bundled firmware 4.1.0"),ACCENT,()->loadImage(null)),10);
             add(c,button(Lang.t("Выбрать свой файл .bin","Choose .bin file"),TEXT,()->{
                 if(!busy&&!reading)startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),310);
             }),5);
@@ -1062,6 +1177,10 @@ public final class MainActivity extends Activity {
         }
         if(code!=RESULT_OK||data==null||data.getData()==null)return;
         android.net.Uri uri=data.getData();
+        if (request == EXPORT_DECK || request == IMPORT_DECK) {
+            deckFile(uri,request == EXPORT_DECK);
+            return;
+        }
         if (request >= PANEL_EXPORT && request < PANEL_IMPORT + 3) {
             boolean export = request < PANEL_IMPORT;
             panelFile(request - (export ? PANEL_EXPORT : PANEL_IMPORT), export, uri);
@@ -1089,7 +1208,7 @@ public final class MainActivity extends Activity {
         reading=true;selectedImage=null;ota(Lang.t("Проверяю образ…","Checking image…"),0);
         new Thread(()->{
             try{
-                String name=Lang.t("Пульт 4.0.2 · встроенный","Pult 4.0.2 · bundled");
+                String name=Lang.t("Пульт 4.1.0 · встроенный","Pult 4.1.0 · bundled");
                 if(uri!=null){
                     name=Lang.t("Файл с телефона","Local file");
                     try(android.database.Cursor cursor=getContentResolver().query(uri,new String[]{"_display_name"},null,null,null)){
@@ -1200,7 +1319,7 @@ public final class MainActivity extends Activity {
     }
     private void guide(int step){
         String[] titles={Lang.t("Подключите плату","Plug in the board"),Lang.t("Подключите телефон","Connect your phone"),Lang.t("Проверьте управление","Test the controls")};
-        String[] hints={Lang.t("Подключите ESP32-S3 к ПК USB-кабелем передачи данных без BOOT. Для Bluetooth нужна прошивка 4.0.2.","Use a USB data cable to connect the ESP32-S3 to your PC without holding BOOT. For Bluetooth, install firmware 4.0.2."),
+        String[] hints={Lang.t("Подключите ESP32-S3 к ПК USB-кабелем передачи данных без BOOT. Для передачи файлов нужна прошивка 4.1.0.","Use a USB data cable to connect the ESP32-S3 to your PC without holding BOOT. For file transfer, install firmware 4.1.0."),
             Lang.t("Выберите сеть ESP32-HID-AP и останьтесь в сети без интернета. Заводской пароль 12345678. Смените его после подключения.","Join ESP32-HID-AP and stay connected without internet. The default password is 12345678. Change it after setup."),
             Lang.t("Откройте поиск и подтвердите адрес платы. Если включён PIN, введите его в разделе связи. Проведите пальцем по трекпаду.","Find the board and confirm its address. If a PIN is enabled, enter it under Connection. Swipe on the trackpad.")};
         AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle((step+1)+" / 3    "+titles[step]).setMessage(hints[step])
@@ -1297,7 +1416,7 @@ public final class MainActivity extends Activity {
         LinearLayout quick=section(Lang.t("Быстрый старт","Quick start"));
         add(quick,button(Lang.t("Найти плату","Find board"),ACCENT,this::discover),3);
         add(quick,button(Lang.t("Обучение","Walkthrough"),TEXT,()->guide(0)),4);
-        LinearLayout updates=section("Pult 4.0.2 · GitHub");
+        LinearLayout updates=section("Pult 4.1.0 · GitHub");
         add(updates,button(Lang.t("Проверить обновления","Check for updates"),ACCENT,()->checkUpdate(true)),3);
         setting(updates,Lang.t("Проверять раз в день","Check daily"),"autoUpdate",true,v->{});
         LinearLayout files=section(Lang.t("Копия настроек","Settings backup"));
@@ -1346,6 +1465,12 @@ public final class MainActivity extends Activity {
         weighted(modes, button("Bluetooth", mode.equals("ble") ? ACCENT : TEXT,
                 () -> choose("ble", address, portField)));
         add(connection, modes, 5);
+        if (prefs.contains("bleBoard")) {
+            add(connection, button(Lang.t("Выбрать другую плату BLE","Choose another BLE board"),TEXT,()->{
+                prefs.edit().remove("bleBoard").apply();
+                choose("ble",address,portField);
+            }),4);
+        }
         add(connection, button(Lang.t("Отключить","Disconnect"), TEXT, () -> {
             desired = false;
             disconnect();
@@ -1543,7 +1668,7 @@ public final class MainActivity extends Activity {
                 });
             }
         };
-        link = type.equals("ble") ? new BleLink(this, listener)
+        link = type.equals("ble") ? new BleLink(this, prefs, listener)
                 : new WifiLink(getSystemService(ConnectivityManager.class), host, port, listener);
         if(link instanceof WifiLink)((WifiLink)link).pin=pin;
         link.start();

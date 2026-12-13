@@ -5,6 +5,7 @@ src=here.parent/'firmware/esp32_hid'
 s=(Path(sys.argv[1]) if len(sys.argv)>1 else src/'esp32_hid.ino').read_text()
 def part(a,b):return s[s.index(a):s.index(b,s.index(a))]
 code='#include "RelativeMouse.h"\n#include "MouseCommands.h"\nRelativeMouse Mouse;\n'
+code+='#include <atomic>\n'
 code+=part('USBHIDGamepad Game;', 'USBHIDConsumerControl Consumer;')
 code+=part('static char wsReply[','static void replyClear')+'static void replyClear(){wsReplyLen=0;wsReply[0]=0;}\n'
 code+=part('static uint32_t lastPointerInput','  if      (strcmp(line, "PING")')+'}\n'

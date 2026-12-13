@@ -16,6 +16,7 @@
 */
 
 #include "USB.h"
+#include <atomic>
 #include "USBHIDGamepad.h"
 #include <Update.h>
 #include "esp_ota_ops.h"
@@ -65,6 +66,7 @@ static bool clearBleBonds;
 static bool unlocked[256]={};
 static uint32_t lastTry,gameTime,frames,missing;
 static bool gameLive;
+static std::atomic<bool> releaseOnDisconnect{false};
 static uint16_t sequenceId[256];
 static bool sequenced[256];
 static void neutral(){
@@ -215,7 +217,7 @@ static int cyrUsage(uint16_t cp, bool &shift) {
   shift = false;
   uint16_t low = cp;
   if (low >= 0x0410 && low <= 0x042F) { low += 0x20; shift = true; }   // А-Я -> а-я + shift
-  if (low == 0x0402) { shift = true; low = 0x0451; }                  // Ё
+  if (low == 0x0410) { shift = true; low = 0x0451; }                  // Ё
   if (low == 0x0451) { return 0x35; }                                 // ё -> `
   if (low < 0x0430 || low > 0x044F) return -1;
   // порядок русского алфавита без ё:
@@ -448,7 +450,7 @@ static void handleCommand(char *line) {
   }
   if (!strcmp(line, "MOUSE_DIAG")) {
     char report[128];
-    snprintf(report, sizeof(report), "USB=%s HID=%s mouse_sent=%lu mouse_errors=%lu FW=4.0.2",
+    snprintf(report, sizeof(report), "USB=%s HID=%s mouse_sent=%lu mouse_errors=%lu FW=4.1.0",
              USB ? "connected" : "disconnected", Mouse.ready() ? "ready" : "waiting",
              static_cast<unsigned long>(Mouse.sentCount()), static_cast<unsigned long>(Mouse.errorCount()));
     outln(report);
@@ -582,7 +584,7 @@ static void handleCommand(char *line) {
   else if (strcmp(line, "BRIGHTNESS_DOWN") == 0) { tapConsumer(CONSUMER_CONTROL_BRIGHTNESS_DECREMENT); outln("ok"); }
   else if (strcmp(line, "STATS") == 0) {
     String j = "{\"uptime_ms\":" + String(millis());
-    j += ",\"fw\":\"4.0.2\"";
+    j += ",\"fw\":\"4.1.0\"";
     j += ",\"frames\":" + String(frames) + ",\"gaps\":" + String(missing);
     j += ",\"hid_sent\":" + String(Mouse.sentCount()) + ",\"hid_err\":" + String(Mouse.errorCount());
     j += ",\"reset\":" + String((int)esp_reset_reason()) + ",\"slot\":\"" + String(esp_ota_get_running_partition()->label) + "\"";
@@ -762,6 +764,7 @@ static void jsonNum(const char *p, char *dst, size_t cap) {
 static void webSocketEvent(uint8_t num, WStype_t type, uint8_t *payload, size_t length) {
   switch (type) {
     case WStype_DISCONNECTED:
+      if(unlocked[num])releaseOnDisconnect=true;
       unlocked[num]=false;
       return;
     case WStype_BIN: {
@@ -915,6 +918,7 @@ static void bleSetup() {
   });
   bleServer.onDisconnect([](BLEServer &s, const BLEConnInfo &c, uint8_t r) {
     bleClientConnected = false;
+    releaseOnDisconnect = true;
     Console.println("[BLE] client disconnected");
     BLE.startAdvertising();
   });
@@ -1020,6 +1024,7 @@ static bool permitted(){
   if(!pinCode.length() || httpServer.authenticate("pult",pinCode.c_str()))return true;
   httpServer.requestAuthentication();return false;
 }
+#include "PhoneFiles.h"
 static void handleX() {
   if(!permitted())return;
   String c;
@@ -1075,6 +1080,7 @@ static bool hasOTA(){
 }
 static bool uploading=false,finished=false;
 static void webSetup() {
+  phoneFilesSetup();
   httpServer.on("/ota",HTTP_GET,[]{
     if(!permitted())return;
     if(!hasOTA()){httpServer.send(409,"text/plain","STORAGE: USB only");return;}
@@ -1105,7 +1111,7 @@ static void webSetup() {
     if(!permitted())return;
     String h = "<!doctype html><meta name=viewport content='width=device-width'>"
       "<title>ESP32-HID</title><body style='font-family:sans-serif;background:#111;color:#ddd;max-width:420px;margin:24px auto'>"
-      "<h2>ESP32-HID 4.0.2</h2><p><a style='color:#8cf' href=/remote>Пульт</a> · <a style='color:#8cf' href=/ota>OTA</a></p>"
+      "<h2>ESP32-HID 4.1.0</h2><p><a style='color:#8cf' href=/remote>Пульт</a> · <a style='color:#8cf' href=/ota>OTA</a> · <a style='color:#8cf' href=/files>Files</a></p>"
       "<form method=POST action=/save>"
       "SSID:<br><input name=ssid value='" + htmlEsc(g_ssid) + "' style='width:100%;padding:8px'><br><br>"
       "Пароль (мин. 8):<br><input name=pass type=password required style='width:100%;padding:8px'><br><br>"
@@ -1157,7 +1163,7 @@ void setup() {
   if(esp_partition_get_sha256(esp_ota_get_running_partition(),digest)==ESP_OK){
     for(int i=0;i<32;i++)snprintf(imageHash+i*2,3,"%02x",digest[i]);
   }
-  Serial0.println("[PULT 4.0.2] setup");
+  Serial0.println("[PULT 4.1.0] setup");
   Console.begin(115200);
   Console.setTxTimeoutMs(50);   // echo не должен вешать loop, если хост не читает порт
   pinMode(0, INPUT_PULLUP);
@@ -1174,10 +1180,10 @@ void setup() {
   Keyboard.begin();
   Mouse.begin();
   Consumer.begin();
-  USB.firmwareVersion(0x0402);
-  USB.productName("Pult ESP32 4.0.2");
+  USB.firmwareVersion(0x0410);
+  USB.productName("Pult ESP32 4.1.0");
   USB.begin();
-  Serial0.println("[PULT 4.0.2] USB report protocol configured");
+  Serial0.println("[PULT 4.1.0] USB report protocol configured");
 
   // watchdog: если loop зависнет больше 15 сек — автоматический рестарт
   esp_task_wdt_config_t wdt_cfg = {};
@@ -1256,6 +1262,12 @@ static void checkSchedule() {
 void loop() {
   esp_task_wdt_reset();
   webSocket.loop();
+  if(releaseOnDisconnect.exchange(false)){
+    Keyboard.releaseAll();
+    Consumer.release();
+    Mouse.release(MOUSE_ALL);
+    if(gameLive) neutral();
+  }
   if(gameLive && millis()-gameTime>700) neutral();
   Mouse.syncIfReady();
   if (Mouse.isPressed(MOUSE_ALL) && millis() - lastPointerInput > 12000) Mouse.release(MOUSE_ALL);

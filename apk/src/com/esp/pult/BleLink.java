@@ -36,6 +36,7 @@ final class BleLink implements Link {
     private static final UUID TX = UUID.fromString("6e400003-b5a3-f393-e0a9-e50e24dcca9e");
     private static final UUID CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
     private final Context context;
+    private final android.content.SharedPreferences prefs;
     private final Listener listener;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final CommandQueue queue = new CommandQueue(24);
@@ -67,8 +68,9 @@ final class BleLink implements Link {
     };
     private final Runnable keepAlive = () -> send(new Command("ping"));
 
-    BleLink(Context context, Listener listener) {
+    BleLink(Context context, android.content.SharedPreferences prefs, Listener listener) {
         this.context = context;
+        this.prefs = prefs;
         this.listener = listener;
     }
 
@@ -97,6 +99,8 @@ final class BleLink implements Link {
     private final ScanCallback scan = new ScanCallback() {
         @Override public void onScanResult(int type, ScanResult result) {
             if (result.getScanRecord() == null) return;
+            String saved = prefs.getString("bleBoard", "");
+            if (!saved.isEmpty() && !saved.equals(result.getDevice().getAddress())) return;
             var uuids = result.getScanRecord().getServiceUuids();
             String deviceName = result.getScanRecord().getDeviceName();
             boolean secured = "Pult Secure".equals(deviceName) || (uuids != null && uuids.contains(new ParcelUuid(SECURE)));
@@ -313,6 +317,7 @@ final class BleLink implements Link {
                 return;
             }
             verified = true;
+            prefs.edit().putString("bleBoard",gatt.getDevice().getAddress()).apply();
             listener.state("Bluetooth · " + (serviceId.equals(SECURE) ? "Pult Secure" : "ESP32-HID") + " · MTU " + mtu, true, false);
         }
         listener.reply(command, notification, SystemClock.elapsedRealtime() - started);

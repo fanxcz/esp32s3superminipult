@@ -19,7 +19,7 @@ try {
     $serial.Open()
     Start-Sleep -Milliseconds 1200
     $info = Invoke-PultCommand 'mouse_diag'
-    if ($info -notmatch 'FW=3\.[23]') {throw 'Expected firmware 3.2 or 3.3'}
+    if ($info -notmatch 'FW=(3\.[23]|4\.0\.[12]|4\.1\.0)') {throw 'Expected a firmware version with PULT disk support'}
     $mode = (Read-Host 'Choose INTERNAL for the built-in disk or SD for the external microSD module').Trim().ToUpperInvariant()
     if ($mode -notin @('INTERNAL','SD')) {throw 'Cancelled'}
     [void](Invoke-PultCommand "DISK $mode")

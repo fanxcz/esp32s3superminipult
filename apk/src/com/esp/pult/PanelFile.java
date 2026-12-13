@@ -43,7 +43,7 @@ final class PanelFile {
         return data;
     }
 
-    private static void validate(Properties data) throws IOException {
+    static void validate(Properties data) throws IOException {
         if (!"pult-panel-1".equals(data.getProperty("format")) || data.size() != 1 + TILES * FIELDS.length)
             throw new IOException("Invalid panel file");
         for (int i = 0; i < TILES; i++) {
