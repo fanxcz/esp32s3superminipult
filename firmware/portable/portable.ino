@@ -4,6 +4,14 @@
 
 #include "PortableActions.h"
 #include "FirmwareMode.h"
+#include "PortableHal.h"
+
+// Explicit declarations prevent Arduino sketch preprocessing from assigning C linkage.
+void setup();
+void loop();
+void npp_hal_serial_poll();
+void npp_hal_http_poll();
+void npp_hal_idle();
 
 #if PULT_NPP_FIRMWARE
 extern "C" void npp_fw_step(void);
@@ -110,7 +118,7 @@ void setup() {
     server.begin();
 }
 
-extern "C" void npp_hal_serial_poll() {
+void npp_hal_serial_poll() {
     while (Serial.available()) {
         const int c = Serial.read();
         if (c == '\n') {
@@ -132,8 +140,8 @@ extern "C" void npp_hal_serial_poll() {
     }
 }
 
-extern "C" void npp_hal_http_poll() { server.handleClient(); }
-extern "C" void npp_hal_idle() { delay(1); }
+void npp_hal_http_poll() { server.handleClient(); }
+void npp_hal_idle() { delay(1); }
 
 void loop() {
 #if PULT_NPP_FIRMWARE
