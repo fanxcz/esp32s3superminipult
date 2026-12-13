@@ -1,0 +1,40 @@
+name: Pult Portable
+on:
+  push:
+    paths: ['firmware/portable/**', 'companion/**', 'tests/portable_*', '.github/workflows/portable.yml']
+  pull_request:
+    paths: ['firmware/portable/**', 'companion/**', 'tests/portable_*', '.github/workflows/portable.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cc -std=c11 -c firmware/portable/policy.c -o /tmp/pult_policy.o
+          c++ -std=c++17 -Wall -Wextra -Werror tests/portable_actions.cpp /tmp/pult_policy.o -o /tmp/pult_tests
+          /tmp/pult_tests
+          python3 tests/portable_companion.py
+  firmware:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        chip: [esp32s3, esp32s2, esp32c3, esp32]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@4.0.0
+      - env:
+          CHIP: ${{ matrix.chip }}
+        run: python3 companion/build_portable.py "$CHIP"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pult-portable-${{ matrix.chip }}
+          path: dist/portable/${{ matrix.chip }}/*.bin

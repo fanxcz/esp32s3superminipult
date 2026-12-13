@@ -1,0 +1,26 @@
+{
+  "esp32s3": {
+    "fqbn": "esp32:esp32:esp32s3:USBMode=hwcdc,CDCOnBoot=cdc",
+    "serial": "native USB Serial/JTAG",
+    "wifi_remote": true,
+    "desktop_companion": true
+  },
+  "esp32s2": {
+    "fqbn": "esp32:esp32:esp32s2:CDCOnBoot=cdc",
+    "serial": "USB CDC",
+    "wifi_remote": true,
+    "desktop_companion": true
+  },
+  "esp32c3": {
+    "fqbn": "esp32:esp32:esp32c3:CDCOnBoot=cdc",
+    "serial": "native USB Serial/JTAG",
+    "wifi_remote": true,
+    "desktop_companion": true
+  },
+  "esp32": {
+    "fqbn": "esp32:esp32:esp32",
+    "serial": "USB-to-UART adapter",
+    "wifi_remote": true,
+    "desktop_companion": true
+  }
+}

@@ -44,6 +44,10 @@ The board exposes standard USB device interfaces. The phone never writes to the 
 
 Changing layouts or using the clean web installer erases the drive. The release includes a separate updater for existing FULL and STORAGE boards. [Release files and instructions](https://github.com/fanxcz/esp32s3superminipult/releases/tag/v4.1.0)
 
+## Pult Portable
+
+[Pult Portable](firmware/portable/README.md) is a separate experimental mouse and slide remote for ESP32-S3, S2, C3 and classic ESP32. It uses a phone browser and a Windows, Linux (X11) or macOS companion over USB serial.
+
 ## Source code and checks
 
 | Component | Source |

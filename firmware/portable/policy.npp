@@ -1,0 +1,7 @@
+fn motion_allowed(magnitude: u64) -> bool {
+    return magnitude <= 127
+}
+
+fn companion_ready(elapsed_ms: u64) -> bool {
+    return elapsed_ms < 3000
+}

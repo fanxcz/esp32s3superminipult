@@ -30,3 +30,6 @@ espidf/sdkconfig.esp32*
 *.bin.parts/
 *.pem
 *.key
+
+/firmware/portable/build/
+/companion/__pycache__/
