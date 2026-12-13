@@ -1,0 +1,19 @@
+fn game_axis_allowed(magnitude: u64) -> bool {
+    return magnitude <= 127
+}
+
+fn game_buttons_allowed(buttons: u64) -> bool {
+    return buttons <= 65535
+}
+
+fn game_expired(elapsed_ms: u64) -> bool {
+    return elapsed_ms > 700
+}
+
+fn pointer_expired(elapsed_ms: u64) -> bool {
+    return elapsed_ms > 12000
+}
+
+fn motion_limit() -> u64 {
+    return 4096
+}

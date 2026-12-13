@@ -1,9 +1,9 @@
 name: Pult Portable
 on:
   push:
-    paths: ['firmware/portable/**', 'firmware/npp/**', 'companion/**', 'tests/portable_*', '.github/workflows/portable.yml']
+    paths: ['firmware/portable/**', 'firmware/npp/**', 'firmware/esp32_hid/**', 'tests/full_npp.cpp', 'companion/**', 'tests/portable_*', '.github/workflows/portable.yml']
   pull_request:
-    paths: ['firmware/portable/**', 'firmware/npp/**', 'companion/**', 'tests/portable_*', '.github/workflows/portable.yml']
+    paths: ['firmware/portable/**', 'firmware/npp/**', 'firmware/esp32_hid/**', 'tests/full_npp.cpp', 'companion/**', 'tests/portable_*', '.github/workflows/portable.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,6 +13,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -I firmware/esp32_hid tests/full_npp.cpp -o /tmp/pult-full-test
+          /tmp/pult-full-test
           cc -std=c11 -c firmware/portable/policy.c -o /tmp/pult_policy.o
           c++ -std=c++17 -Wall -Wextra -Werror tests/portable_actions.cpp /tmp/pult_policy.o -o /tmp/pult_tests
           /tmp/pult_tests
@@ -85,3 +87,40 @@ jobs:
         with:
           name: pult-npp-${{ matrix.chip }}
           path: dist/npp/${{ matrix.chip }}/*.bin
+
+  full-s3:
+    needs: npp-compiler
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [arduino, npp]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: npp-host-compiler
+          path: npp-bin
+      - run: |
+          chmod +x npp-bin/npp
+          mkdir -p /tmp/full-policy
+          cp firmware/esp32_hid/PultPolicy.h /tmp/full-policy/
+          printf '#pragma once\n#define PULT_NPP_FIRMWARE 1\n' > /tmp/full-policy/FirmwareMode.h
+          npp-bin/npp emit-embedded-c firmware/npp/full.npp > /tmp/full-policy/policy.c
+          cc -std=c11 -Wall -Wextra -Werror -c /tmp/full-policy/policy.c -o /tmp/full-policy/policy.o
+          c++ -std=c++17 -Wall -Wextra -Werror -I /tmp/full-policy tests/full_npp.cpp /tmp/full-policy/policy.o -o /tmp/full-policy/test
+          /tmp/full-policy/test
+      - uses: arduino/setup-arduino-cli@v2
+      - run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@4.0.0
+          arduino-cli lib install WebSockets@2.7.2
+      - env:
+          ENGINE: ${{ matrix.engine }}
+        run: python3 companion/build_full.py --engine "$ENGINE" --npp "$PWD/npp-bin/npp"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pult-full-s3-${{ matrix.engine }}
+          path: dist/full/${{ matrix.engine }}/*.bin

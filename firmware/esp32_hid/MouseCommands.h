@@ -1,5 +1,6 @@
 #pragma once
 #include "HidPointer.h"
+#include "PultPolicy.h"
 #include <ctype.h>
 #include <errno.h>
 #include <limits.h>
@@ -51,8 +52,9 @@ const char *run(Mouse &mouse, Delay wait, const char *name, const char *args) {
     if (drag && !mask) return "err: mouse button must be l, m, r, b or f";
     const bool held = drag && mouse.isPressed(mask);
     if (drag && !held && !mouse.press(mask)) return "err: usb mouse report";
-    x = clamp(x, -4096, 4096);
-    y = clamp(y, -4096, 4096);
+    const int limit = PultPolicy::motionLimit();
+    x = clamp(x, -limit, limit);
+    y = clamp(y, -limit, limit);
     const int steps = drag ? 12 : clamp(requestedSteps, 1, 100);
     int sentX = 0, sentY = 0;
     ok = true;

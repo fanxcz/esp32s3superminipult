@@ -17,5 +17,9 @@ public final class PointerMotionTest {
         motion.clear();
         motion.add(20, 0, 1, true);
         assert motion.takeX() == 20 && motion.takeY() == 0;
+        motion.add(0, -20, 1, true);
+        assert motion.takeX() == 0 && motion.takeY() == -20;
+        motion.add(Float.NaN, 1, 1, false);
+        assert motion.takeX() == 0 && motion.takeY() == 0;
     }
 }

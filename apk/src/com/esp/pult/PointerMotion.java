@@ -11,7 +11,14 @@ final class PointerMotion {
     }
 
     void add(float dx, float dy, float sensitivity, boolean stabilize) {
+        if (!Float.isFinite(dx) || !Float.isFinite(dy) || !Float.isFinite(sensitivity)) return;
         if (stabilize) {
+            // Release the locked axis immediately on a deliberate perpendicular move.
+            if ((axis == 1 && Math.abs(dy) > Math.abs(dx)) ||
+                    (axis == 2 && Math.abs(dx) > Math.abs(dy))) {
+                axis = 0;
+                filteredX = filteredY = 0;
+            }
             filteredX = 0.6f * dx + 0.4f * filteredX;
             filteredY = 0.6f * dy + 0.4f * filteredY;
             float ax = Math.abs(filteredX), ay = Math.abs(filteredY);

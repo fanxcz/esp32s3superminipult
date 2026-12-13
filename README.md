@@ -69,3 +69,5 @@ Maintained by [fanxcz](https://github.com/fanxcz). Firmware and Android release 
 ## N++ firmware variant
 
 See [Pult N++](firmware/npp/README.md) for a separate experimental build generated from `.npp` application logic with an Arduino hardware adapter. The full Arduino S3 firmware is unchanged. The portable builds target ESP32, S2, S3, C3 and C6.
+
+Full ESP32-S3 builds can also select the N++ policy engine via `python3 companion/build_full.py --engine npp --npp /path/to/npp`. The native drivers and application subsystems remain C++ while gamepad validation and input safety policies are compiled from `firmware/npp/full.npp`.

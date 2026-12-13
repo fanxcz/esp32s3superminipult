@@ -427,16 +427,28 @@ static void handleCommand(char *line) {
     return;
   }
 
-  if(!strcmp(line,"GAME")){
-    const char *q=arg; int a[5];
-    for(int i=0;i<5;i++){
-      if(!MouseCommands::integer(q,a[i]) || a[i]<(i==4?0:-127) || a[i]>(i==4?65535:127)){outln("err: game");return;}
+  if (!strcmp(line, "GAME")) {
+    const char *cursor = arg;
+    int report[5];
+    for (int index = 0; index < 5; ++index) {
+      if (!MouseCommands::integer(cursor, report[index]) ||
+          !(index == 4 ? PultPolicy::gameButtonsAllowed(report[index])
+                       : PultPolicy::gameAxisAllowed(report[index]))) {
+        outln("err: game");
+        return;
+      }
     }
-    if(*q){outln("err: game");return;}
-    gameTime=millis(); gameLive=true;
-    bool ok=USB && Game.send(a[0],a[1],a[2],a[3],0,0,0,a[4]);
-    if(ok)gameLive=a[0]||a[1]||a[2]||a[3]||a[4];
-    outln(ok?"ok":"err: game USB");return;
+    if (*cursor) {
+      outln("err: game");
+      return;
+    }
+    gameTime = millis();
+    const bool sent = USB && Game.send(report[0], report[1], report[2], report[3], 0, 0, 0,
+                                       static_cast<uint32_t>(report[4]));
+    // If transmission failed, keep the neutral-release watchdog armed.
+    gameLive = !sent || report[0] || report[1] || report[2] || report[3] || report[4];
+    outln(sent ? "ok" : "err: game USB");
+    return;
   }
   if(!strcmp(line,"PAN")){
     int n;const char *q=arg;
@@ -1268,9 +1280,9 @@ void loop() {
     Mouse.release(MOUSE_ALL);
     if(gameLive) neutral();
   }
-  if(gameLive && millis()-gameTime>700) neutral();
+  if (gameLive && PultPolicy::gameExpired(millis() - gameTime)) neutral();
   Mouse.syncIfReady();
-  if (Mouse.isPressed(MOUSE_ALL) && millis() - lastPointerInput > 12000) Mouse.release(MOUSE_ALL);
+  if (Mouse.isPressed(MOUSE_ALL) && PultPolicy::pointerExpired(millis() - lastPointerInput)) Mouse.release(MOUSE_ALL);
   httpServer.handleClient();
   checkSchedule();
 
