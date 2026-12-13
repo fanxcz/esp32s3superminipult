@@ -4,7 +4,7 @@
 
 **An Android remote and USB drive built around one ESP32-S3.** Plug the board into a computer and use your phone as a trackpad, keyboard, presentation clicker or gamepad. Send a presentation to the board over Wi-Fi, then open it on the computer from the PULT drive.
 
-[Download 4.1.0](https://github.com/fanxcz/esp32s3superminipult/releases/tag/v4.1.0) · [Setup guide](docs/guide.md) · [Panel editor](https://fanxcz.github.io/esp32s3superminipult/panels.html) · [Builds and tests](https://github.com/fanxcz/esp32s3superminipult/actions/workflows/build.yml)
+[Download 4.1.0](https://github.com/fanxcz/pultesp32s3/releases) · [Setup guide](docs/guide.md) · [Panel editor](site/panels.html) · [Builds and tests](https://github.com/fanxcz/pultesp32s3/actions/workflows/build.yml)
 
 | Phone remote | Custom control panels |
 | --- | --- |
@@ -34,7 +34,7 @@ The board exposes standard USB device interfaces. The phone never writes to the 
 **Hardware:** an ESP32-S3 SuperMini with 4 MiB flash, a USB data cable, and a phone running Android 8 or later. A microSD module is optional.
 
 1. For a new board, follow the [firmware installation guide](docs/guide.md#set-up-a-new-board). For an existing Pult board, use `UPDATE-BLE.bat` from the 4.1.0 USB updater to keep your storage layout.
-2. Install [the signed Android APK](https://github.com/fanxcz/esp32s3superminipult/releases/download/v4.1.0/Pult-Android-4.1.0.apk) and open **Board → Connection**. Choose Wi-Fi or Bluetooth LE.
+2. Install [the signed Android APK](https://github.com/fanxcz/pultesp32s3/releases) and open **Board → Connection**. Choose Wi-Fi or Bluetooth LE.
 3. Try the trackpad. To send a file, join the board Wi-Fi, set a Wi-Fi PIN, eject PULT on the computer and open [the board upload page](http://192.168.4.1/files).
 
 | Layout | Space for files on an empty PULT drive | Firmware updates |
@@ -42,7 +42,7 @@ The board exposes standard USB device interfaces. The phone never writes to the 
 | STORAGE | About 2 MiB | USB |
 | FULL | About 651.5 KiB | USB or Wi-Fi |
 
-Changing layouts or using the clean web installer erases the drive. The release includes a separate updater for existing FULL and STORAGE boards. [Release files and instructions](https://github.com/fanxcz/esp32s3superminipult/releases/tag/v4.1.0)
+Changing layouts or using the clean web installer erases the drive. The release includes a separate updater for existing FULL and STORAGE boards. [Release files and instructions](https://github.com/fanxcz/pultesp32s3/releases)
 
 ## Pult Portable
 
@@ -60,4 +60,8 @@ Changing layouts or using the clean web installer erases the drive. The release 
 
 The Android build and automated tests run in GitHub Actions. Bluetooth was tested on a physical board in 4.0.1. The end-to-end file transfer and USB remount in 4.1.0 still need a hardware test. [Build instructions](docs/guide.md#updates-and-development)
 
-[Changelog](CHANGELOG.md) · [Report a bug](https://github.com/fanxcz/esp32s3superminipult/issues/new?template=bug-en.yml) · [Suggest a feature](https://github.com/fanxcz/esp32s3superminipult/issues/new?template=feature-en.yml)
+[Changelog](CHANGELOG.md) · [Report a bug](https://github.com/fanxcz/pultesp32s3/issues/new?template=bug-en.yml) · [Suggest a feature](https://github.com/fanxcz/pultesp32s3/issues/new?template=feature-en.yml)
+
+## Maintainer / Сопровождение
+
+Maintained by [fanxcz](https://github.com/fanxcz). Firmware and Android release artifacts must be verified before installation. ESP-IDF in `espidf/` is experimental and currently does not enable USB HID; production users should follow the documented Arduino firmware path.

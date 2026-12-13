@@ -237,9 +237,20 @@ static void start_ap(void)
 void net_apply_saved(void)
 {
     load_net();
-    esp_wifi_stop();
-    vTaskDelay(pdMS_TO_TICKS(300));
-    start_ap();
+
+    // Reconfigure the existing Wi-Fi driver. Re-running start_ap() would
+    // initialize esp_netif and the default event loop a second time.
+    wifi_config_t config = {0};
+    strlcpy((char *)config.ap.ssid, g_ssid, sizeof(config.ap.ssid));
+    strlcpy((char *)config.ap.password, g_pass, sizeof(config.ap.password));
+    config.ap.ssid_len = strlen(g_ssid);
+    config.ap.channel = (uint8_t)g_chan;
+    config.ap.authmode = WIFI_AUTH_WPA2_PSK;
+    config.ap.max_connection = 4;
+
+    ESP_ERROR_CHECK(esp_wifi_stop());
+    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &config));
+    ESP_ERROR_CHECK(esp_wifi_start());
 }
 
 // ---------------------------------------------------------------- UDP-маяк

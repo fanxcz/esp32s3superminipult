@@ -78,7 +78,7 @@ void app_main(void)
     ws_server_start();
     cmd_restore_time();
     // hid_init();  // HID временно выключен: USB-OTG гасит USB-JTAG и плата становится невидимой
-    ESP_LOGI(TAG, "all up (hid disabled)");
+    ESP_LOGW(TAG, "ESP-IDF variant uses USB Serial/JTAG; USB HID is disabled");
 
     xTaskCreate(serial_cmd_task, "serial", 4096, NULL, 4, NULL);
     xTaskCreate(sched_task, "sched", 3072, NULL, 3, NULL);

@@ -19,7 +19,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y mtools
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0"
-      - run: bash tests/run.sh
+      - run: python3 -m unittest discover -s tests -p repository_checks.py\n      - run: bash tests/run.sh
       - run: bash ci/android.sh
       - uses: actions/upload-artifact@v4
         with:
@@ -32,7 +32,7 @@ jobs:
       - shell: powershell
         run: .\Input-4.0.ps1 -CheckOnly
   release:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.repository == 'fanxcz/esp32s3superminipult'
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'fanxcz/pultesp32s3'
     needs: [build, input]
     runs-on: ubuntu-24.04
     permissions:

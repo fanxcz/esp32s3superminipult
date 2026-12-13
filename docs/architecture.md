@@ -30,3 +30,7 @@
 For a hardware smoke test of 4.1.0, use a small sample document. Check trackpad and BLE reconnect, eject PULT, upload the document, return PULT to USB and open the document on the PC. Repeat with microSD if installed. Record the board, phone, host OS and versions alongside the result.
 
 The board upload page uses HTTP with a Wi-Fi PIN. Use it on the local board network. See [connection and safety](guide.md#connect-your-phone).
+
+## ESP-IDF USB limitation
+
+The ESP-IDF implementation in `espidf/src/main.c` deliberately keeps native USB HID disabled while using USB Serial/JTAG for diagnostics. It is not a drop-in replacement for the Arduino firmware's combined USB HID/storage behavior. Hardware tests are required before enabling USB OTG and choosing a compatible console path.

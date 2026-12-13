@@ -4,7 +4,7 @@
 
 **Пульт для компьютера и USB-накопитель на одной ESP32-S3.** Подключи плату к компьютеру и используй Android как трекпад, клавиатуру, пульт для слайдов или геймпад. Презентацию можно отправить с телефона по Wi-Fi и открыть на компьютере с диска PULT.
 
-[Скачать 4.1.0](https://github.com/fanxcz/esp32s3superminipult/releases/tag/v4.1.0) · [Руководство](docs/guide.ru.md) · [Редактор панелей](https://fanxcz.github.io/esp32s3superminipult/panels.html) · [Сборки и тесты](https://github.com/fanxcz/esp32s3superminipult/actions/workflows/build.yml)
+[Скачать 4.1.0](https://github.com/fanxcz/pultesp32s3/releases) · [Руководство](docs/guide.ru.md) · [Редактор панелей](site/panels.html) · [Сборки и тесты](https://github.com/fanxcz/pultesp32s3/actions/workflows/build.yml)
 
 | Пульт на телефоне | Настраиваемые панели |
 | --- | --- |
@@ -34,7 +34,7 @@ flowchart LR
 **Понадобятся** ESP32-S3 SuperMini с 4 МиБ флеш-памяти, USB-кабель с передачей данных и телефон с Android 8 или новее. Модуль microSD опционален.
 
 1. Для новой платы используй [инструкцию по установке](docs/guide.ru.md#первая-установка-на-windows). Если на плате уже есть Pult, запусти `UPDATE-BLE.bat` из релиза 4.1.0 для обновления с сохранением разметки.
-2. Установи [подписанный APK](https://github.com/fanxcz/esp32s3superminipult/releases/download/v4.1.0/Pult-Android-4.1.0.apk), открой **Плата → Связь**, выбери Wi-Fi или Bluetooth LE.
+2. Установи [подписанный APK](https://github.com/fanxcz/pultesp32s3/releases), открой **Плата → Связь**, выбери Wi-Fi или Bluetooth LE.
 3. Проверь трекпад. Для загрузки файла подключись к Wi-Fi платы, задай PIN Wi-Fi, извлеки PULT на ПК и открой [страницу загрузки платы](http://192.168.4.1/files).
 
 | Разметка | Место для файлов на пустом диске | Обновление прошивки |
@@ -42,7 +42,7 @@ flowchart LR
 | STORAGE | Около 2 МиБ | USB |
 | FULL | Около 651,5 КиБ | USB или Wi-Fi |
 
-Смена разметки и чистая установка через браузер очищают диск. Для уже работающей платы в релизе есть отдельный обновлятор. [Файлы и инструкция к релизу](https://github.com/fanxcz/esp32s3superminipult/releases/tag/v4.1.0)
+Смена разметки и чистая установка через браузер очищают диск. Для уже работающей платы в релизе есть отдельный обновлятор. [Файлы и инструкция к релизу](https://github.com/fanxcz/pultesp32s3/releases)
 
 ## Pult Portable
 
@@ -60,4 +60,8 @@ flowchart LR
 
 Сборка APK и автотесты работают в GitHub Actions. Bluetooth проверен на реальной плате в версии 4.0.1. Полный цикл передачи файла и повторного появления диска в 4.1.0 ещё требует проверки на устройстве. [Как собрать проект](docs/guide.ru.md#разработка)
 
-[История изменений](CHANGELOG.md) · [Сообщить об ошибке](https://github.com/fanxcz/esp32s3superminipult/issues/new?template=bug-ru.yml) · [Предложить функцию](https://github.com/fanxcz/esp32s3superminipult/issues/new?template=feature-ru.yml)
+[История изменений](CHANGELOG.md) · [Сообщить об ошибке](https://github.com/fanxcz/pultesp32s3/issues/new?template=bug-ru.yml) · [Предложить функцию](https://github.com/fanxcz/pultesp32s3/issues/new?template=feature-ru.yml)
+
+## Maintainer / Сопровождение
+
+Maintained by [fanxcz](https://github.com/fanxcz). Firmware and Android release artifacts must be verified before installation. ESP-IDF in `espidf/` is experimental and currently does not enable USB HID; production users should follow the documented Arduino firmware path.
