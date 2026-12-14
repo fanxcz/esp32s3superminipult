@@ -133,3 +133,43 @@ jobs:
           path: |
             dist/full/${{ matrix.engine }}/*.bin
             dist/full/${{ matrix.engine }}/firmware.json
+
+  stage-candidate:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release/v5.0.0-rc.1' && github.repository == 'fanxcz/pultesp32s3'
+    needs: [verify, firmware, npp-firmware, full-s3]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pult-*
+          path: candidate-firmware
+      - name: Package candidate and stage a draft for hardware validation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir release-files
+          for chip in esp32 esp32s2 esp32s3 esp32c3 esp32c6; do
+            for engine in portable npp; do
+              bundle="pult-$engine-$chip"
+              test -s "candidate-firmware/$bundle/firmware.json"
+              (cd candidate-firmware && zip -q -r "../release-files/$bundle.zip" "$bundle")
+            done
+          done
+          for engine in arduino npp; do
+            bundle="pult-full-s3-$engine"
+            test -s "candidate-firmware/$bundle/firmware.json"
+            (cd candidate-firmware && zip -q -r "../release-files/$bundle.zip" "$bundle")
+          done
+          (cd release-files && sha256sum -- *.zip > SHA256SUMS.txt && sha256sum --strict -c SHA256SUMS.txt)
+          tag=v5.0.0-rc.1
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists"
+            exit 0
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease \
+            --title 'Pult 5.0.0 RC 1' --notes-file ci/release-5-rc.1.md release-files/*
