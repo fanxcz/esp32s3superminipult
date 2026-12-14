@@ -19,7 +19,8 @@ or `python companion/build_portable.py esp32s3 --engine npp --npp /path/to/npp`.
 
 The N++ embedded backend is restricted to scalar types and native bindings.
 Full independent N++ device drivers, BLE/USB HID and filesystem stacks are not implemented.
-No binary is promoted to a release until the matching CI and physical-board checks pass.
+CI-built, checksum-verified binaries can be shared as prerelease candidates.
+Promotion to a stable release also requires physical-board checks.
 
 ## Desktop tools
 

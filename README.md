@@ -78,6 +78,32 @@ Full ESP32-S3 builds can also select the N++ policy engine via `python3 companio
 
 See the [development guide](docs/pult-5.md) for both firmware engines, the cross-platform flash manager, desktop tools and physical-board release gates.
 
+[Pult 5.0.0 RC 1](https://github.com/fanxcz/pultesp32s3/releases/tag/v5.0.0-rc.1)
+contains two full ESP32-S3 builds and two portable variants for each of ESP32,
+S2, S3, C3 and C6. The [build matrix](https://github.com/fanxcz/pultesp32s3/actions/runs/49299734344)
+compiled the firmware. Host simulation checks key press/release, mouse motion,
+four independent gamepad axes, diagonal input and neutral-report retries.
+USB HID, BLE, Wi-Fi and storage behavior still need physical testing on
+the candidate firmware.
+
+**Recovery:** keep the [Arduino S3 firmware](https://github.com/fanxcz/pultesp32s3/releases/download/v4.0/Pult-Firmware-4.0-Direct.zip)
+([SHA-256](https://github.com/fanxcz/pultesp32s3/releases/download/v4.0/Pult-4.0-SHA256SUMS.txt))
+and the [signed Android 4.1.0 APK](https://github.com/fanxcz/pultesp32s3/releases/download/v4.1.0/Pult-Android-4.1.0.apk)
+([SHA-256](https://github.com/fanxcz/pultesp32s3/releases/download/v4.1.0/Pult-4.1.0-SHA256SUMS.txt)).
+Use a spare board for validation. Flashing or erasing an existing board requires
+approval and a recovery plan for its current partition layout and files.
+
+### Three-minute interview demo
+
+1. Explain the Android → ESP32-S3 → USB HID path using the diagram above.
+2. Run `python3 tests/check.py`; show the key chord and release, independent
+   mouse and gamepad axes, diagonal motion and the failed neutral report retry.
+3. On an already configured test board, type into an empty editor, move the
+   pointer in each direction and open the OS gamepad viewer. Move each axis
+   separately, move diagonally, release the stick and disconnect the phone;
+   show that the viewer returns to neutral. Without a prepared board, stop
+   after the host simulation and identify the physical checks as pending.
+
 ## Native N++ / ESP-IDF
 
 [Experimental Arduino-free S3 portable firmware](firmware/npp-idf/README.md) with an N++ controller and ESP-IDF hardware adapter. Not a replacement for the existing HID/BLE/storage firmware.

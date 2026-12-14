@@ -2,19 +2,40 @@ from pathlib import Path
 import tempfile,subprocess,json,sys
 here=Path(__file__).resolve().parent
 src=here.parent/'firmware/esp32_hid'
-s=(Path(sys.argv[1]) if len(sys.argv)>1 else src/'esp32_hid.ino').read_text()
+s=(Path(sys.argv[1]) if len(sys.argv)>1 else src/'esp32_hid.ino').read_text(encoding='utf-8')
 def part(a,b):return s[s.index(a):s.index(b,s.index(a))]
 code='#include "RelativeMouse.h"\n#include "MouseCommands.h"\nRelativeMouse Mouse;\n'
 code+='#include <atomic>\n'
 code+=part('USBHIDGamepad Game;', 'USBHIDConsumerControl Consumer;')
 code+=part('static char wsReply[','static void replyClear')+'static void replyClear(){wsReplyLen=0;wsReply[0]=0;}\n'
-code+=part('static uint32_t lastPointerInput','  if      (strcmp(line, "PING")')+'}\n'
+code+='#define strlcpy testStrlcpy\n'
+code+=part('static bool keyByName','static void tapHid')
+code+=part('static bool parseCombo','static uint32_t lastPointerInput')
+code+=part('static uint32_t lastPointerInput','  if      (strcmp(line, "PING")')
+code+=part('  else if (strcmp(line, "PRESS")','  else if (!strcmp(line, "PANIC"))').replace('  else if', '  if', 1)+'}\n'
 code+=part('static const char *jsonKey','// ---------------------------------------------------------------- BLE')
+code+='static void tickGamepad(){\n'+part('  if (gameLive && PultPolicy::releaseDue','\n')+'\n}\n'
 code+='''
 int main(){
  unlocked[1]=true;
  std::string line;
  while(getline(std::cin,line)){
+ if(line=="#watchdog"){
+   testMillis=gameTime+700;
+   tickGamepad();
+   fail=true;
+   testMillis++;
+   tickGamepad();
+   assert(gameLive && releasePending);
+   fail=false;
+   testMillis+=49;
+   tickGamepad();
+   testMillis++;
+   tickGamepad();
+   assert(!gameLive && !releasePending);
+   puts("watchdog");
+   continue;
+ }
  if(line[0]=='!'){pinCode=String("12345678"); unlocked[1]=false;continue;}
  if(line[0]=='@'){
    uint8_t bytes[7];
@@ -44,6 +65,15 @@ check('drag 24 -12 l',r(b=1),*([r(2,-1,1)]*12),r())
 check('move_smooth 20 0 4',*([r(5)]*4))
 check('move 2 0',r(2),reply='err: usb mouse report')
 check('pan -3',[0,0,0,0,-3])
+check('press CTRL+C',[1,128],[1,99],[0,99],[0,128])
+check('keydown SHIFT',[1,129])
+check('keyup SHIFT',[0,129])
+check('release',[0])
+for axis in range(4):
+ report=[0]*5
+ report[axis]=37 if axis%2==0 else -53
+ check('game '+' '.join(map(str,report)),report)
+check('game 64 -30 0 0 0',[64,-30,0,0,0])
 check('game -127 0 70 -45 9',[-127,0,70,-45,9])
 check('game 0 0 0 0 0',[0,0,0,0,0])
 for mask in [1,2,8,16,64,128,1024,2048,256,512,8192,16384]:
@@ -57,6 +87,11 @@ with tempfile.TemporaryDirectory() as d:
  subprocess.run(['g++','-std=c++17','-I'+str(here),'-I'+str(src),'-x','c++','-','-o',exe],input=code,text=True,check=True)
  lines=subprocess.check_output([exe],input=''.join(c[0]+'\n' for c in cases),text=True).splitlines()
  assert len(lines)==len(cases)
+ active=json.dumps(dict(id=1,cmd='game',args=['64','-30','0','0','1']))
+ watchdog=subprocess.check_output([exe],input=active+'\n#watchdog\n',text=True).splitlines()
+ # No early neutral report; exactly one failed attempt and one successful retry.
+ assert watchdog[1]=='[0,0,0,0,0] [0,0,0,0,0] watchdog', watchdog
+ print("WATCHDOG PASS: releases all axes and buttons and retries a failed report")
  data=''.join('@'+packet+'\n' for packet in packets)
  result=subprocess.check_output([exe],input=data,text=True).splitlines()
  assert len(result)==len(pairs)

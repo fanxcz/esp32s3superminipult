@@ -1,9 +1,9 @@
 name: Pult Portable
 on:
   push:
-    paths: ['firmware/portable/**', 'firmware/npp/**', 'firmware/esp32_hid/**', 'tests/full_npp.cpp', 'companion/**', 'tests/portable_*', '.github/workflows/portable.yml']
+    paths: ['firmware/portable/**', 'firmware/npp/**', 'firmware/esp32_hid/**', 'tests/full_npp.cpp', 'tests/check.py', 'tests/USBHID.h', 'companion/**', 'tests/portable_*', '.github/workflows/portable.yml']
   pull_request:
-    paths: ['firmware/portable/**', 'firmware/npp/**', 'firmware/esp32_hid/**', 'tests/full_npp.cpp', 'companion/**', 'tests/portable_*', '.github/workflows/portable.yml']
+    paths: ['firmware/portable/**', 'firmware/npp/**', 'firmware/esp32_hid/**', 'tests/full_npp.cpp', 'tests/check.py', 'tests/USBHID.h', 'companion/**', 'tests/portable_*', '.github/workflows/portable.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,6 +22,7 @@ jobs:
           c++ -std=c++17 -Wall -Wextra -Werror tests/portable_actions.cpp /tmp/pult_policy.o -o /tmp/pult_tests
           /tmp/pult_tests
           python3 tests/portable_companion.py
+          python3 tests/check.py
   firmware:
     runs-on: ubuntu-latest
     strategy:
