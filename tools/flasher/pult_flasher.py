@@ -7,6 +7,8 @@ import re
 import subprocess
 import sys
 import tempfile
+import zipfile
+from native_bundle import load_bundle
 from datetime import datetime, timezone
 
 SUPPORTED = {"esp32", "esp32s2", "esp32s3", "esp32c3", "esp32c6"}
@@ -71,19 +73,27 @@ def save_backup(port, directory, device):
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
     image = directory / f"{device['chip']}-{stamp}.bin"
     temporary = image.with_suffix(".partial")
+    verification = image.with_suffix(".verify")
     try:
         esptool(port, "--chip", device["chip"], "read-flash", "0",
                 str(device["flash_size"]), str(temporary))
         if temporary.stat().st_size != device["flash_size"]:
             raise ValueError("Incomplete backup")
+        esptool(port, "--chip", device["chip"], "read-flash", "0",
+                str(device["flash_size"]), str(verification))
+        if verification.stat().st_size != device["flash_size"] or digest(temporary) != digest(verification):
+            raise ValueError("Two independent backup reads differ; no write performed")
+        if inspect(port) != device:
+            raise ValueError("Device changed during backup")
         temporary.replace(image)
         manifest = image.with_suffix(".json")
         manifest.write_text(json.dumps({
-            **device, "kind": "backup", "image": image.name, "sha256": digest(image),
+            **device, "kind": "backup", "image": image.name, "sha256": digest(image), "verified_reads": 2,
         }, indent=2) + "\n", encoding="utf-8")
         return manifest
     finally:
         temporary.unlink(missing_ok=True)
+        verification.unlink(missing_ok=True)
 
 
 def validate_manifest(path, device, restore=False):
@@ -131,22 +141,46 @@ def write_firmware(port, manifest, directory, restore):
         print(output)
 
 
+def write_native_bundle(port, path, expected, directory):
+    manifest, files = load_bundle(path, expected)
+    device = inspect(port)
+    if device["chip"] != "esp32s3" or device["flash_size"] != 4194304:
+        raise ValueError("This bundle requires ESP32-S3 with 4 MiB Flash")
+    print("Target:", device["chip"], device["mac"], manifest["layout"])
+    print("Experimental native image. This replaces the partition table and may overwrite files.")
+    if input("Type FLASH to continue: ") != "FLASH":
+        raise RuntimeError("Cancelled")
+    backup = save_backup(port, directory, device)
+    print("Verified backup:", backup)
+    if inspect(port) != device:
+        raise ValueError("Device changed after backup")
+    with tempfile.TemporaryDirectory(prefix="pult-native-") as work:
+        args = []
+        for offset, (_, image) in files:
+            staged = Path(work) / f"{offset:08x}.bin"
+            staged.write_bytes(image)
+            args.extend((hex(offset), str(staged)))
+        print(esptool(port, "--chip", device["chip"], "write-flash", *args))
+
+
 def menu():
     print("Pult Flasher")
     for port in ports():
         print(f"  {port.device}: {port.description}")
     port = input("Serial port (Enter for automatic selection): ").strip()
-    print("1. Inspect board\n2. Back up flash\n3. Flash firmware\n4. Restore backup\n0. Exit")
+    print("1. Inspect board\n2. Back up flash\n3. Flash firmware\n4. Restore backup\n5. Flash native ZIP\n0. Exit")
     choice = input("Choose: ").strip()
     if choice == "0":
         return None
-    actions = {"1": "inspect", "2": "backup", "3": "flash", "4": "restore"}
+    actions = {"1": "inspect", "2": "backup", "3": "flash", "4": "restore", "5": "flash-native"}
     if choice not in actions:
         raise ValueError("Invalid choice")
     result = ["--port", port] if port else []
     result.append(actions[choice])
     if choice in {"3", "4"}:
         result.append(input("Manifest JSON path: ").strip().strip('"'))
+    if choice == "5":
+        result.extend((input("Native ZIP path: ").strip().strip('"'), "--sha256", input("Trusted ZIP SHA-256: ").strip()))
     return result
 
 
@@ -163,6 +197,9 @@ def main():
         sub.add_parser(name)
     for name in ("flash", "restore"):
         sub.add_parser(name).add_argument("manifest", type=Path)
+    native = sub.add_parser("flash-native")
+    native.add_argument("archive", type=Path)
+    native.add_argument("--sha256", required=True)
     try:
         arguments = menu() if len(sys.argv) == 1 else sys.argv[1:]
         if arguments is None:
@@ -177,9 +214,11 @@ def main():
             print(json.dumps(inspect(port), indent=2))
         elif args.action == "backup":
             print(save_backup(port, args.backups, inspect(port)))
+        elif args.action == "flash-native":
+            write_native_bundle(port, args.archive, args.sha256, args.backups)
         else:
             write_firmware(port, args.manifest, args.backups, args.action == "restore")
-    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+    except (OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile, RuntimeError, subprocess.SubprocessError) as error:
         parser.exit(1, f"ERROR: {error}\n")
 
 

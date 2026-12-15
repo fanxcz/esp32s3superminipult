@@ -30,3 +30,7 @@ application-only OTA BIN as a merged image. The full S3 storage firmware
 still uses the existing layout-preserving USB updater.
 
 Launch the executable without arguments to open an interactive console menu. The build scripts emit firmware.json when Arduino exports a compatible merged image.
+
+## Native 6 multi-image ZIP
+
+`Pult-Flasher.exe --port COM3 flash-native pult-6-native-esp32s3-usb-dev.zip --sha256 TRUSTED_SHA256` (or use Python script). Choose the trusted ZIP checksum from the release. The tool validates image hashes, partition geometry, ESP32-S3/4 MiB identity and offset map, then prompts for FLASH. It reads flash twice and checks the backup before writing. Native profiles replace partition layout; this is not a data-preserving update. Hardware validation is pending.
