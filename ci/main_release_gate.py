@@ -48,9 +48,26 @@ def main():
     if pin != metadata["sdk_commit"]:
         raise SystemExit("Compiler and SDK must use the same release revision")
     compiler = "fanxcz/nplusplus"
-    release = api(f"repos/{compiler}/releases/tags/v4.0.0-dev.1")
-    if not release["prerelease"] or release["draft"]:
-        raise SystemExit("Expected published N++ development prerelease")
+    # N++ and Pult are built by separate repositories. Their jobs can finish
+    # in either order. Wait for the prerequisite only, without bypassing CI.
+    deadline = time.monotonic() + 1800
+    while True:
+        if api(f"repos/{repo}/branches/main")["commit"]["sha"] != sha:
+            raise SystemExit("main moved while checking N++ release")
+        # A successful list response with no matching published tag is the only
+        # retryable state; authorization, API and network errors fail closed.
+        releases = api(f"repos/{compiler}/releases?per_page=100")
+        release = next((entry for entry in releases
+                        if entry["tag_name"] == "v4.0.0-dev.1"
+                        and not entry["draft"]), None)
+        if release is not None:
+            if not release["prerelease"]:
+                raise SystemExit("Expected N++ development prerelease")
+            break
+        if time.monotonic() >= deadline:
+            raise SystemExit("N++ prerequisite not published; rerun failed release job after N++ succeeds")
+        print("Waiting for published N++ development prerelease", flush=True)
+        time.sleep(45)
     # Compare against the actual release tag, not a mutable branch name.
     comparison = api(f"repos/{compiler}/compare/{pin}...v4.0.0-dev.1")
     if comparison["status"] not in ("ahead", "identical"):

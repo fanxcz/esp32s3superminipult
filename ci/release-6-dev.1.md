@@ -23,3 +23,5 @@ These images use different partition tables from legacy Pult. Do not flash them 
 ## Validation scope
 
 Publication requires main, all five native firmware matrix builds, host tests, exact-source artifact audit, Android/desktop/legacy/flasher checks, and the published N++ prerelease containing the pinned SDK. This still does not certify physical USB hardware, radio, rollback, or peripheral behavior. Remaining gates for stable v6.0.0 are tracked in ci/pult6-audit.md. No stable tag is implied.
+
+The release job waits for the published N++ development prerelease for up to 30 minutes after its own checks pass. If this prerequisite is still unavailable, rerun the failed release job once N++ is published; no unverified artifact is promoted.
