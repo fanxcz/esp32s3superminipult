@@ -1,8 +1,8 @@
-# Pult 6.0.0-dev — direct USB HID candidate
+# Pult 6.0.0-dev.1 — Native firmware
 
 Independent Arduino-free target. N++ owns v6 frame parsing, validation, HID report packing and lease policy. The N++ Embedded SDK supplies TinyUSB, WPA2 AP and low-level C adapters through ESP-IDF 5.5.2. The existing serial companion and FULL/STORAGE variants remain unchanged.
 
-Use the compiler and SDK commits in pult.toml. The compiler and SDK are pinned to the same full commit in pult.toml. Set NPP_COMPILER and NPP_SDK_ROOT, activate IDF, run BUILD.bat or idf.py set-target esp32s3 / build. Do not flash an existing board without a verified complete backup. This target uses a different single-app partition layout. It is not a stable release or compatible with the legacy Android WebSocket protocol.
+The compiler and SDK are pinned to the same full commit in pult.toml. Set NPP_COMPILER and NPP_SDK_ROOT, activate IDF, run BUILD.bat or idf.py set-target esp32s3 / build. Do not flash an existing board without a verified complete backup. This target uses a different single-app partition layout. It is not a stable release or compatible with the legacy Android WebSocket protocol.
 
 The USB interface is keyboard, mouse and four-axis / 16-button gamepad. Credentials are random per boot, printed on **physical UART** (3.3 V, board-specific wiring); USB-OTG uses the shared internal PHY, so USB Serial/JTAG cannot be assumed available. Connect to the private AP, open http://192.168.4.1/ and enter the UART credentials. Local HTTP only; do not expose it outside the private AP. Native clients use Basic authentication and X-Pult-Client: native-v6 without an Origin header. Browser clients require exact local Origin. No CORS. USB mounting and report behavior need hardware verification.
 
@@ -23,7 +23,7 @@ Signed axes use two's complement -127..127; 0x80 rejected. Held reports expire a
 ## Clients
 
 - Web: built into firmware at http://192.168.4.1/.
-- Android: the existing app has a V6 development screen with trackpad, sensitivity, dual sticks, 16 buttons and presentation shortcuts. The legacy 5.x screen and version remain intact until the release gate.
+- Android: the existing app has a V6 development screen with trackpad, sensitivity, dual sticks, 16 buttons and presentation shortcuts. The distinct V6 candidate launches the V6 screen; the legacy recovery screen remains separate.
 - Windows / Linux / macOS: run `python companion/pult_native.py gui` (Python with Tk installed), or use `status` and `release` CLI commands. Credentials stay in process memory. The desktop tool is not packaged as an installer yet.
 
 Java, Python and firmware C tests use the same binary vectors. The desktop GUI and Android UI still require end-to-end testing against a flashed board.
@@ -68,6 +68,6 @@ The MSC profile exposes an immutable, separately generated raw FAT image (1.75 M
 
 ## Release audit
 
-The native CI workflow collects all five profile bundles into a development candidate only after matrix and client tests pass. See [release gate](../../ci/pult6-audit.md). No stable tag or automatic merge is created by this workflow.
+The native CI workflow collects all five profile bundles into a development candidate only after matrix and client tests pass. See [release gate](../../ci/pult6-audit.md). The main-only publication job may publish a prerelease after the required checks and N++ prerequisite succeed; it never creates a stable tag.
 
 The Android CI additionally creates a distinct unsigned `Pult-Android-6.0.0-dev-unsigned.apk` with version code 60 and NativeV6Activity as the launcher. The original source manifest and legacy recovery APK retain version 5.0.0. The v6 APK's explicitly labeled legacy recovery screen still uses the bundled old firmware; the new native firmware ZIP is distributed separately. Release signing credentials and full Android hardware validation are still required.

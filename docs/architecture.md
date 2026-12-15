@@ -1,6 +1,39 @@
-# Architecture and verification
+# Pult 6 architecture and verification
 
-[Project overview](../README.md) · [User guide](guide.md)
+[Overview](../README.md) · [Native setup](../firmware/native/README.md) · [Protocol source](../firmware/native/main/controller.npp)
+
+## Native data flow
+
+Android V6 / Web / desktop client → local WPA2 AP + authenticated HTTP → N++ packet admission and HID report policy → C SDK adapters → TinyUSB HID → host OS.
+
+The optional BLE mailbox accepts a token plus the same eight-byte packet; its write acknowledgement does not certify report delivery. The browser has separate authenticated routes for diagnostics, FAT and OTA. The N++ compiler emits C and ESP-IDF compiles/links the application.
+
+| Layer | Source |
+|---|---|
+| Protocol and policy | [controller.npp](../firmware/native/main/controller.npp) |
+| HTTP, USB and device initialization | [hal.c](../firmware/native/main/hal.c) |
+| HTTP FAT | [storage.c](../firmware/native/main/storage.c) |
+| OTA | [ota.c](../firmware/native/main/ota.c) |
+| Browser | [page.html](../firmware/native/main/page.html) |
+| Android and desktop | [apk](../apk), [companion](../companion) |
+
+## Flash layouts
+
+The default USB and optional BLE variants use a single app. Storage and MSC use separate 1.75 MiB FAT partitions; OTA uses two 1.875 MiB app slots. Never mix them without verified backup. The MSC volume is deliberately immutable, avoiding concurrent host/HTTP writes.
+
+## Trust boundaries
+
+Private AP, per-boot credentials, HTTP Basic authorization and origin validation; no TLS. BLE Just Works is not MITM-resistant. OTA digest is integrity rather than publisher authentication. No remote reboot; operator confirms a new boot. USB serial and USB OTG share the PHY; use physical UART for setup credentials.
+
+## Verification
+
+The generated-C controller, Java and Python codec tests, image/partition audits, backup tests and release workflows are separate from physical USB/radio validation. See [release audit](../ci/pult6-audit.md). Historical 4.x design and measurements below describe the legacy firmware, not this Native target.
+
+---
+
+# Historical 4.x architecture
+
+[Project overview](../README.md) · [Legacy user guide](guide.md)
 
 ## Design decisions
 

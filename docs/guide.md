@@ -1,6 +1,8 @@
 [Project](../README.md) · [Русский](guide.ru.md)
 
-# User guide
+# Legacy Pult 4.x user guide
+
+> For Native 6, use [the Native setup guide](../firmware/native/README.md) and [installation instructions](install-native.ru.md). This page describes the earlier signed firmware and Android client.
 
 ## Transfer files to the USB drive
 

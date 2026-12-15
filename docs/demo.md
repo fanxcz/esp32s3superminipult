@@ -1,5 +1,7 @@
 # Pult hardware and verification
 
+> The existing evidence below concerns legacy builds. For Native 6 use [the current audit](../ci/pult6-audit.md) and record profile-specific hardware results before making any device-performance claims.
+
 **Author** · [fanxcz](https://github.com/fanxcz)
 
 ## Demonstration

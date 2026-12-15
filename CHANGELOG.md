@@ -1,5 +1,19 @@
 # Changelog
 
+## 6.0.0-dev.1 — development candidate
+
+- Arduino-free Native ESP32-S3 firmware with N++ packet and HID policy.
+- Five independently built USB, BLE, FAT, OTA and read-only MSC profiles.
+- V6 Android screen, local Web controller and cross-platform Python client.
+- Native ZIP flasher, verified double-read backup, SHA-256 audit and release workflow.
+- Current EN/RU setup and architecture documentation.
+
+This section records source changes; publication and hardware qualification remain pending. See [release notes](ci/release-6-dev.1.md) and [audit](ci/pult6-audit.md).
+
+## 5.0.0-rc.1
+
+Published portable firmware preview. See [release notes](ci/release-5-rc.1.md). Historical 4.x entries follow.
+
 ## 4.1.0
 
 ## Файлы с телефона на диск PULT
