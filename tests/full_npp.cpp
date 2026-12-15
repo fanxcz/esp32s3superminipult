@@ -5,6 +5,9 @@
 #include "HidPointer.h"
 
 int main() {
+    for (int count = -1; count <= 11; ++count)
+        assert(PultPolicy::keyboardChordAllowed(count) == (count >= 1 && count <= 10));
+    assert(!PultPolicy::keyboardChordAllowed(INT_MAX));
     assert(PultPolicy::gameReportAllowed(-127, 127, 0, 0, 65535));
     assert(!PultPolicy::gameReportAllowed(-128, 0, 0, 0, 0));
     assert(!PultPolicy::gameReportAllowed(0, 128, 0, 0, 0));
