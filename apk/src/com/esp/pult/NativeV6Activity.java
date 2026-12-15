@@ -1,0 +1,196 @@
+package com.esp.pult;
+
+import android.app.Activity;
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.text.InputType;
+import android.view.MotionEvent;
+import android.view.View;
+import android.widget.*;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.json.JSONObject;
+
+/** Separate native-v6 screen. Legacy 5.x transports are left intact. */
+public final class NativeV6Activity extends Activity {
+    private final Handler ui=new Handler(Looper.getMainLooper());
+    private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    private final ArrayDeque<byte[]> queue=new ArrayDeque<>();
+    private final int[] axes=new int[4];
+    private int buttons,dx,dy,wheel,generation;
+    private long lastGame,lastHealth;
+    private boolean active,ready,busy,gameDirty;
+    private String pin="";
+    private TextView status;
+    private EditText secret;
+    private Trackpad pad;
+    private final Runnable tick=new Runnable(){
+        public void run(){
+            if(!active)return;
+            pump();
+            ui.postDelayed(this,35);
+        }
+    };
+    private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
+    private String tr(String ru,String en){return Lang.t(ru,en);}
+    private void label(LinearLayout root,String value){
+        TextView t=new TextView(this);t.setText(value);t.setTextSize(17);t.setPadding(0,dp(9),0,dp(3));root.addView(t);
+    }
+    private Button button(LinearLayout row,String text,Runnable action){
+        Button b=new Button(this);b.setText(text);b.setOnClickListener(v->action.run());row.addView(b,new LinearLayout.LayoutParams(0,dp(48),1));return b;
+    }
+    private LinearLayout row(LinearLayout parent){LinearLayout r=new LinearLayout(this);parent.addView(r);return r;}
+    @Override public void onCreate(Bundle state){
+        super.onCreate(state);
+        ScrollView scroll=new ScrollView(this);
+        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(14),dp(10),dp(14),dp(16));
+        scroll.addView(root);setContentView(scroll);
+        label(root,"Pult 6.0 · Native USB (dev)");
+        label(root,tr("Подключитесь к Wi-Fi Pult6 и введите PIN с физического UART.","Join Pult6 Wi-Fi and enter the PIN from the physical UART."));
+        secret=new EditText(this);secret.setSingleLine(true);secret.setHint("PIN");secret.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        secret.setSaveEnabled(false);root.addView(secret);
+        button(row(root),tr("Подключить","Connect"),this::connect);
+        status=new TextView(this);status.setText(tr("Не подключено","Disconnected"));root.addView(status);
+        label(root,tr("Трекпад","Trackpad"));
+        pad=new Trackpad(this,new Trackpad.Gestures(){
+            public void move(int x,int y){if(ready){dx=bounded(dx+x);dy=bounded(dy+y);}}
+            public void scroll(int steps){if(ready)wheel=bounded(wheel+steps);}
+            public void key(String ignored){}
+            public void extra(String ignored){}
+            public void click(String which){offer(NativeV6Packet.click("r".equalsIgnoreCase(which)?2:1));}
+        });
+        pad.setShortcuts(false);root.addView(pad,new LinearLayout.LayoutParams(-1,dp(200)));
+        label(root,tr("Чувствительность","Sensitivity"));
+        SeekBar speed=new SeekBar(this);speed.setMax(25);speed.setProgress(9);root.addView(speed);
+        speed.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar s,int progress,boolean user){pad.setSensitivity(.5f+progress*.1f);}
+            public void onStartTrackingTouch(SeekBar s){}
+            public void onStopTrackingTouch(SeekBar s){}
+        });
+        LinearLayout mouse=row(root);button(mouse,tr("Левая","Left"),()->offer(NativeV6Packet.click(1)));
+        button(mouse,tr("Правая","Right"),()->offer(NativeV6Packet.click(2)));
+        button(mouse,tr("Средняя","Middle"),()->offer(NativeV6Packet.click(4)));
+        label(root,tr("Презентация / клавиатура","Presentation / keyboard"));
+        LinearLayout keys=row(root);
+        button(keys,"←",()->offer(NativeV6Packet.key(0,80)));
+        button(keys,"→",()->offer(NativeV6Packet.key(0,79)));
+        button(keys,"F5",()->offer(NativeV6Packet.key(0,62)));
+        button(keys,"Esc",()->offer(NativeV6Packet.key(0,41)));
+        label(root,tr("Геймпад · два стика","Gamepad · two sticks"));
+        LinearLayout sticks=row(root);
+        sticks.addView(new Stick(this,(x,y)->{axes[0]=x;axes[1]=y;gameDirty=true;}),new LinearLayout.LayoutParams(0,dp(142),1));
+        sticks.addView(new Stick(this,(x,y)->{axes[2]=x;axes[3]=y;gameDirty=true;}),new LinearLayout.LayoutParams(0,dp(142),1));
+        for(int i=0;i<4;i++){
+            LinearLayout r=row(root);
+            for(int j=0;j<4;j++){
+                final int bit=1<<(i*4+j);
+                Button b=button(r,"B"+(i*4+j+1),()->{});
+                b.setOnTouchListener((v,e)->{
+                    if(e.getActionMasked()==MotionEvent.ACTION_DOWN){buttons|=bit;gameDirty=true;v.setPressed(true);return true;}
+                    if(e.getActionMasked()==MotionEvent.ACTION_UP||e.getActionMasked()==MotionEvent.ACTION_CANCEL){buttons&=~bit;gameDirty=true;v.setPressed(false);v.performClick();return true;}
+                    return true;
+                });
+            }
+        }
+        button(row(root),tr("Отпустить всё","Release all"),this::release);
+        label(root,tr("Данные передаются только по локальному Wi-Fi, без TLS. При потере соединения плата сбрасывает удерживаемые отчёты.","Local Wi-Fi only, no TLS. The board releases held reports when the connection is lost."));
+    }
+    private static int bounded(int v){return Math.max(-4096,Math.min(4096,v));}
+    private static int axis(int v){return Math.max(-127,Math.min(127,v));}
+    private void offer(byte[] packet){if(ready&&active&&queue.size()<8)queue.addLast(packet);}
+    private void clear(){queue.clear();dx=dy=wheel=buttons=0;java.util.Arrays.fill(axes,0);gameDirty=false;}
+    private void release(){clear();if(ready)queue.addFirst(NativeV6Packet.neutral());}
+    private void connect(){
+        if(busy)return;
+        String value=secret.getText().toString().trim();
+        if(!value.matches("[0-9a-f]{32}")){status.setText(tr("Нужен 32-символьный PIN","Enter the 32-character PIN"));return;}
+        clear();pin=value;secret.setText("");ready=false;generation++;request(null);
+    }
+    private void pump(){
+        if(busy||pin.isEmpty())return;
+        long now=SystemClock.uptimeMillis();
+        if(!ready){if(now-lastHealth>=2500)request(null);return;}
+        if(!queue.isEmpty()){request(queue.removeFirst());return;}
+        boolean held=(axes[0]|axes[1]|axes[2]|axes[3]|buttons)!=0;
+        if(gameDirty||(held&&now-lastGame>=120)){
+            gameDirty=false;lastGame=now;request(NativeV6Packet.game(axes[0],axes[1],axes[2],axes[3],buttons));return;
+        }
+        if(dx!=0||dy!=0||wheel!=0){
+            int x=axis(dx),y=axis(dy),w=axis(wheel);dx-=x;dy-=y;wheel-=w;request(NativeV6Packet.mouse(0,x,y,w,0));return;
+        }
+        if(now-lastHealth>=2500)request(null);
+    }
+    private Network wifi()throws IOException{
+        ConnectivityManager manager=(ConnectivityManager)getSystemService(Context.CONNECTIVITY_SERVICE);
+        for(Network n:manager.getAllNetworks()){
+            NetworkCapabilities caps=manager.getNetworkCapabilities(n);
+            LinkProperties props=manager.getLinkProperties(n);
+            if(caps==null||!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)||props==null)continue;
+            for(LinkAddress a:props.getLinkAddresses())
+                if(a.getAddress().getHostAddress().startsWith("192.168.4."))return n;
+        }
+        throw new IOException("Join Pult6 Wi-Fi");
+    }
+    private String exchange(String key,byte[] packet)throws Exception{
+        Network n=wifi();
+        HttpURLConnection conn=(HttpURLConnection)n.openConnection(new URL("http://192.168.4.1/"+(packet==null?"status":"input")));
+        try{
+            conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(700);conn.setReadTimeout(1000);
+            conn.setRequestProperty("Authorization","Basic "+android.util.Base64.encodeToString(("pult:"+key).getBytes(StandardCharsets.US_ASCII),android.util.Base64.NO_WRAP));
+            conn.setRequestProperty("X-Pult-Client","native-v6");
+            if(packet!=null){
+                conn.setRequestMethod("POST");conn.setDoOutput(true);conn.setFixedLengthStreamingMode(packet.length);
+                conn.setRequestProperty("Content-Type","application/octet-stream");
+                try(java.io.OutputStream out=conn.getOutputStream()){out.write(packet);}
+            }
+            int code=conn.getResponseCode();
+            if(code!=200)throw new IOException("HTTP "+code);
+            try(InputStream in=conn.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
+                byte[] buffer=new byte[256];int length;
+                while((length=in.read(buffer))!=-1){if(out.size()+length>1024)throw new IOException("oversize response");out.write(buffer,0,length);}
+                return new String(out.toByteArray(),StandardCharsets.UTF_8);
+            }
+        }finally{conn.disconnect();}
+    }
+    private void request(byte[] packet){
+        busy=true;if(packet==null)lastHealth=SystemClock.uptimeMillis();
+        final int epoch=generation;final String key=pin;
+        worker.execute(()->{
+            String message;boolean ok=false;
+            try{
+                String reply=exchange(key,packet);
+                if(packet==null){
+                    JSONObject json=new JSONObject(reply);
+                    if(json.getInt("protocol")!=6)throw new IOException("Wrong protocol");
+                    ok=json.optBoolean("usb");
+                    message="Pult "+json.getString("version")+" · USB "+(ok?"OK":"not ready")+" · RAM "+json.optLong("free_heap")/1024+" KiB";
+                }else{ok=true;message="USB HID · OK";}
+            }catch(Exception e){message=e.getMessage()==null?"Disconnected":e.getMessage();}
+            final String result=message;final boolean connected=ok;
+            ui.post(()->{if(epoch!=generation)return;busy=false;if(!active)return;ready=connected;if(!ready){clear();lastHealth=SystemClock.uptimeMillis();}status.setText(result);});
+        });
+    }
+    @Override protected void onResume(){super.onResume();active=true;ui.post(tick);}
+    @Override protected void onPause(){
+        active=false;ui.removeCallbacks(tick);clear();ready=false;generation++;busy=false;
+        String key=pin;
+        if(!key.isEmpty())worker.execute(()->{try{exchange(key,NativeV6Packet.neutral());}catch(Exception ignored){}});
+        super.onPause();
+    }
+    @Override protected void onDestroy(){pin="";worker.shutdown();super.onDestroy();}
+}

@@ -18,6 +18,7 @@
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:allowBackup="false" android:usesCleartextTraffic="true">
         <service android:name=".ScreenService" android:foregroundServiceType="mediaProjection" android:exported="false" android:stopWithTask="true" />
+        <activity android:name=".NativeV6Activity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
         <activity android:name=".MainActivity" android:exported="true"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout"
             android:windowSoftInputMode="adjustResize|stateAlwaysHidden">

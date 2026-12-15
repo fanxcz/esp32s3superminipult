@@ -150,6 +150,7 @@ public final class MainActivity extends Activity {
         TextView title = label(Lang.t("Пульт  5.0.0","Pult  5.0.0"), 23, TEXT);
         title.setTypeface(null, Typeface.BOLD);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        header.addView(button("V6",ACCENT,()->startActivity(new Intent(this,NativeV6Activity.class))),new LinearLayout.LayoutParams(dp(52),dp(48)));
         header.addView(button("?",ACCENT,()->guide(0)),new LinearLayout.LayoutParams(dp(48),dp(48)));
         header.addView(button(Lang.t("Сброс HID","Reset HID"), ERROR, () -> {
             stopModes();

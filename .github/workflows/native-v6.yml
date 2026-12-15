@@ -1,9 +1,9 @@
 name: Pult 6 native USB candidate
 on:
   push:
-    paths: ['firmware/native/**', '.github/workflows/native-v6.yml']
+    paths: ['firmware/native/**', 'apk/src/com/esp/pult/NativeV6*.java', 'tests/NativeV6Packets.java', '.github/workflows/native-v6.yml']
   pull_request:
-    paths: ['firmware/native/**', '.github/workflows/native-v6.yml']
+    paths: ['firmware/native/**', 'apk/src/com/esp/pult/NativeV6*.java', 'tests/NativeV6Packets.java', '.github/workflows/native-v6.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,6 +11,17 @@ concurrency:
   group: native-v6-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  client-codec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: |
+          javac -d /tmp/v6 apk/src/com/esp/pult/NativeV6Packet.java tests/NativeV6Packets.java
+          java -cp /tmp/v6 com.esp.pult.NativeV6Packets
   verify:
     runs-on: ubuntu-latest
     container: espressif/idf:v5.5.2
