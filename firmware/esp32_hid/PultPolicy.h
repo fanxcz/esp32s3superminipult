@@ -1,10 +1,15 @@
 #pragma once
 #include <stdint.h>
+#include <stddef.h>
 #include "FirmwareMode.h"
 
 #if PULT_NPP_FIRMWARE
 extern "C" uint64_t npp_fw_mouse_command(uint64_t, uint64_t, uint64_t);
 extern "C" uint64_t npp_fw_mouse_button(uint64_t);
+extern "C" bool npp_fw_motion_frame_valid(uint64_t, uint64_t, bool);
+extern "C" uint64_t npp_fw_motion_frame_field(uint64_t, uint64_t);
+extern "C" uint64_t npp_fw_motion_axis_biased(uint64_t);
+extern "C" uint64_t npp_fw_motion_sequence_gap(uint64_t, uint64_t);
 extern "C" uint64_t npp_fw_decimal_digit(uint64_t, uint64_t, bool);
 extern "C" uint64_t npp_fw_mouse_button(uint64_t);
 extern "C" bool npp_fw_keyboard_chord_allowed(uint64_t);
@@ -23,6 +28,34 @@ extern "C" uint64_t npp_fw_pointer_position(uint64_t, uint64_t, uint64_t);
 #endif
 
 namespace PultPolicy {
+
+struct MotionFrame { uint16_t id; int x; int y; };
+
+inline bool decodeMotionFrame(const uint8_t *data, size_t length, bool authenticated, MotionFrame &frame) {
+    if (!data || !length) return false;
+#if PULT_NPP_FIRMWARE
+    if (!npp_fw_motion_frame_valid(length, data[0], authenticated)) return false;
+    uint64_t word = 0;
+    for (unsigned i = 0; i < 7; ++i) word |= uint64_t(data[i]) << (8 * i);
+    frame.id = uint16_t(npp_fw_motion_frame_field(word, 0));
+    frame.x = int(npp_fw_motion_axis_biased(npp_fw_motion_frame_field(word, 1))) - 32768;
+    frame.y = int(npp_fw_motion_axis_biased(npp_fw_motion_frame_field(word, 2))) - 32768;
+#else
+    if (!authenticated || length != 7 || data[0] != 3) return false;
+    frame.id = uint16_t(data[1] | (data[2] << 8));
+    frame.x = int((data[3] | (data[4] << 8)) ^ 32768) - 32768;
+    frame.y = int((data[5] | (data[6] << 8)) ^ 32768) - 32768;
+#endif
+    return true;
+}
+
+inline uint16_t motionSequenceGap(uint16_t previous, uint16_t current) {
+#if PULT_NPP_FIRMWARE
+    return uint16_t(npp_fw_motion_sequence_gap(previous, current));
+#else
+    return uint16_t(current - previous - 1);
+#endif
+}
 
 inline bool keyboardChordAllowed(int count) {
     if (count < 0) return false;

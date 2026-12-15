@@ -7,6 +7,18 @@
 #include "MouseCommands.h"
 
 int main() {
+    const uint8_t packet[] = {3, 0xff, 0xff, 0x00, 0x80, 0xff, 0x7f};
+    PultPolicy::MotionFrame frame{};
+    assert(PultPolicy::decodeMotionFrame(packet, 7, true, frame));
+    assert(frame.id == 65535 && frame.x == -32768 && frame.y == 32767);
+    assert(!PultPolicy::decodeMotionFrame(packet, 7, false, frame));
+    assert(!PultPolicy::decodeMotionFrame(packet, 6, true, frame));
+    assert(!PultPolicy::decodeMotionFrame(packet, 8, true, frame));
+    assert(!PultPolicy::decodeMotionFrame(nullptr, 7, true, frame));
+    const uint8_t badVersion[] = {2, 0, 0, 0, 0, 0, 0};
+    assert(!PultPolicy::decodeMotionFrame(badVersion, 7, true, frame));
+    assert(PultPolicy::motionSequenceGap(65535, 0) == 0);
+    assert(PultPolicy::motionSequenceGap(65533, 1) == 3);
     using namespace MouseCommands;
     const char* names[] = { "MOVE", "MOVE_SMOOTH", "DRAG", "SCROLL", "CLICK", "DCLICK", "DOWN", "UP" };
     for (unsigned j = 0; j < 8; ++j) assert(command(names[j]) == static_cast<Command>(j + 1));

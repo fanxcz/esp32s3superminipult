@@ -786,10 +786,11 @@ static void webSocketEvent(uint8_t num, WStype_t type, uint8_t *payload, size_t 
       unlocked[num]=false;
       return;
     case WStype_BIN: {
-      if(!unlocked[num]||length!=7||payload[0]!=3)return;
-      uint16_t id=payload[1]|(payload[2]<<8);
-      int16_t x=payload[3]|(payload[4]<<8),y=payload[5]|(payload[6]<<8);
-      if(sequenced[num])missing+=uint16_t(id-sequenceId[num]-1);
+      PultPolicy::MotionFrame packet{};
+      if (!PultPolicy::decodeMotionFrame(payload, length, unlocked[num], packet)) return;
+      const uint16_t id = packet.id;
+      const int x = packet.x, y = packet.y;
+      if(sequenced[num])missing+=PultPolicy::motionSequenceGap(sequenceId[num], id);
       sequenceId[num]=id; sequenced[num]=true; frames++;
       char line[48],response[128];
       snprintf(line,sizeof(line),"move %d %d",x,y);

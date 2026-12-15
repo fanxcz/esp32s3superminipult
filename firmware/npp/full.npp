@@ -175,3 +175,25 @@ fn mouse_button(word: u64) -> u64 {
     }
     return 0
 }
+
+// Seven-byte v3 motion frame: version, little-endian sequence, X, Y.
+fn motion_frame_valid(length: u64, version: u64, authenticated: bool) -> bool {
+    return authenticated && length == 7 && version == 3
+}
+
+fn motion_frame_field(word: u64, index: u64) -> u64 {
+    if index > 2 {
+        return 0
+    }
+    let shift: u64 = 8 + index * 16
+    return (word >> shift) & 65535
+}
+
+// Decode a signed 16-bit field into the range 0..65535, biased by 32768.
+fn motion_axis_biased(raw: u64) -> u64 {
+    return (raw ^ 32768) & 65535
+}
+
+fn motion_sequence_gap(previous: u64, current: u64) -> u64 {
+    return (current - previous - 1) & 65535
+}
