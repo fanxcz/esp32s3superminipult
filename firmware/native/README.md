@@ -49,3 +49,5 @@ The default target does not have a FAT partition. The storage profile adds a dis
     idf.py -B build-storage -D PULT_STORAGE_PROFILE=ON build
 
 Factory FAT image generation includes README.TXT. When the partition mounts, /status reports storage=true and the browser exposes a file manager. Authenticated GET /files and GET /file?name=NAME.EXT list/download; POST and DELETE require the same-origin or native-client check. Files are limited to ASCII 8.3 names, 640 KiB per upload, no overwrite, no subdirectories. The server serializes file operations; transfer speed and flash wear require board testing. This is HTTP file storage, not USB mass storage. Do not reuse the factory FAT image in an update that is intended to preserve files. The optional profile has no OTA slots.
+
+CI builds USB, BLE and factory FAT profiles independently. The packager reads the partition table and refuses to label a FAT factory image as the default profile; its ZIP includes an explicit data-replacement warning. Run the file policy and package tests before distributing these images.

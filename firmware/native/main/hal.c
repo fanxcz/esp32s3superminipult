@@ -228,7 +228,6 @@ void app_main(void) {
     if (!lock || !npp_hal_sdk_usb_start() ||
         !npp_hal_sdk_wifi_ap_start((uint8_t *)ssid, strlen(ssid), (uint8_t *)password, strlen(password), 1)) return;
     (void)pult_native_storage_start();
-    if (!start_server()) return;
     #if PULT_ENABLE_BLE
     uint8_t token[16];
     for (unsigned i = 0; i < 16; ++i) {
@@ -246,6 +245,7 @@ void app_main(void) {
             temperature_sensor_uninstall(temp_sensor); temp_sensor = NULL;
         }
     }
+    if (!start_server()) return;
     // Physical UART only. USB-OTG uses the shared internal PHY.
     printf("PULT6_SETUP Wi-Fi=%s password=%s login=pult pin=%s address=http://192.168.4.1/\n",
            ssid, password, pin);

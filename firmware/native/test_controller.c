@@ -5,6 +5,7 @@
 uint64_t npp_fw_native_handle(bool, bool, uint64_t, bool);
 bool npp_fw_native_release_due(uint64_t);
 uint64_t npp_fw_native_capabilities(bool,bool,bool,bool);
+uint64_t npp_fw_native_file_allowed(bool,bool,bool,uint64_t);
 static uint8_t frame[8];
 static uint64_t report, payload, calls;
 static bool pulse, ok = true;
@@ -38,4 +39,9 @@ int main(void) {
     assert(!npp_fw_native_release_due(699) && npp_fw_native_release_due(700));
     assert(npp_fw_native_capabilities(false,false,false,false)==16);
     assert(npp_fw_native_capabilities(true,true,true,true)==127);
+    assert(npp_fw_native_file_allowed(false,true,true,1)==403);
+    assert(npp_fw_native_file_allowed(true,false,true,1)==403);
+    assert(npp_fw_native_file_allowed(true,true,false,1)==409);
+    assert(npp_fw_native_file_allowed(true,true,true,655360)==200);
+    assert(npp_fw_native_file_allowed(true,true,true,655361)==400);
 }

@@ -45,3 +45,5 @@ __pycache__/
 /firmware/native/sdkconfig.old
 /firmware/native/sdkconfig.ble
 /firmware/native/managed_components/
+
+/firmware/native/sdkconfig.storage

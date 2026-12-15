@@ -1,6 +1,8 @@
 """Package Pult 6 development images with the validated multi-image tool."""
 import argparse
 import importlib.util
+import json
+import struct
 from pathlib import Path
 import tomllib
 
@@ -8,6 +10,33 @@ ROOT = Path(__file__).resolve().parent
 SPEC = importlib.util.spec_from_file_location("pult_legacy_bundle", ROOT.parent / "npp-idf/native_tool.py")
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
+
+
+def validate_storage_profile(build, requested):
+    root = Path(build).resolve()
+    data = json.loads((root / "flasher_args.json").read_text(encoding="utf-8"))
+    files = {int(offset, 0): name for offset, name in data["flash_files"].items()}
+    table_path = (root / files[0x8000]).resolve()
+    table_path.relative_to(root)
+    table = table_path.read_bytes()
+    found = None
+    for offset in range(0, len(table) - 31, 32):
+        magic, kind, subtype, start, size, name, flags = struct.unpack_from("<HBBII16sI", table, offset)
+        if magic != 0x50aa:
+            break
+        if name.split(b"\0", 1)[0] == b"nppfat":
+            if found is not None:
+                raise ValueError("duplicate nppfat partition")
+            found = (kind, subtype, start, size)
+    if requested:
+        if found != (1, 0x81, 0x230000, 0x1c0000) or 0x230000 not in files:
+            raise ValueError("storage profile requires the expected FAT partition and factory image")
+        image = (root / files[0x230000]).resolve()
+        image.relative_to(root)
+        if not 0 < image.stat().st_size <= 0x1c0000:
+            raise ValueError("invalid factory FAT image")
+    elif found is not None:
+        raise ValueError("storage image requires --storage to label its factory partition correctly")
 
 
 def main():
@@ -18,6 +47,7 @@ def main():
     parser.add_argument("--ble", action="store_true")
     parser.add_argument("--storage", action="store_true")
     args = parser.parse_args()
+    validate_storage_profile(args.build, args.storage)
     with (ROOT / "pult.toml").open("rb") as stream:
         metadata = tomllib.load(stream)
     metadata["ble_mailbox"] = args.ble

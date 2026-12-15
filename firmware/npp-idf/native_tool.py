@@ -78,7 +78,10 @@ def bundle(build: Path, destination: Path, app_name="pult_npp_idf.bin", metadata
                 archive.writestr(name, raw)
             archive.writestr("flasher_args.json", json.dumps(data, indent=2) + "\n")
             archive.writestr("native-manifest.json", json.dumps(manifest, indent=2) + "\n")
-            archive.writestr("README.txt", "EXPERIMENTAL ESP32-S3 ONLY. Back up all 4 MiB before flashing. This layout is not FULL/STORAGE. No hardware validation.\n")
+            warning = "EXPERIMENTAL ESP32-S3 ONLY. Back up all 4 MiB before flashing. This layout is not FULL/STORAGE. No hardware validation.\n"
+            if metadata and metadata.get("factory_storage_image"):
+                warning += "FACTORY FAT IMAGE: writing this bundle replaces the file volume. Never use as a data-preserving update.\n"
+            archive.writestr("README.txt", warning)
         temporary.replace(destination)
     finally:
         if temporary.exists():
