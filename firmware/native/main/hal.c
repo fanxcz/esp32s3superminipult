@@ -234,8 +234,10 @@ void app_main(void) {
     snprintf(credential, sizeof(credential), "pult:%s", pin);
     if (mbedtls_base64_encode(encoded, sizeof(encoded)-1, &encoded_length,
                               (const uint8_t *)credential, strlen(credential)) != 0) return;
-    encoded[encoded_length] = 0;
-    snprintf(auth, sizeof(auth), "Basic %s", (char *)encoded);
+    if (encoded_length >= sizeof(auth) - 6) return;
+    memcpy(auth, "Basic ", 6);
+    memcpy(auth + 6, encoded, encoded_length);
+    auth[6 + encoded_length] = '\0';
     lock = xSemaphoreCreateMutex();
     if (!lock || !npp_hal_sdk_usb_start() ||
         !npp_hal_sdk_wifi_ap_start((uint8_t *)ssid, strlen(ssid), (uint8_t *)password, strlen(password), 1)) return;
