@@ -53,7 +53,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: fanxcz/nplusplus
-          ref: 5b53978cbb6b6d4a87fc9f042bf0155449dccbea
+          ref: 42256cb797527bb8032740c7b1fd3bf87352bc69
           path: npp-source
       - run: |
           cmake -S npp-source -B npp-build -G Ninja -DNPP_USE_CLANG=OFF -DNPP_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release
@@ -112,12 +112,13 @@ jobs:
       - run: |
           chmod +x npp-bin/npp
           mkdir -p /tmp/full-policy
-          cp firmware/esp32_hid/PultPolicy.h /tmp/full-policy/
+          cp firmware/esp32_hid/{PultPolicy,HidPointer}.h /tmp/full-policy/
           printf '#pragma once\n#define PULT_NPP_FIRMWARE 1\n' > /tmp/full-policy/FirmwareMode.h
           npp-bin/npp emit-embedded-c firmware/npp/full.npp > /tmp/full-policy/policy.c
           cc -std=c11 -Wall -Wextra -Werror -c /tmp/full-policy/policy.c -o /tmp/full-policy/policy.o
           c++ -std=c++17 -Wall -Wextra -Werror -I /tmp/full-policy tests/full_npp.cpp /tmp/full-policy/policy.o -o /tmp/full-policy/test
           /tmp/full-policy/test
+          if [ '${{ matrix.engine }}' = npp ]; then python3 tests/check.py --npp "$PWD/npp-bin/npp"; fi
       - uses: arduino/setup-arduino-cli@v2
       - run: |
           arduino-cli config init

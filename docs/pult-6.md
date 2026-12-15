@@ -11,6 +11,7 @@ Maintainer: fanxcz. Development only; no claim of complete native firmware.
 ## Stage 2 — N++ application firmware
 
 - Native IDF Portable command recognition, authorization, signed axis parser and dispatch live in controller.npp.
+- FULL N++ policy now computes bounded USB mouse report counts, interpolation and cumulative positions. Host tests exercise both policy engines and the actual generated C through the complete input simulator.
 - Remaining: migrate FULL command dispatcher, USB HID, BLE, networking, storage ownership, FAT and OTA application logic. Native drivers may use explicit vendor FFI while the independent SDK is developed.
 - Keep 5.0.0 Arduino FULL/STORAGE and its recovery binaries intact. Native IDF Portable cannot replace FULL on a production board.
 

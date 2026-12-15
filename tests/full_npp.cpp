@@ -1,6 +1,8 @@
 #include <cassert>
 #include <climits>
+#include <initializer_list>
 #include "PultPolicy.h"
+#include "HidPointer.h"
 
 int main() {
     for (int value = -128; value <= 128; ++value) {
@@ -25,4 +27,32 @@ int main() {
     }
     assert(PultPolicy::pointerDelta(INT_MIN) == -4096);
     assert(PultPolicy::pointerDelta(INT_MAX, true) == 127);
+    assert(PultPolicy::pointerReportCount(INT_MIN, 0) == -1);
+    assert(PultPolicy::pointerReportCount(0, INT_MAX) == -1);
+    assert(PultPolicy::pointerReportCount(0, 0) == 0);
+    assert(PultPolicy::pointerPosition(100, 1, 0) == 0);
+    for (int d = -4096; d <= 4096; ++d) {
+        int magnitude = d < 0 ? -d : d;
+        assert(PultPolicy::pointerReportCount(d, 0) == (magnitude + 126) / 127);
+        assert(PultPolicy::pointerReportCount(0, d) == (magnitude + 126) / 127);
+        for (int steps : {1, 3, 12, 33, 100}) {
+            for (int i : {0, 1, steps / 2, steps})
+                assert(PultPolicy::pointerPosition(d, i, steps) == d * i / steps);
+        }
+    }
+    for (int dx : {-4096, -254, -127, -1, 0, 1, 127, 254, 4096}) {
+        for (int dy : {-4096, -128, -1, 0, 1, 128, 4096}) {
+            int x = 0, y = 0, reports = 0;
+            assert(PultPointer::move(dx, dy, [&](int8_t a, int8_t b) {
+                assert(a >= -127 && b >= -127);
+                x += a; y += b; ++reports; return true;
+            }));
+            assert(x == dx && y == dy && reports == PultPolicy::pointerReportCount(dx, dy));
+        }
+    }
+    int calls = 0;
+    assert(!PultPointer::move(4096, -4096, [&](int8_t, int8_t) { ++calls; return false; }));
+    assert(calls == 1);
+    assert(!PultPointer::move(INT_MIN, 0, [&](int8_t, int8_t) { ++calls; return true; }));
+    assert(calls == 1);
 }

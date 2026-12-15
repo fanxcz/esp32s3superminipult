@@ -58,8 +58,8 @@ const char *run(Mouse &mouse, Delay wait, const char *name, const char *args) {
     int sentX = 0, sentY = 0;
     ok = true;
     for (int i = 1; i <= steps && ok; ++i) {
-      const int nextX = x * i / steps;
-      const int nextY = y * i / steps;
+      const int nextX = PultPolicy::pointerPosition(x, i, steps);
+      const int nextY = PultPolicy::pointerPosition(y, i, steps);
       ok = PultPointer::move(nextX - sentX, nextY - sentY, [&](int8_t dx, int8_t dy) {
         return mouse.move(dx, dy, 0);
       });

@@ -42,3 +42,33 @@ fn release_due(elapsed_ms: u64, pending: bool) -> bool {
     if pending { return elapsed_ms >= 50 }
     return game_expired(elapsed_ms)
 }
+
+
+// Bounded binary long division avoids depending on division support in the
+// scalar embedded emitter. Inputs are at most 4096 * 100 + 126.
+fn motion_quotient(numerator: u64, divisor: u64) -> u64 {
+    if divisor == 0 || divisor > 127 || numerator > 409726 { return 0 }
+    let mut quotient: u64 = 0
+    let mut remainder: u64 = numerator
+    let mut bit: u64 = 19
+    while bit > 0 {
+        bit = bit - 1
+        let trial: u64 = divisor << bit
+        if trial <= remainder {
+            remainder = remainder - trial
+            quotient = quotient | (1 << bit)
+        }
+    }
+    return quotient
+}
+
+fn pointer_report_count(distance: u64) -> u64 {
+    if distance > 4096 { return 0 }
+    return motion_quotient(distance + 126, 127)
+}
+
+// Cumulative position with truncation toward zero; the adapter restores sign.
+fn pointer_position(distance: u64, step: u64, steps: u64) -> u64 {
+    if distance > 4096 || steps == 0 || steps > 100 || step > steps { return 0 }
+    return motion_quotient(distance * step, steps)
+}

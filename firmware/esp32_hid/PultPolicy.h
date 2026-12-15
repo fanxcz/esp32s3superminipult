@@ -12,6 +12,8 @@ extern "C" uint64_t npp_fw_pointer_distance(uint64_t);
 extern "C" uint64_t npp_fw_pointer_steps(uint64_t, bool);
 extern "C" uint64_t npp_fw_wheel_distance(uint64_t);
 extern "C" uint64_t npp_fw_motion_limit(void);
+extern "C" uint64_t npp_fw_pointer_report_count(uint64_t);
+extern "C" uint64_t npp_fw_pointer_position(uint64_t, uint64_t, uint64_t);
 #endif
 
 namespace PultPolicy {
@@ -84,5 +86,28 @@ inline int pointerSteps(int requested, bool drag) {
 #else
     return drag ? 12 : (requested < 1 ? 1 : (requested > 100 ? 100 : requested));
 #endif
+}
+
+inline int pointerReportCount(int dx, int dy) {
+    const uint64_t x = dx < 0 ? uint64_t(-int64_t(dx)) : uint64_t(dx);
+    const uint64_t y = dy < 0 ? uint64_t(-int64_t(dy)) : uint64_t(dy);
+    const uint64_t distance = x > y ? x : y;
+    if (distance > 4096) return -1;
+#if PULT_NPP_FIRMWARE
+    return int(npp_fw_pointer_report_count(distance));
+#else
+    return int((distance + 126) / 127);
+#endif
+}
+
+inline int pointerPosition(int value, int step, int steps) {
+    const uint64_t distance = value < 0 ? uint64_t(-int64_t(value)) : uint64_t(value);
+    if (distance > 4096 || steps < 1 || steps > 100 || step < 0 || step > steps) return 0;
+#if PULT_NPP_FIRMWARE
+    const int position = int(npp_fw_pointer_position(distance, uint64_t(step), uint64_t(steps)));
+#else
+    const int position = int(distance * uint64_t(step) / uint64_t(steps));
+#endif
+    return value < 0 ? -position : position;
 }
 }
