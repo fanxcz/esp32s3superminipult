@@ -432,14 +432,12 @@ static void handleCommand(char *line) {
     const char *cursor = arg;
     int report[5];
     for (int index = 0; index < 5; ++index) {
-      if (!MouseCommands::integer(cursor, report[index]) ||
-          !(index == 4 ? PultPolicy::gameButtonsAllowed(report[index])
-                       : PultPolicy::gameAxisAllowed(report[index]))) {
+      if (!MouseCommands::integer(cursor, report[index])) {
         outln("err: game");
         return;
       }
     }
-    if (*cursor) {
+    if (*cursor || !PultPolicy::gameReportAllowed(report[0], report[1], report[2], report[3], report[4])) {
       outln("err: game");
       return;
     }
