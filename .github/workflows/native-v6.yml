@@ -109,3 +109,36 @@ jobs:
           name: Pult-6.0.0-development-candidate
           path: release-files/
           if-no-files-found: error
+
+  publish-development:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/pult6-native' && github.repository == 'fanxcz/pultesp32s3'
+    needs: [release-audit]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Pult-6.0.0-development-candidate
+          path: release-files
+      - name: Publish verified development prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v6.0.0-dev.1
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists; refusing to overwrite it."
+            exit 0
+          fi
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 -c 'import json,os; d=json.load(open("release-files/candidate.json")); assert d["source_commit"] == os.environ["GITHUB_SHA"] and d["hardware_validated"] is False and d["stable_release_allowed"] is False'
+          for profile in usb ble storage ota msc; do
+            test -s "release-files/pult-6-native-esp32s3-$profile-dev.zip"
+          done
+          (cd release-files && sha256sum --strict -c SHA256SUMS.txt)
+          zip -q release-files/Pult-6.0.0-dev-desktop-source.zip companion/pult_native.py companion/pult_native_ui.py companion/screen_share.py companion/screen-requirements.txt firmware/native/README.md
+          (cd release-files && sha256sum Pult-6.0.0-dev-desktop-source.zip >> SHA256SUMS.txt && sha256sum --strict -c SHA256SUMS.txt)
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false --title 'Pult 6.0.0-dev.1 Native Edition' --notes-file ci/release-6-dev.1.md release-files/*
