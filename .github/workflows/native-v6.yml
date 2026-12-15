@@ -1,7 +1,6 @@
 name: Pult 6 native USB candidate
 on:
   push:
-    paths: ['firmware/native/**', 'ci/native_candidate.py', 'ci/main_release_gate.py', 'ci/android.sh', 'ci/native_android_manifest.py', 'ci/release-6-dev.1.md', 'ci/pult6-audit.md', 'apk/src/com/esp/pult/NativeV6*.java', 'tests/NativeV6Packets.java', 'companion/pult_native*.py', 'tests/test_native_v6.py', 'companion/screen_share.py', 'tests/test_screen_share.py', '.github/workflows/native-v6.yml']
   pull_request:
     paths: ['firmware/native/**', 'ci/native_candidate.py', 'ci/main_release_gate.py', 'ci/android.sh', 'ci/native_android_manifest.py', 'ci/release-6-dev.1.md', 'ci/pult6-audit.md', 'apk/src/com/esp/pult/NativeV6*.java', 'tests/NativeV6Packets.java', 'companion/pult_native*.py', 'tests/test_native_v6.py', 'companion/screen_share.py', 'tests/test_screen_share.py', '.github/workflows/native-v6.yml']
   workflow_dispatch:
@@ -114,6 +113,7 @@ jobs:
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && github.repository == 'fanxcz/pultesp32s3'
     needs: [release-audit]
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: write
       actions: read

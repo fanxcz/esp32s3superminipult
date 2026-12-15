@@ -1,7 +1,6 @@
 name: Pult Desktop tests
 on:
   push:
-    paths: ['companion/**', 'tests/test_screen_share.py', 'tests/test_native_v6.py', '.github/workflows/desktop.yml']
   workflow_dispatch:
 permissions:
   contents: read

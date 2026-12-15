@@ -14,6 +14,12 @@
 
 Android 9 emulator screenshots from 4.0. No board connected in these captures.
 
+## Release channels
+
+**Stable 4.1.0** is the existing signed Android and recovery release. **5.0.0-rc.1** is a published portable firmware preview. **6.0.0-dev.1 Native** is the current experimental source line in main, not a published stable release. It uses N++ and ESP-IDF with five separate USB, BLE, HTTP FAT, OTA and read-only MSC profiles. Do not mix the legacy and native partition tables. [Native source setup](firmware/native/README.md) · [Russian installation](docs/install-native.ru.md) · [CI](https://github.com/fanxcz/pultesp32s3/actions).
+
+The following quick start and screenshots describe legacy Pult 4.x, not Native V6.
+
 ## What you can do
 
 - **Present from a single board.** Copy a file from your phone onto PULT, open it on the computer and switch slides from Android.

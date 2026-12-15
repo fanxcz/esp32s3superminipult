@@ -2,7 +2,7 @@
 
 Independent Arduino-free target. N++ owns v6 frame parsing, validation, HID report packing and lease policy. The N++ Embedded SDK supplies TinyUSB, WPA2 AP and low-level C adapters through ESP-IDF 5.5.2. The existing serial companion and FULL/STORAGE variants remain unchanged.
 
-Use the compiler and SDK commits in pult.toml. The compiler pin is the earlier tested aggregate backend; the SDK pin is separate because later compiler work is not verified. Set NPP_COMPILER and NPP_SDK_ROOT, activate IDF, run BUILD.bat or idf.py set-target esp32s3 / build. Do not flash an existing board without a verified complete backup. This target uses a different single-app partition layout. It is not a stable release or compatible with the legacy Android WebSocket protocol.
+Use the compiler and SDK commits in pult.toml. The compiler and SDK are pinned to the same full commit in pult.toml. Set NPP_COMPILER and NPP_SDK_ROOT, activate IDF, run BUILD.bat or idf.py set-target esp32s3 / build. Do not flash an existing board without a verified complete backup. This target uses a different single-app partition layout. It is not a stable release or compatible with the legacy Android WebSocket protocol.
 
 The USB interface is keyboard, mouse and four-axis / 16-button gamepad. Credentials are random per boot, printed on **physical UART** (3.3 V, board-specific wiring); USB-OTG uses the shared internal PHY, so USB Serial/JTAG cannot be assumed available. Connect to the private AP, open http://192.168.4.1/ and enter the UART credentials. Local HTTP only; do not expose it outside the private AP. Native clients use Basic authentication and X-Pult-Client: native-v6 without an Origin header. Browser clients require exact local Origin. No CORS. USB mounting and report behavior need hardware verification.
 
@@ -18,7 +18,7 @@ POST /input, application/octet-stream, exactly 8 bytes: version=6, opcode, six p
 | 4 release | all zero |
 | 5 click | button mask 1..31, five zero bytes |
 
-Signed axes use two's complement -127..127; 0x80 rejected. Held reports expire after 700 ms and clients must renew active gamepad state. GET /status returns version, protocol, USB readiness, heap and PSRAM stats after authentication. All actions require a ready host. No OTA, mass storage or screen casting in this integrated target yet. An optional BLE mailbox build is described below. Host C tests cover malformed packets, authorization, signed axes, dispatch, and expiry; CI builds the ESP32-S3 image.
+Signed axes use two's complement -127..127; 0x80 rejected. Held reports expire after 700 ms and clients must renew active gamepad state. GET /status returns version, protocol, USB readiness, heap and PSRAM stats after authentication. All actions require a ready host. Separate optional OTA, FAT, MSC and BLE profiles are described below; they are not interchangeable. Desktop screen capture is separate from the ESP32 firmware. Host C tests cover malformed packets, authorization, signed axes, dispatch, and expiry; CI builds the ESP32-S3 image.
 
 ## Clients
 
@@ -50,7 +50,7 @@ The default target does not have a FAT partition. The storage profile adds a dis
 
 Factory FAT image generation includes README.TXT. When the partition mounts, /status reports storage=true and the browser exposes a file manager. Authenticated GET /files and GET /file?name=NAME.EXT list/download; POST and DELETE require the same-origin or native-client check. Files are limited to ASCII 8.3 names, 640 KiB per upload, no overwrite, no subdirectories. The server serializes file operations; transfer speed and flash wear require board testing. This is HTTP file storage, not USB mass storage. Do not reuse the factory FAT image in an update that is intended to preserve files. The optional profile has no OTA slots.
 
-CI builds USB, BLE and factory FAT profiles independently. The packager reads the partition table and refuses to label a FAT factory image as the default profile; its ZIP includes an explicit data-replacement warning. Run the file policy and package tests before distributing these images.
+CI builds USB, BLE, factory FAT, dual-slot OTA and read-only MSC profiles independently. The packager reads the partition table and refuses to label a FAT factory image as the default profile; its ZIP includes an explicit data-replacement warning. Run the file policy and package tests before distributing these images.
 
 ## Separate OTA profile
 

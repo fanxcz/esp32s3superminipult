@@ -1,7 +1,6 @@
 name: Pult Portable
 on:
   push:
-    paths: ['firmware/portable/**', 'firmware/npp/**', 'firmware/esp32_hid/**', 'tests/full_npp.cpp', 'tests/check.py', 'tests/USBHID.h', 'companion/**', 'tests/portable_*', '.github/workflows/portable.yml']
   pull_request:
     paths: ['firmware/portable/**', 'firmware/npp/**', 'firmware/esp32_hid/**', 'tests/full_npp.cpp', 'tests/check.py', 'tests/USBHID.h', 'companion/**', 'tests/portable_*', '.github/workflows/portable.yml']
   workflow_dispatch:

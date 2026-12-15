@@ -1,7 +1,6 @@
 name: Pult native N++ ESP-IDF
 on:
   push:
-    paths: ['firmware/npp-idf/**', '.github/workflows/npp-idf.yml']
   pull_request:
     paths: ['firmware/npp-idf/**', '.github/workflows/npp-idf.yml']
   workflow_dispatch:

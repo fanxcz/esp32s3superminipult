@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import tomllib
+import time
 
 REQUIRED = ("Pult Android", "Pult Portable", "Pult Desktop tests", "Pult native N++ ESP-IDF")
 
@@ -17,14 +18,28 @@ def main():
         raise SystemExit("Release must originate from main")
     if api(f"repos/{repo}/branches/main")["commit"]["sha"] != sha:
         raise SystemExit("main has moved")
-    runs = api(f"repos/{repo}/actions/runs?head_sha={sha}&event=push&per_page=100")["workflow_runs"]
-    verified = {}
-    for name in REQUIRED:
-        matching = [r for r in runs if r["name"] == name and r["head_sha"] == sha]
-        newest = max(matching, key=lambda r: r["id"], default=None)
-        if not newest or newest["status"] != "completed" or newest["conclusion"] != "success":
-            raise SystemExit("Release blocked by check: " + name)
-        verified[name] = newest["id"]
+    deadline = time.monotonic() + 1800
+    while True:
+        if api(f"repos/{repo}/branches/main")["commit"]["sha"] != sha:
+            raise SystemExit("main moved while checking release")
+        runs = api(f"repos/{repo}/actions/runs?head_sha={sha}&event=push&per_page=100")["workflow_runs"]
+        verified = {}
+        waiting = []
+        for name in REQUIRED:
+            matching = [r for r in runs if r["name"] == name and r["head_sha"] == sha]
+            newest = max(matching, key=lambda r: r["id"], default=None)
+            if newest and newest["status"] == "completed" and newest["conclusion"] == "success":
+                verified[name] = newest["id"]
+            elif newest and newest["status"] == "completed" and newest["conclusion"] not in ("cancelled",):
+                raise SystemExit("Release blocked by check: " + name)
+            else:
+                waiting.append(name)
+        if not waiting:
+            break
+        if time.monotonic() >= deadline:
+            raise SystemExit("Missing or incomplete checks: " + ", ".join(waiting))
+        print("Waiting for exact-main checks: " + ", ".join(waiting), flush=True)
+        time.sleep(45)
     with Path("firmware/native/pult.toml").open("rb") as stream:
         metadata = tomllib.load(stream)
     pin = metadata["compiler_commit"]

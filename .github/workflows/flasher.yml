@@ -1,7 +1,6 @@
 name: Pult Flasher
 on:
   push:
-    paths: ['tools/flasher/**', 'tests/test_flasher.py', '.github/workflows/flasher.yml']
   workflow_dispatch:
 permissions:
   contents: read
