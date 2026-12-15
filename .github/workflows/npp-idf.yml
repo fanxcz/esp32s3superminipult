@@ -25,6 +25,7 @@ jobs:
           npp-build/npp emit-embedded-c firmware/npp-idf/main/controller.npp > /tmp/controller.c
           cc -std=c11 -Wall -Wextra -Werror /tmp/controller.c firmware/npp-idf/test_controller.c -o /tmp/controller-test
           /tmp/controller-test
+      - run: python3 firmware/npp-idf/test_native_tool.py
       - shell: bash
         run: |
           . /opt/esp/idf/export.sh
@@ -33,6 +34,7 @@ jobs:
           idf.py set-target esp32s3
           idf.py build
           test -s build/pult_npp_idf.bin
+          python3 native_tool.py package
       - uses: actions/upload-artifact@v4
         with:
           name: pult-npp-idf-esp32s3
@@ -41,3 +43,4 @@ jobs:
             firmware/npp-idf/build/bootloader/bootloader.bin
             firmware/npp-idf/build/partition_table/partition-table.bin
             firmware/npp-idf/build/flasher_args.json
+            firmware/npp-idf/dist/pult-native-idf-esp32s3.zip
