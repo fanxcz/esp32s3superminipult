@@ -13,7 +13,7 @@ fn request_prefix(count: u64) -> u64 {
     while i < count {
         let byte: u64 = npp_hal_request_byte(i)
         if byte > 127 { return 0 }
-        value = (value << 8) | byte
+        value = value * 256 + byte
         i = i + 1
     }
     return value
