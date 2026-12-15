@@ -19,3 +19,11 @@ POST /input, application/octet-stream, exactly 8 bytes: version=6, opcode, six p
 | 5 click | button mask 1..31, five zero bytes |
 
 Signed axes use two's complement -127..127; 0x80 rejected. Held reports expire after 700 ms and clients must renew active gamepad state. GET /status returns version, protocol, USB readiness, heap and PSRAM stats after authentication. All actions require a ready host. No OTA, mass storage, screen casting or BLE transport in this integrated target yet. Host C tests cover malformed packets, authorization, signed axes, dispatch, and expiry; CI builds the ESP32-S3 image.
+
+## Clients
+
+- Web: built into firmware at http://192.168.4.1/.
+- Android: the existing app has a V6 development screen with trackpad, sensitivity, dual sticks, 16 buttons and presentation shortcuts. The legacy 5.x screen and version remain intact until the release gate.
+- Windows / Linux / macOS: run `python companion/pult_native.py gui` (Python with Tk installed), or use `status` and `release` CLI commands. Credentials stay in process memory. The desktop tool is not packaged as an installer yet.
+
+Java, Python and firmware C tests use the same binary vectors. The desktop GUI and Android UI still require end-to-end testing against a flashed board.

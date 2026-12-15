@@ -1,7 +1,7 @@
 name: Pult Desktop tests
 on:
   push:
-    paths: ['companion/**', 'tests/test_screen_share.py', '.github/workflows/desktop.yml']
+    paths: ['companion/**', 'tests/test_screen_share.py', 'tests/test_native_v6.py', '.github/workflows/desktop.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,4 +22,5 @@ jobs:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -p test_screen_share.py
       - run: python tests/portable_companion.py
+      - run: python tests/test_native_v6.py
       - run: python -m compileall -q companion tools/flasher
