@@ -8,7 +8,7 @@ set(pult_requires npp_sdk npp_sdk_usb esp_http_server esp_timer esp_hw_support b
 if(PULT_ENABLE_BLE)
     list(APPEND pult_requires npp_sdk_ble)
 endif()
-idf_component_register(SRCS hal.c storage.c "${generated}" EMBED_TXTFILES page.html
+idf_component_register(SRCS hal.c storage.c ota.c "${generated}" EMBED_TXTFILES page.html
     PRIV_REQUIRES ${pult_requires})
 if(PULT_ENABLE_BLE)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE PULT_ENABLE_BLE=1)

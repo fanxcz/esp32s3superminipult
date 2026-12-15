@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [usb, ble, storage]
+        profile: [usb, ble, storage, ota]
     runs-on: ubuntu-latest
     container: espressif/idf:v5.5.2
     steps:
@@ -65,6 +65,7 @@ jobs:
           package_args=()
           case "$PROFILE" in
             ble) args=(-D SDKCONFIG=sdkconfig.ble -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.ble' -D PULT_ENABLE_BLE=ON); package_args=(--ble);;
+            ota) args=(-D SDKCONFIG=sdkconfig.ota -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.ota'); package_args=(--ota);;
             storage) args=(-D SDKCONFIG=sdkconfig.storage -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.storage' -D PULT_STORAGE_PROFILE=ON); package_args=(--storage);;
           esac
           idf.py "${args[@]}" set-target esp32s3

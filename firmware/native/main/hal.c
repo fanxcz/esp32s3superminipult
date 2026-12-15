@@ -34,6 +34,7 @@ uint64_t npp_fw_native_capabilities(bool, bool, bool, bool);
 bool pult_native_storage_start(void);
 bool pult_native_storage_ready(void);
 bool pult_native_storage_routes(httpd_handle_t);
+bool pult_native_ota_routes(httpd_handle_t);
 static temperature_sensor_handle_t temp_sensor;
 static uint64_t accepted, rejected, transport_errors;
 
@@ -195,7 +196,7 @@ static void random_hex(char *out, unsigned count) {
 }
 static bool start_server(void) {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
-    config.max_uri_handlers = 7;
+    config.max_uri_handlers = 10;
     config.recv_wait_timeout = 3;
     config.send_wait_timeout = 3;
     httpd_handle_t server = NULL;
@@ -206,7 +207,7 @@ static bool start_server(void) {
     if (httpd_register_uri_handler(server, &root) == ESP_OK &&
         httpd_register_uri_handler(server, &status) == ESP_OK &&
         httpd_register_uri_handler(server, &input) == ESP_OK &&
-        pult_native_storage_routes(server)) return true;
+        pult_native_storage_routes(server) && pult_native_ota_routes(server)) return true;
     httpd_stop(server); return false;
 }
 void app_main(void) {

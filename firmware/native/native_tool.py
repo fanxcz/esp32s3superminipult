@@ -46,11 +46,14 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "dist/pult-6-native-esp32s3-dev.zip")
     parser.add_argument("--ble", action="store_true")
     parser.add_argument("--storage", action="store_true")
+    parser.add_argument("--ota", action="store_true")
     args = parser.parse_args()
     validate_storage_profile(args.build, args.storage)
     with (ROOT / "pult.toml").open("rb") as stream:
         metadata = tomllib.load(stream)
     metadata["ble_mailbox"] = args.ble
+    if args.ota:
+        metadata["layout"] = "idf-native-dual-ota"
     if args.storage:
         metadata["layout"] = "idf-native-fat-factory"
         metadata["factory_storage_image"] = True
