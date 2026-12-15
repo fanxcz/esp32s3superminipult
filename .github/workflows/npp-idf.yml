@@ -2,6 +2,8 @@ name: Pult native N++ ESP-IDF
 on:
   push:
     paths: ['firmware/npp-idf/**', '.github/workflows/npp-idf.yml']
+  pull_request:
+    paths: ['firmware/npp-idf/**', '.github/workflows/npp-idf.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: fanxcz/nplusplus
-          ref: 37afa7a7d1e215cb9c95ba161bfb872a92830816
+          ref: 2b442a48f1ecf412a3d05df9759a39825ca1fcbe
           path: npp-source
       - run: apt-get update && apt-get install -y cmake g++ ninja-build
       - run: |
