@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pult 6 Native</title><style>
+:root{color-scheme:dark;font:16px system-ui;background:#101722;color:#edf3ff}
+body{max-width:680px;margin:auto;padding:18px}h1{font-size:26px;margin:6px 0}
+p,small{color:#a7b8cc}section{background:#1b2635;border:1px solid #354459;border-radius:14px;padding:14px;margin:12px 0}
+#pad{height:180px;display:grid;place-items:center;touch-action:none;background:#27384b;border-radius:10px;user-select:none}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}button{background:#314760;border:1px solid #526b87;border-radius:8px;color:inherit;padding:12px;min-width:76px;font:inherit}
+button:active{background:#4b6c8c}label{display:flex;align-items:center;gap:10px;margin:10px 0}input[type=range]{flex:1}
+output{display:block;color:#9be0ca;min-height:1.5em}.danger{background:#632d3b}
+</style><h1>Pult 6.0 · Native</h1><p>Wi-Fi → ESP32-S3 → USB HID. Экспериментальная сборка.</p>
+<output id="status">Подключение…</output>
+<section><strong>Трекпад</strong><div id="pad" aria-label="Трекпад">Перемещайте палец</div>
+<label>Чувствительность <input id="sensitivity" type="range" min="0.5" max="3" step="0.1" value="1"></label>
+<nav><button data-click="1">Левая</button><button data-click="2">Правая</button><button data-click="4">Средняя</button><button data-wheel="3">↑</button><button data-wheel="-3">↓</button></nav></section>
+<section><strong>Клавиатура / презентация</strong><nav><button data-key="80">←</button><button data-key="79">→</button><button data-key="40">Enter</button><button data-key="41">Esc</button><button data-key="62">F5</button><button data-key="44">Пробел</button></nav></section>
+<section><strong>Геймпад</strong><div id="axes"></div><nav id="buttons"></nav><button id="center">Обнулить стики</button><small> Четыре оси, 16 кнопок. Состояние сбрасывается при потере связи.</small></section>
+<button class="danger" id="neutral">Отпустить всё</button>
+<script>
+const status=document.querySelector('#status'),pad=document.querySelector('#pad'),sensitivity=document.querySelector('#sensitivity');
+let busy=false, pointer=null,x=0,y=0,dx=0,dy=0,buttons=0,gameDirty=false,lastGame=0;
+const clamp=n=>Math.max(-127,Math.min(127,Math.trunc(n))),wire=n=>clamp(n)&255;
+const queue=[];const enqueue=(op,...args)=>{if(queue.length<8)queue.push([op,...args])};
+async function send(op,...values){
+ const data=new Uint8Array(8);data[0]=6;data[1]=op;data.set(values,2);
+ busy=true;try{const r=await fetch('/input',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:data,cache:'no-store'});status.textContent=r.ok?'USB HID · подключено':await r.text();return r.ok}
+ catch{status.textContent='Связь потеряна';return false}finally{busy=false}
+}
+pad.onpointerdown=e=>{if(pointer!==null)return;pointer=e.pointerId;pad.setPointerCapture(pointer);x=e.clientX;y=e.clientY;dx=0;dy=0};
+pad.onpointermove=e=>{if(e.pointerId===pointer){dx+=(e.clientX-x)*Number(sensitivity.value);dy+=(e.clientY-y)*Number(sensitivity.value);x=e.clientX;y=e.clientY}};
+pad.onlostpointercapture=()=>{pointer=null;dx=0;dy=0};
+for(const b of document.querySelectorAll('[data-click]'))b.onclick=()=>enqueue(5,Number(b.dataset.click));
+for(const b of document.querySelectorAll('[data-wheel]'))b.onclick=()=>enqueue(1,0,0,0,wire(Number(b.dataset.wheel)),0,0);
+for(const b of document.querySelectorAll('[data-key]'))b.onclick=()=>enqueue(3,0,Number(b.dataset.key));
+const axes=['X','Y','RX','RY'].map(name=>{const label=document.createElement('label'),input=document.createElement('input');input.type='range';input.min=-127;input.max=127;input.value=0;input.setAttribute('aria-label',name);input.oninput=()=>gameDirty=true;input.onpointerup=input.onpointercancel=()=>{input.value=0;gameDirty=true};label.append(name,input);document.querySelector('#axes').append(label);return input});
+for(let i=0;i<16;i++){const b=document.createElement('button');b.textContent='B'+(i+1);b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);buttons|=1<<i;gameDirty=true};b.onlostpointercapture=()=>{buttons&=~(1<<i);gameDirty=true};document.querySelector('#buttons').append(b)}
+function clearGame(){axes.forEach(a=>a.value=0);buttons=0;gameDirty=true}
+document.querySelector('#center').onclick=clearGame;
+function neutral(){clearGame();dx=dy=0;queue.length=0;queue.unshift([4])}
+document.querySelector('#neutral').onclick=neutral;document.addEventListener('visibilitychange',()=>{if(document.hidden)neutral()});
+setInterval(async()=>{if(busy)return;if(queue.length){await send(...queue.shift());return}
+ const active=buttons||axes.some(a=>Number(a.value));
+ if(gameDirty||(active&&Date.now()-lastGame>=120)){gameDirty=false;lastGame=Date.now();await send(2,...axes.map(a=>wire(Number(a.value))),buttons&255,buttons>>>8);return}
+ const mx=clamp(dx),my=clamp(dy);if(mx||my){dx-=mx;dy-=my;await send(1,0,wire(mx),wire(my),0,0,0)}
+},35);
+async function health(){if(busy)return;try{const r=await fetch('/status',{cache:'no-store'});if(r.ok){const s=await r.json();status.textContent='Pult '+s.version+' · USB '+(s.usb?'готов':'не готов')+' · RAM '+Math.round(s.free_heap/1024)+' КиБ'}}catch{status.textContent='Связь потеряна'}}
+setInterval(health,2500);health();
+</script></html>

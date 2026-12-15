@@ -1,0 +1,92 @@
+// Pult native protocol v6: version, opcode, six payload bytes.
+import std.hid
+extern "C" fn npp_hal_native_byte(index: u64) -> u64
+extern "C" fn npp_hal_native_emit(report: u64, payload: u64, pulse: bool) -> bool
+extern "C" fn npp_hal_native_neutral() -> bool
+
+fn native_axis_ok(byte: u64) -> bool {
+    return byte <= 255 && byte != 128
+}
+
+fn native_release_due(elapsed_ms: u64) -> bool {
+    return elapsed_ms >= 700
+}
+
+fn native_admission(authenticated: bool, trusted_origin: bool, length: u64, ready: bool) -> u64 {
+    if !authenticated || !trusted_origin {
+        return 403
+    }
+    if length != 8 {
+        return 400
+    }
+    if !ready {
+        return 409
+    }
+    return 200
+}
+
+fn native_handle(authenticated: bool, trusted_origin: bool, length: u64, ready: bool) -> u64 {
+    let admission: u64 = native_admission(authenticated, trusted_origin, length, ready)
+    if admission != 200 {
+        return admission
+    }
+    let version: u64 = npp_hal_native_byte(0)
+    let opcode: u64 = npp_hal_native_byte(1)
+    let a: u64 = npp_hal_native_byte(2)
+    let b: u64 = npp_hal_native_byte(3)
+    let c: u64 = npp_hal_native_byte(4)
+    let d: u64 = npp_hal_native_byte(5)
+    let e: u64 = npp_hal_native_byte(6)
+    let f: u64 = npp_hal_native_byte(7)
+    if version != 6 || a > 255 || b > 255 || c > 255 || d > 255 || e > 255 || f > 255 {
+        return 400
+    }
+    let mut sent: bool = false
+    if opcode == 1 {
+        let x_ok: bool = native_axis_ok(b)
+        let y_ok: bool = native_axis_ok(c)
+        let w_ok: bool = native_axis_ok(d)
+        let p_ok: bool = native_axis_ok(e)
+        if a > 31 || !x_ok || !y_ok || !w_ok || !p_ok || f != 0 {
+            return 400
+        }
+        let payload: u64 = hid_mouse_pack(a, b, c, d, e)
+        sent = npp_hal_native_emit(2, payload, false)
+    } else {
+        if opcode == 2 {
+            let x_ok: bool = native_axis_ok(a)
+            let y_ok: bool = native_axis_ok(b)
+            let rx_ok: bool = native_axis_ok(c)
+            let ry_ok: bool = native_axis_ok(d)
+            if !x_ok || !y_ok || !rx_ok || !ry_ok {
+                return 400
+            }
+            let buttons: u64 = e | (f << 8)
+            let payload: u64 = hid_gamepad_pack(a, b, c, d, buttons)
+            sent = npp_hal_native_emit(3, payload, false)
+        } else {
+            if opcode == 3 {
+                if b < 4 || b > 115 || c != 0 || d != 0 || e != 0 || f != 0 {
+                    return 400
+                }
+                sent = npp_hal_native_emit(1, a | (b << 16), true)
+            } else {
+                if opcode == 4 {
+                    if a != 0 || b != 0 || c != 0 || d != 0 || e != 0 || f != 0 {
+                        return 400
+                    }
+                    sent = npp_hal_native_neutral()
+                } else {
+                    if opcode != 5 || a == 0 || a > 31 || b != 0 || c != 0 || d != 0 || e != 0 || f != 0 {
+                        return 400
+                    }
+                    sent = npp_hal_native_emit(2, a, true)
+                }
+            }
+        }
+    }
+    if !sent {
+        return 503
+    }
+    return 200
+}

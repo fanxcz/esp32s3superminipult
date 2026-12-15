@@ -1,0 +1,57 @@
+name: Pult 6 native USB candidate
+on:
+  push:
+    paths: ['firmware/native/**', '.github/workflows/native-v6.yml']
+  pull_request:
+    paths: ['firmware/native/**', '.github/workflows/native-v6.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: native-v6-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v5.5.2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: fanxcz/nplusplus
+          ref: 6f2c5194fd73664943a6ce5aeabee7ac2d7d502b
+          path: npp-compiler
+      - uses: actions/checkout@v4
+        with:
+          repository: fanxcz/nplusplus
+          ref: c9998c92610b51d440c7c03215e2b230d4d956b7
+          path: npp-sdk
+      - run: apt-get update && apt-get install -y cmake g++ ninja-build
+      - run: |
+          cmake -S npp-compiler -B npp-build -G Ninja -DNPP_USE_CLANG=OFF -DNPP_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build npp-build --target npp --parallel 2
+          NPP_STD_DIR="$PWD/npp-sdk/native/idf/stdlib" npp-build/npp emit-embedded-c firmware/native/main/controller.npp > /tmp/pult6.c
+          cc -std=c11 -Wall -Wextra -Werror /tmp/pult6.c firmware/native/test_controller.c -o /tmp/pult6-test
+          /tmp/pult6-test
+      - shell: bash
+        run: |
+          . /opt/esp/idf/export.sh
+          export NPP_COMPILER="$PWD/npp-build/npp"
+          export NPP_SDK_ROOT="$PWD/npp-sdk"
+          cd firmware/native
+          idf.py set-target esp32s3
+          idf.py build
+          test -s build/pult_native.bin
+          test -s build/pult_native.elf
+          sha256sum build/pult_native.bin build/bootloader/bootloader.bin build/partition_table/partition-table.bin > build/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pult-6-native-esp32s3-dev
+          path: |
+            firmware/native/build/pult_native.bin
+            firmware/native/build/pult_native.elf
+            firmware/native/build/bootloader/bootloader.bin
+            firmware/native/build/partition_table/partition-table.bin
+            firmware/native/build/flasher_args.json
+            firmware/native/build/SHA256SUMS
+          if-no-files-found: error
