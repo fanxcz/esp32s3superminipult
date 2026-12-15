@@ -2,6 +2,8 @@
 import argparse
 import importlib.util
 import json
+import os
+import re
 import struct
 from pathlib import Path
 import tomllib
@@ -96,6 +98,11 @@ def main():
         parser.error("Choose one profile; combined profiles are not validated")
     with (ROOT / "pult.toml").open("rb") as stream:
         metadata = tomllib.load(stream)
+    source = os.environ.get("GITHUB_SHA")
+    if source:
+        if not re.fullmatch(r"[a-f0-9]{40}", source):
+            raise ValueError("Invalid source commit SHA")
+        metadata["source_commit"] = source
     metadata["ble_mailbox"] = args.ble
     if args.ota:
         metadata["layout"] = "idf-native-dual-ota"

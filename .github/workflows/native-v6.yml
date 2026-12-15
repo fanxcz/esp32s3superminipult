@@ -1,9 +1,9 @@
 name: Pult 6 native USB candidate
 on:
   push:
-    paths: ['firmware/native/**', 'apk/src/com/esp/pult/NativeV6*.java', 'tests/NativeV6Packets.java', 'companion/pult_native*.py', 'tests/test_native_v6.py', 'companion/screen_share.py', 'tests/test_screen_share.py', '.github/workflows/native-v6.yml']
+    paths: ['firmware/native/**', 'ci/native_candidate.py', 'ci/pult6-audit.md', 'apk/src/com/esp/pult/NativeV6*.java', 'tests/NativeV6Packets.java', 'companion/pult_native*.py', 'tests/test_native_v6.py', 'companion/screen_share.py', 'tests/test_screen_share.py', '.github/workflows/native-v6.yml']
   pull_request:
-    paths: ['firmware/native/**', 'apk/src/com/esp/pult/NativeV6*.java', 'tests/NativeV6Packets.java', 'companion/pult_native*.py', 'tests/test_native_v6.py', 'companion/screen_share.py', 'tests/test_screen_share.py', '.github/workflows/native-v6.yml']
+    paths: ['firmware/native/**', 'ci/native_candidate.py', 'ci/pult6-audit.md', 'apk/src/com/esp/pult/NativeV6*.java', 'tests/NativeV6Packets.java', 'companion/pult_native*.py', 'tests/test_native_v6.py', 'companion/screen_share.py', 'tests/test_screen_share.py', '.github/workflows/native-v6.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -87,4 +87,24 @@ jobs:
             firmware/native/build/flasher_args.json
             firmware/native/build/SHA256SUMS
             firmware/native/dist/*.zip
+          if-no-files-found: error
+
+  release-audit:
+    needs: [client-codec, verify]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pult-6-native-esp32s3-*-dev
+          path: candidate-artifacts
+      - run: python ci/native_candidate.py --artifacts candidate-artifacts --output release-files --source "$GITHUB_SHA"
+      - run: cd release-files && sha256sum --strict -c SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pult-6.0.0-development-candidate
+          path: release-files/
           if-no-files-found: error

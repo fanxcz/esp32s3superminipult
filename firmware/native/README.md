@@ -65,3 +65,7 @@ Desktop CLI: `python companion/pult_native.py ota-stage --image pult_native.bin 
 ## Read-only USB mass storage profile
 
 The MSC profile exposes an immutable, separately generated raw FAT image (1.75 MiB) via TinyUSB alongside HID. The HTTP file manager does not mount this partition. SCSI writes are rejected and USB reads are checked against partition bounds. Build with `idf.py -B build-msc -D SDKCONFIG=sdkconfig.msc -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.msc" -D NPP_USB_READONLY_MSC=ON set-target esp32s3` and the same options for build. This profile is for factory-supplied documents, not a writable flash drive. It replaces the existing partition map on initial flashing; preserve a verified backup. No host mounting test has yet been performed.
+
+## Release audit
+
+The native CI workflow collects all five profile bundles into a development candidate only after matrix and client tests pass. See [release gate](../../ci/pult6-audit.md). No stable tag or automatic merge is created by this workflow.
