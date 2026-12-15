@@ -12,7 +12,9 @@ MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
 
-def validate_storage_profile(build, requested):
+def validate_storage_profile(build, requested, ota=False):
+    if requested and ota:
+        raise ValueError("FAT and dual OTA are mutually exclusive on this board")
     root = Path(build).resolve()
     data = json.loads((root / "flasher_args.json").read_text(encoding="utf-8"))
     files = {int(offset, 0): name for offset, name in data["flash_files"].items()}
@@ -20,14 +22,38 @@ def validate_storage_profile(build, requested):
     table_path.relative_to(root)
     table = table_path.read_bytes()
     found = None
+    slots = {}
+    ota_data = None
+    ranges = []
     for offset in range(0, len(table) - 31, 32):
         magic, kind, subtype, start, size, name, flags = struct.unpack_from("<HBBII16sI", table, offset)
         if magic != 0x50aa:
             break
-        if name.split(b"\0", 1)[0] == b"nppfat":
+        label = name.split(b"\0", 1)[0]
+        if start < 0x9000 or not size or start + size > 0x400000:
+            raise ValueError("Partition outside flash")
+        if any(start < end and lo < start + size for lo, end in ranges):
+            raise ValueError("Overlapping partitions")
+        ranges.append((start, start + size))
+        if kind == 0:
+            if subtype in slots:
+                raise ValueError("Duplicate app subtype")
+            slots[subtype] = (start, size)
+        if kind == 1 and subtype == 0:
+            if ota_data is not None:
+                raise ValueError("Duplicate OTA metadata partition")
+            ota_data = (start, size)
+        if label == b"nppfat":
             if found is not None:
                 raise ValueError("duplicate nppfat partition")
             found = (kind, subtype, start, size)
+    if ota:
+        if slots != {0x10: (0x10000, 0x1e0000), 0x11: (0x1f0000, 0x1e0000)} or ota_data != (0xd000, 0x2000):
+            raise ValueError("OTA profile requires two expected application slots and otadata")
+        if 0x10000 not in files or 0xd000 not in files:
+            raise ValueError("OTA factory bundle requires the initial application and otadata image")
+    elif any(subtype in slots for subtype in range(0x10, 0x20)) or ota_data is not None:
+        raise ValueError("Dual-slot image requires --ota")
     if requested:
         if found != (1, 0x81, 0x230000, 0x1c0000) or 0x230000 not in files:
             raise ValueError("storage profile requires the expected FAT partition and factory image")
@@ -48,7 +74,9 @@ def main():
     parser.add_argument("--storage", action="store_true")
     parser.add_argument("--ota", action="store_true")
     args = parser.parse_args()
-    validate_storage_profile(args.build, args.storage)
+    validate_storage_profile(args.build, args.storage, args.ota)
+    if args.ble and (args.storage or args.ota):
+        parser.error("Choose one profile; combined profiles are not validated")
     with (ROOT / "pult.toml").open("rb") as stream:
         metadata = tomllib.load(stream)
     metadata["ble_mailbox"] = args.ble

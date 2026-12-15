@@ -18,6 +18,29 @@ class StoragePackage(unittest.TestCase):
         (root / "partitions.bin").write_bytes(table)
         (root / "flasher_args.json").write_text(json.dumps({"flash_files": files}))
 
+    def test_ota_labels(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            entries = [
+                (1, 0, 0xd000, 0x2000, b"otadata"),
+                (0, 0x10, 0x10000, 0x1e0000, b"ota_0"),
+                (0, 0x11, 0x1f0000, 0x1e0000, b"ota_1"),
+            ]
+            table = b"".join(struct.pack("<HBBII16sI", 0x50aa, kind, subtype, offset, size, name, 0)
+                             for kind, subtype, offset, size, name in entries)
+            (root / "partitions.bin").write_bytes(table)
+            (root / "flasher_args.json").write_text(json.dumps({"flash_files": {
+                "0x8000": "partitions.bin", "0xd000": "ota.bin", "0x10000": "app.bin"
+            }}))
+            validate_storage_profile(root, False, True)
+            with self.assertRaises(ValueError):
+                validate_storage_profile(root, False)
+            with self.assertRaises(ValueError):
+                validate_storage_profile(root, True, True)
+            (root / "partitions.bin").write_bytes(table[:-32])
+            with self.assertRaises(ValueError):
+                validate_storage_profile(root, False, True)
+
     def test_labels(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

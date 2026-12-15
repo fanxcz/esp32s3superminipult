@@ -35,6 +35,8 @@ bool pult_native_storage_start(void);
 bool pult_native_storage_ready(void);
 bool pult_native_storage_routes(httpd_handle_t);
 bool pult_native_ota_routes(httpd_handle_t);
+bool pult_native_ota_pending_verify(void);
+uint64_t npp_hal_sdk_ota_capacity(void);
 static temperature_sensor_handle_t temp_sensor;
 static uint64_t accepted, rejected, transport_errors;
 
@@ -145,14 +147,16 @@ static esp_err_t status_get(httpd_req_t *req) {
     esp_chip_info(&chip);
     size_t psram = heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
     uint64_t features = npp_fw_native_capabilities(ready, ble, psram != 0, temp_ok);
-    char data[640];
+    char data[768];
     snprintf(data, sizeof(data),
              "{\"version\":\"6.0.0-dev\",\"protocol\":6,\"usb\":%s,\"ble\":%s,"
-             "\"storage\":%s,\"features\":%llu,\"chip_model\":%d,\"cores\":%d,\"revision\":%d,"
+             "\"ota_capacity\":%llu,\"ota_pending_verify\":%s,\"storage\":%s,\"features\":%llu,\"chip_model\":%d,\"cores\":%d,\"revision\":%d,"
              "\"flash_bytes\":%lu,\"uptime_ms\":%llu,\"free_heap\":%lu,\"psram_free\":%lu,"
              "\"psram_total\":%lu,\"temperature_milli_c\":%s,"
              "\"accepted\":%llu,\"rejected\":%llu,\"transport_errors\":%llu,\"hardware_validated\":false}",
-             ready ? "true" : "false", ble ? "true" : "false", pult_native_storage_ready() ? "true" : "false",
+             ready ? "true" : "false", ble ? "true" : "false",
+             (unsigned long long)npp_hal_sdk_ota_capacity(), pult_native_ota_pending_verify() ? "true" : "false",
+             pult_native_storage_ready() ? "true" : "false",
              (unsigned long long)features,
              (int)chip.model, (int)chip.cores, (int)chip.revision, (unsigned long)flash,
              (unsigned long long)now_ms(),
@@ -196,7 +200,7 @@ static void random_hex(char *out, unsigned count) {
 }
 static bool start_server(void) {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
-    config.max_uri_handlers = 10;
+    config.max_uri_handlers = 11;
     config.recv_wait_timeout = 3;
     config.send_wait_timeout = 3;
     httpd_handle_t server = NULL;
