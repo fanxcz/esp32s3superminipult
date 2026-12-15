@@ -3,10 +3,12 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import tempfile
+import shutil
 import tomllib
 import time
 
-REQUIRED = ("Pult Android", "Pult Portable", "Pult Desktop tests", "Pult native N++ ESP-IDF")
+REQUIRED = ("Pult Android", "Pult Portable", "Pult Desktop tests", "Pult native N++ ESP-IDF", "Pult Flasher")
 
 def api(path):
     return json.loads(subprocess.check_output(["gh", "api", path], text=True))
@@ -59,7 +61,19 @@ def main():
     apk = Path("release-files/Pult-Android-6.0.0-dev-unsigned.apk")
     if not apk.is_file() or apk.stat().st_size == 0:
         raise SystemExit("Android artifact missing")
-    print("Verified exact-main checks, pinned N++ release and unsigned Android artifact.")
+    for platform, source, destination in (
+            ("Windows", "Pult-Flasher.exe", "Pult-Flasher-windows.exe"),
+            ("Linux", "Pult-Flasher", "Pult-Flasher-linux"),
+            ("macOS", "Pult-Flasher", "Pult-Flasher-macos")):
+        with tempfile.TemporaryDirectory() as directory:
+            subprocess.run(["gh", "run", "download", str(verified["Pult Flasher"]),
+                            "--repo", repo, "--name", "Pult-Flasher-" + platform,
+                            "--dir", directory], check=True)
+            file = Path(directory) / source
+            if not file.is_file() or file.stat().st_size == 0:
+                raise SystemExit("Flasher artifact missing: " + platform)
+            shutil.copyfile(file, Path("release-files") / destination)
+    print("Verified exact-main checks, pinned N++ release, unsigned APK and three flasher executables.")
 
 if __name__ == "__main__":
     main()

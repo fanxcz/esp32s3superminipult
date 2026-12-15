@@ -59,3 +59,5 @@ Web доступен в самой прошивке. Desktop: установит
 ## Установка готового native ZIP (после успешной публикации)
 
 Pult-Flasher теперь принимает multi-image ZIP непосредственно, не нужно вручную указывать адреса. Скачайте ZIP и доверенный SHA-256, подключите плату в ROM download mode и выполните `Pult-Flasher.exe --port COM3 flash-native pult-6-native-esp32s3-usb-dev.zip --sha256 TRUSTED_SHA256`. Введите FLASH только после проверки выбранного профиля и предупреждений. Два независимых чтения Flash должны совпасть. Не используйте приложение OTA BIN вместо заводского ZIP.
+
+Файлы прошивальщика в будущем выпуске: Pult-Flasher-windows.exe, Pult-Flasher-linux, Pult-Flasher-macos. Сверьте SHA256SUMS.txt. На Linux/macOS потребуется разрешение на выполнение (chmod +x). Если бинарник несовместим с системой, используйте Python-версию из tools/flasher с requirements.txt. Самостоятельная установка APK Native 6 по-прежнему требует подписи.

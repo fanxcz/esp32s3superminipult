@@ -25,12 +25,15 @@ jobs:
       - if: runner.os == 'Windows'
         run: |
           .\dist\Pult-Flasher.exe --help
+          .\dist\Pult-Flasher.exe flash-native --help
           .\dist\Pult-Flasher.exe _esptool --help
       - if: runner.os != 'Windows'
         run: |
           ./dist/Pult-Flasher --help
+          ./dist/Pult-Flasher flash-native --help
           ./dist/Pult-Flasher _esptool --help
       - uses: actions/upload-artifact@v4
         with:
           name: Pult-Flasher-${{ runner.os }}
           path: dist/Pult-Flasher*
+          if-no-files-found: error
