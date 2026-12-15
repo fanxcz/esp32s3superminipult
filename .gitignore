@@ -49,3 +49,5 @@ __pycache__/
 /firmware/native/sdkconfig.storage
 
 /firmware/native/sdkconfig.ota
+
+/firmware/native/sdkconfig.msc

@@ -41,6 +41,29 @@ class StoragePackage(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate_storage_profile(root, False, True)
 
+    def test_msc_labels(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.make(root, True)
+            table = (root / "partitions.bin").read_bytes()
+            # Replace the complete 16-byte label with nppdisk.
+            table = bytearray(table)
+            table[44:60] = b"nppdisk" + bytes(9)
+            (root / "partitions.bin").write_bytes(table)
+            image = bytearray(0x1c0000)
+            image[11:13] = (512).to_bytes(2, "little")
+            image[510:512] = bytes.fromhex("55aa")
+            (root / "fat.bin").write_bytes(image)
+            validate_storage_profile(root, False, False, True)
+            with self.assertRaises(ValueError):
+                validate_storage_profile(root, False)
+            with self.assertRaises(ValueError):
+                validate_storage_profile(root, True, False, True)
+            image[510] = 0
+            (root / "fat.bin").write_bytes(image)
+            with self.assertRaises(ValueError):
+                validate_storage_profile(root, False, False, True)
+
     def test_labels(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

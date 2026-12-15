@@ -4,6 +4,6 @@ flash_bytes = 4194304
 psram_bytes_expected = 2097152
 protocol = 6
 compiler_commit = "6f2c5194fd73664943a6ce5aeabee7ac2d7d502b"
-sdk_commit = "dc8848be722371f90d072f461d379232a0da6314"
+sdk_commit = "7043b1220b491c4ec3c7c2de66fdbbbc941bbfc7"
 layout = "idf-single-app-large"
 hardware_validated = false

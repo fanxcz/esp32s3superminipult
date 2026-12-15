@@ -12,8 +12,8 @@ MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
 
-def validate_storage_profile(build, requested, ota=False):
-    if requested and ota:
+def validate_storage_profile(build, requested, ota=False, msc=False):
+    if sum((requested, ota, msc)) > 1:
         raise ValueError("FAT and dual OTA are mutually exclusive on this board")
     root = Path(build).resolve()
     data = json.loads((root / "flasher_args.json").read_text(encoding="utf-8"))
@@ -22,6 +22,7 @@ def validate_storage_profile(build, requested, ota=False):
     table_path.relative_to(root)
     table = table_path.read_bytes()
     found = None
+    disk = None
     slots = {}
     ota_data = None
     ranges = []
@@ -43,10 +44,25 @@ def validate_storage_profile(build, requested, ota=False):
             if ota_data is not None:
                 raise ValueError("Duplicate OTA metadata partition")
             ota_data = (start, size)
+        if label == b"nppdisk":
+            if disk is not None:
+                raise ValueError("Duplicate MSC partition")
+            disk = (kind, subtype, start, size)
         if label == b"nppfat":
             if found is not None:
                 raise ValueError("duplicate nppfat partition")
             found = (kind, subtype, start, size)
+    if msc:
+        if disk != (1, 0x81, 0x230000, 0x1c0000) or 0x230000 not in files:
+            raise ValueError("MSC requires the dedicated raw FAT factory image")
+        image = (root / files[0x230000]).resolve()
+        image.relative_to(root)
+        with image.open("rb") as stream:
+            boot = stream.read(512)
+        if image.stat().st_size != 0x1c0000 or len(boot) != 512 or boot[510:512] != b"\x55\xaa" or int.from_bytes(boot[11:13], "little") != 512:
+            raise ValueError("Invalid raw FAT factory image")
+    elif disk is not None:
+        raise ValueError("Raw USB disk requires --msc")
     if ota:
         if slots != {0x10: (0x10000, 0x1e0000), 0x11: (0x1f0000, 0x1e0000)} or ota_data != (0xd000, 0x2000):
             raise ValueError("OTA profile requires two expected application slots and otadata")
@@ -73,15 +89,19 @@ def main():
     parser.add_argument("--ble", action="store_true")
     parser.add_argument("--storage", action="store_true")
     parser.add_argument("--ota", action="store_true")
+    parser.add_argument("--msc", action="store_true")
     args = parser.parse_args()
-    validate_storage_profile(args.build, args.storage, args.ota)
-    if args.ble and (args.storage or args.ota):
+    validate_storage_profile(args.build, args.storage, args.ota, args.msc)
+    if args.ble and (args.storage or args.ota or args.msc):
         parser.error("Choose one profile; combined profiles are not validated")
     with (ROOT / "pult.toml").open("rb") as stream:
         metadata = tomllib.load(stream)
     metadata["ble_mailbox"] = args.ble
     if args.ota:
         metadata["layout"] = "idf-native-dual-ota"
+    if args.msc:
+        metadata["layout"] = "idf-native-msc-readonly"
+        metadata["factory_storage_image"] = True
     if args.storage:
         metadata["layout"] = "idf-native-fat-factory"
         metadata["factory_storage_image"] = True

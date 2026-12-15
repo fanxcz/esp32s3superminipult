@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [usb, ble, storage, ota]
+        profile: [usb, ble, storage, ota, msc]
     runs-on: ubuntu-latest
     container: espressif/idf:v5.5.2
     steps:
@@ -45,7 +45,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: fanxcz/nplusplus
-          ref: dc8848be722371f90d072f461d379232a0da6314
+          ref: 7043b1220b491c4ec3c7c2de66fdbbbc941bbfc7
           path: npp-sdk
       - run: apt-get update && apt-get install -y cmake g++ ninja-build
       - run: |
@@ -66,6 +66,7 @@ jobs:
           package_args=()
           case "$PROFILE" in
             ble) args=(-D SDKCONFIG=sdkconfig.ble -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.ble' -D PULT_ENABLE_BLE=ON); package_args=(--ble);;
+            msc) args=(-D SDKCONFIG=sdkconfig.msc -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.msc' -D NPP_USB_READONLY_MSC=ON); package_args=(--msc);;
             ota) args=(-D SDKCONFIG=sdkconfig.ota -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.ota'); package_args=(--ota);;
             storage) args=(-D SDKCONFIG=sdkconfig.storage -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.storage' -D PULT_STORAGE_PROFILE=ON); package_args=(--storage);;
           esac
