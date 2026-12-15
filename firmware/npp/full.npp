@@ -75,5 +75,10 @@ fn pointer_position(distance: u64, step: u64, steps: u64) -> u64 {
 
 // Validate the complete four-axis gamepad report before hardware dispatch.
 fn game_report_allowed(x: u64, y: u64, rx: u64, ry: u64, buttons: u64) -> bool {
-    return game_axis_allowed(x) && game_axis_allowed(y) && game_axis_allowed(rx) && game_axis_allowed(ry) && game_buttons_allowed(buttons)
+    let x_ok: bool = game_axis_allowed(x)
+    let y_ok: bool = game_axis_allowed(y)
+    let rx_ok: bool = game_axis_allowed(rx)
+    let ry_ok: bool = game_axis_allowed(ry)
+    let buttons_ok: bool = game_buttons_allowed(buttons)
+    return x_ok && y_ok && rx_ok && ry_ok && buttons_ok
 }
