@@ -89,15 +89,6 @@ uint64_t npp_hal_request_length(void) { return request_length; }
 uint64_t npp_hal_request_byte(uint64_t index) {
     return index < request_length ? (uint8_t)request[index] : 256;
 }
-uint64_t npp_hal_command_kind(void) {
-    if (strncmp(request, "move ", 5) == 0) return 1;
-    if (strncmp(request, "scroll ", 7) == 0) return 2;
-    for (unsigned i = 3; i <= 7; ++i) {
-        if (strcmp(request, action_names[i]) == 0) return i;
-    }
-    return 0;
-}
-
 bool npp_hal_emit_action(uint64_t kind, uint64_t x, uint64_t y) {
     if (kind < 1 || kind > 7 || x > 254 || y > 254) return false;
     char message[64];

@@ -23,3 +23,7 @@ desktop heartbeat. No remote shell or arbitrary text execution is exposed.
 
 The N++ request parser is tested with a native C harness in CI. Hardware
 validation is required before distributing this variant as a release.
+
+## 6.0 development milestone
+
+Command recognition, signed axis parsing, authorization policy and dispatch are now all implemented in `controller.npp`. The C adapter only exposes request bytes and sends validated actions. The native IDF build is still a portable companion variant, not the USB HID/BLE/storage replacement. Version 5.0.0 remains the supported recovery baseline.
