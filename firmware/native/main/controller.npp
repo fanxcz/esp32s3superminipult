@@ -108,3 +108,17 @@ fn native_capabilities(usb: bool, ble: bool, psram: bool, temperature: bool) -> 
     }
     return flags
 }
+
+// File manager is available only on a successfully mounted FAT volume.
+fn native_file_allowed(authenticated: bool, trusted_origin: bool, mounted: bool, length: u64) -> u64 {
+    if !authenticated || !trusted_origin {
+        return 403
+    }
+    if !mounted {
+        return 409
+    }
+    if length > 655360 {
+        return 400
+    }
+    return 200
+}

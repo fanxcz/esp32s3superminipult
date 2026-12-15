@@ -69,6 +69,7 @@ def bundle(build: Path, destination: Path, app_name="pult_npp_idf.bin", metadata
     }
     if metadata is not None:
         manifest["candidate"] = metadata
+        manifest["layout"] = metadata.get("layout", manifest["layout"])
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_suffix(".tmp")
     try:

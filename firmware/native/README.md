@@ -40,3 +40,12 @@ The GATT mailbox accepts the same 8-byte v6 packet after the raw 16-byte token (
 `python native_tool.py package` creates a ZIP of the default build, with hashes and compiler/SDK pins. `FLASH.bat COM3 --confirm` uses the SDK's verified double-read backup and writes only the selected build images. Use the actual ROM download port, which may differ from the physical UART console. `MONITOR.bat COM_UART` uses the separate UART adapter. Backups and build outputs must not be committed.
 
 Diagnostics now return live chip model, revision, core count, detected flash/PSRAM, internal heap, uptime, optional internal temperature and processed-frame counters. Feature flags: 1 mouse, 2 keyboard, 4 gamepad, 8 BLE mailbox, 16 HTTP, 32 PSRAM, 64 temperature. The temperature is the chip's internal sensor, not ambient temperature. Web/Android/desktop clients include a bounded 1–8 key sequence macro editor; these are explicit user-triggered keyboard taps, not scripts or unattended jobs.
+
+## Optional FAT storage profile
+
+The default target does not have a FAT partition. The storage profile adds a distinct 1.75 MiB wear-levelled FAT partition, with a 2.125 MiB factory application slot, on the same 4 MiB chip. It is not compatible with old FULL/STORAGE offsets and must only be provisioned after a verified backup. No automatic formatting takes place at boot. Build a separate factory image with:
+
+    idf.py -B build-storage -D SDKCONFIG=sdkconfig.storage -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.storage" -D PULT_STORAGE_PROFILE=ON set-target esp32s3
+    idf.py -B build-storage -D PULT_STORAGE_PROFILE=ON build
+
+Factory FAT image generation includes README.TXT. When the partition mounts, /status reports storage=true and the browser exposes a file manager. Authenticated GET /files and GET /file?name=NAME.EXT list/download; POST and DELETE require the same-origin or native-client check. Files are limited to ASCII 8.3 names, 640 KiB per upload, no overwrite, no subdirectories. The server serializes file operations; transfer speed and flash wear require board testing. This is HTTP file storage, not USB mass storage. Do not reuse the factory FAT image in an update that is intended to preserve files. The optional profile has no OTA slots.
