@@ -80,19 +80,8 @@ inline uint8_t button(const char *name) {
     if (++length > 7) return 0;
     unsigned char c = static_cast<unsigned char>(*name);
     if (c >= 'A' && c <= 'Z') c = static_cast<unsigned char>(c + ('a' - 'A'));
+    if (c < 'a' || c > 'z') return 0;
     word = word * 256 + c;
-  }
-  return static_cast<uint8_t>(npp_fw_mouse_button(word));
-#else
-#if PULT_NPP_FIRMWARE
-  uint64_t word = 0;
-  unsigned length = 0;
-  if (name) for (; *name; ++name) {
-    if (++length > 7) return 0;
-    unsigned char c = static_cast<unsigned char>(*name);
-    if (c >= 'a' && c <= 'z') c -= 'a' - 'A';
-    if (c < 'A' || c > 'Z') return 0;
-    word = (word << 8) | c;
   }
   return static_cast<uint8_t>(npp_fw_mouse_button(word));
 #else
@@ -102,7 +91,6 @@ inline uint8_t button(const char *name) {
   if (!strcasecmp(name, "B") || !strcasecmp(name, "BACK")) return 8;
   if (!strcasecmp(name, "F") || !strcasecmp(name, "FORWARD")) return 16;
   return 0;
-#endif
 #endif
 }
 

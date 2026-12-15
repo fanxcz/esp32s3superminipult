@@ -104,29 +104,6 @@ fn decimal_digit(magnitude: u64, byte: u64, negative: bool) -> u64 {
     return next
 }
 
-// The HAL supplies ASCII uppercase bytes packed in network byte order.
-fn mouse_button(word: u64) -> u64 {
-    if word == 0 {
-        return 1
-    }
-    if word == 76 || word == 1279608404 {
-        return 1
-    }
-    if word == 82 || word == 353416726612 {
-        return 2
-    }
-    if word == 77 || word == 84977073278021 {
-        return 4
-    }
-    if word == 66 || word == 1111573323 {
-        return 8
-    }
-    if word == 70 || word == 19790463439557188 {
-        return 16
-    }
-    return 0
-}
-
 // Allocation-free command decoding; ASCII bytes packed in network order.
 fn mouse_command(length: u64, first: u64, tail: u64) -> u64 {
     if length == 4 && first == 1297045061 && tail == 0 {
@@ -158,7 +135,10 @@ fn mouse_command(length: u64, first: u64, tail: u64) -> u64 {
 
 // Lowercase button aliases; an empty name defaults to left.
 fn mouse_button(word: u64) -> u64 {
-    if word == 0 || word == 108 || word == 1818584692 {
+    if word == 0 {
+        return 1
+    }
+    if word == 108 || word == 1818584692 {
         return 1
     }
     if word == 114 || word == 491394656372 {

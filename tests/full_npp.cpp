@@ -4,7 +4,6 @@
 #include "PultPolicy.h"
 #include "HidPointer.h"
 #include "MouseCommands.h"
-#include "MouseCommands.h"
 
 int main() {
     const uint8_t packet[] = {3, 0xff, 0xff, 0x00, 0x80, 0xff, 0x7f};

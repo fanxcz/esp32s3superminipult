@@ -11,7 +11,6 @@ extern "C" uint64_t npp_fw_motion_frame_field(uint64_t, uint64_t);
 extern "C" uint64_t npp_fw_motion_axis_biased(uint64_t);
 extern "C" uint64_t npp_fw_motion_sequence_gap(uint64_t, uint64_t);
 extern "C" uint64_t npp_fw_decimal_digit(uint64_t, uint64_t, bool);
-extern "C" uint64_t npp_fw_mouse_button(uint64_t);
 extern "C" bool npp_fw_keyboard_chord_allowed(uint64_t);
 extern "C" bool npp_fw_game_report_allowed(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
 extern "C" bool npp_fw_game_axis_allowed(uint64_t magnitude);
