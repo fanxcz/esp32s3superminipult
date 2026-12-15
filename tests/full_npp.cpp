@@ -5,6 +5,13 @@
 #include "HidPointer.h"
 
 int main() {
+    assert(PultPolicy::gameReportAllowed(-127, 127, 0, 0, 65535));
+    assert(!PultPolicy::gameReportAllowed(-128, 0, 0, 0, 0));
+    assert(!PultPolicy::gameReportAllowed(0, 128, 0, 0, 0));
+    assert(!PultPolicy::gameReportAllowed(0, 0, INT_MIN, 0, 0));
+    assert(!PultPolicy::gameReportAllowed(0, 0, 0, INT_MAX, 0));
+    assert(!PultPolicy::gameReportAllowed(0, 0, 0, 0, -1));
+    assert(!PultPolicy::gameReportAllowed(0, 0, 0, 0, 65536));
     for (int value = -128; value <= 128; ++value) {
         assert(PultPolicy::gameAxisAllowed(value) == (value >= -127 && value <= 127));
     }
