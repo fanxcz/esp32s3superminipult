@@ -132,3 +132,42 @@ fn run() {
         npp_hal_idle()
     }
 }
+
+// Serial control parser. State holds five ASCII bytes and the byte count.
+// Overflow is sticky until newline; CR is ignored for CRLF compatibility.
+fn serial_feed(state: u64, byte: u64) -> u64 {
+    if byte == 13 {
+        return state
+    }
+    if state == 281474976710656 || byte == 0 || byte > 127 {
+        return 281474976710656
+    }
+    let count: u64 = state >> 40
+    if count >= 5 {
+        return 281474976710656
+    }
+    let word: u64 = state & 1099511627775
+    return ((count + 1) << 40) | ((word << 8) | byte)
+}
+
+// 1 = HELLO, 2 = PING, 0 = ignored. Only exact complete lines match.
+fn serial_action(state: u64) -> u64 {
+    if state == 5807958412367 {
+        return 1
+    }
+    if state == 4399393492551 {
+        return 2
+    }
+    return 0
+}
+
+// Authorization and body limits are checked before reading the HTTP payload.
+fn request_admission(authenticated: bool, same_origin: bool, length: u64) -> u64 {
+    if !authenticated || !same_origin {
+        return 403
+    }
+    if length == 0 || length > 18 {
+        return 400
+    }
+    return 200
+}

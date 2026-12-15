@@ -20,6 +20,9 @@
 #include "nvs_flash.h"
 
 void npp_fw_run(void);
+uint64_t npp_fw_serial_feed(uint64_t state, uint64_t byte);
+uint64_t npp_fw_serial_action(uint64_t state);
+uint64_t npp_fw_request_admission(bool authenticated, bool same_origin, uint64_t length);
 uint64_t npp_fw_handle_request(bool authenticated, bool same_origin, bool connected,
                                uint64_t elapsed_ms);
 
@@ -58,28 +61,23 @@ static uint64_t now_ms(void) {
 }
 
 void npp_hal_serial_poll(void) {
-    static char line[12];
-    static size_t length;
-    static bool overflow;
+    static uint64_t state;
     uint8_t bytes[64];
     int count = usb_serial_jtag_read_bytes(bytes, sizeof(bytes), 0);
     for (int i = 0; i < count; ++i) {
-        uint8_t c = bytes[i];
-        if (c == '\n') {
-            line[length] = '\0';
-            if (!overflow && strcmp(line, "HELLO") == 0) send_setup();
-            if (!overflow && strcmp(line, "PING") == 0) {
+        if (bytes[i] == '\n') {
+            uint64_t action = npp_fw_serial_action(state);
+            state = 0;
+            if (action == 1) send_setup();
+            if (action == 2) {
                 uint64_t stamp = now_ms();
                 portENTER_CRITICAL(&heartbeat_lock);
                 last_ping = stamp;
                 desktop_seen = true;
                 portEXIT_CRITICAL(&heartbeat_lock);
             }
-            length = 0;
-            overflow = false;
-        } else if (c != '\r') {
-            if (c == 0 || length >= sizeof(line) - 1) overflow = true;
-            if (!overflow) line[length++] = (char)c;
+        } else {
+            state = npp_fw_serial_feed(state, bytes[i]);
         }
     }
 }
@@ -121,11 +119,12 @@ static esp_err_t root_get(httpd_req_t *req) {
 static esp_err_t action_post(httpd_req_t *req) {
     const bool authenticated = header_matches(req, "Authorization", authorization);
     const bool same_origin = header_matches(req, "Origin", "http://192.168.4.1");
-    if (!authenticated || !same_origin) {
+    uint64_t admission = npp_fw_request_admission(authenticated, same_origin, req->content_len);
+    if (admission == 403) {
         httpd_resp_set_status(req, "403 Forbidden");
         return httpd_resp_sendstr(req, "Sign in on the private Pult Wi-Fi.");
     }
-    if (req->content_len == 0 || req->content_len >= sizeof(request)) {
+    if (admission != 200) {
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid action length");
     }
     size_t length = 0;

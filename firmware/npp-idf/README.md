@@ -27,3 +27,5 @@ validation is required before distributing this variant as a release.
 ## 6.0 development milestone
 
 Command recognition, signed axis parsing, authorization policy and dispatch are now all implemented in `controller.npp`. The C adapter only exposes request bytes and sends validated actions. The native IDF build is still a portable companion variant, not the USB HID/BLE/storage replacement. Version 5.0.0 remains the supported recovery baseline.
+
+The serial HELLO/PING state machine and HTTP request admission now run in N++ as well. The C adapter forwards bytes and performs I/O. Tests cover malformed/overlong control lines, authorization, body size, and serial output failure. These changes do not add direct USB HID to this variant.

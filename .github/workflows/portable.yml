@@ -53,7 +53,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: fanxcz/nplusplus
-          ref: 42256cb797527bb8032740c7b1fd3bf87352bc69
+          ref: 26192c04b7c347cb737fe856511b15b9dba29730
           path: npp-source
       - run: |
           cmake -S npp-source -B npp-build -G Ninja -DNPP_USE_CLANG=OFF -DNPP_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release
