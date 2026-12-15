@@ -72,3 +72,8 @@ fn pointer_position(distance: u64, step: u64, steps: u64) -> u64 {
     if distance > 4096 || steps == 0 || steps > 100 || step > steps { return 0 }
     return motion_quotient(distance * step, steps)
 }
+
+// Validate the complete four-axis gamepad report before hardware dispatch.
+fn game_report_allowed(x: u64, y: u64, rx: u64, ry: u64, buttons: u64) -> bool {
+    return game_axis_allowed(x) && game_axis_allowed(y) && game_axis_allowed(rx) && game_axis_allowed(ry) && game_buttons_allowed(buttons)
+}
