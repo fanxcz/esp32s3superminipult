@@ -3,6 +3,7 @@
 #include "FirmwareMode.h"
 
 #if PULT_NPP_FIRMWARE
+extern "C" bool npp_fw_keyboard_chord_allowed(uint64_t);
 extern "C" bool npp_fw_game_report_allowed(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
 extern "C" bool npp_fw_game_axis_allowed(uint64_t magnitude);
 extern "C" bool npp_fw_game_buttons_allowed(uint64_t buttons);
@@ -18,6 +19,15 @@ extern "C" uint64_t npp_fw_pointer_position(uint64_t, uint64_t, uint64_t);
 #endif
 
 namespace PultPolicy {
+
+inline bool keyboardChordAllowed(int count) {
+    if (count < 0) return false;
+#if PULT_NPP_FIRMWARE
+    return npp_fw_keyboard_chord_allowed(uint64_t(count));
+#else
+    return count >= 1 && count <= 10;
+#endif
+}
 
 inline bool gameAxisAllowed(int value) {
     const uint64_t magnitude = value < 0 ? uint64_t(-int64_t(value)) : uint64_t(value);
