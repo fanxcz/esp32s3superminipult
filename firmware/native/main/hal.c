@@ -1,0 +1,295 @@
+/* Pult 6 native hardware adapter: private Wi-Fi and USB-OTG, no Arduino. */
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include "bootloader_random.h"
+#include "esp_random.h"
+#include "esp_mac.h"
+#include "esp_chip_info.h"
+#include "esp_flash.h"
+#include "driver/temperature_sensor.h"
+#include "esp_timer.h"
+#include "esp_http_server.h"
+#include "esp_heap_caps.h"
+#include "mbedtls/base64.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+
+bool npp_hal_sdk_wifi_ap_start(uint8_t *, uint64_t, uint8_t *, uint64_t, uint64_t);
+bool npp_hal_sdk_usb_start(void);
+bool npp_hal_sdk_usb_ready(void);
+bool npp_hal_sdk_usb_mounted(void);
+#if PULT_MSC
+uint64_t npp_hal_sdk_msc_bytes(void);
+#endif
+#if PULT_ENABLE_BLE
+bool npp_hal_sdk_ble_start(uint8_t *, uint64_t);
+int64_t npp_hal_sdk_ble_take(uint8_t *, uint64_t);
+static bool ble_started;
+#endif
+bool npp_hal_sdk_usb_report(uint64_t, uint64_t);
+uint64_t npp_fw_native_admission(bool, bool, uint64_t, bool);
+uint64_t npp_fw_native_handle(bool, bool, uint64_t, bool);
+bool npp_fw_native_release_due(uint64_t);
+uint64_t npp_fw_native_capabilities(bool, bool, bool, bool);
+bool pult_native_storage_start(void);
+bool pult_native_storage_ready(void);
+bool pult_native_storage_routes(httpd_handle_t);
+bool pult_native_ota_routes(httpd_handle_t);
+bool pult_native_ota_pending_verify(void);
+uint64_t npp_hal_sdk_ota_capacity(void);
+static temperature_sensor_handle_t temp_sensor;
+static uint64_t accepted, rejected, transport_errors;
+
+extern const char page_html_start[] asm("_binary_page_html_start");
+static uint8_t request[8];
+static char auth[64];
+static SemaphoreHandle_t lock;
+static bool initialized, pending[4];
+static uint64_t last[4];
+
+static uint64_t now_ms(void) { return (uint64_t)esp_timer_get_time() / 1000; }
+static bool send_report(uint64_t report, uint64_t payload) {
+    // At most 100 ms of endpoint backpressure; never spin indefinitely.
+    for (unsigned i = 0; i < 20; ++i) {
+        if (npp_hal_sdk_usb_report(report, payload)) return true;
+        vTaskDelay(pdMS_TO_TICKS(5));
+    }
+    return false;
+}
+static bool neutral_report(unsigned report) {
+    if (!send_report(report, 0)) { pending[report] = true; return false; }
+    pending[report] = false;
+    return true;
+}
+bool npp_hal_native_neutral(void) {
+    bool all = true;
+    for (unsigned i = 1; i <= 3; ++i) if (!neutral_report(i)) all = false;
+    return all;
+}
+uint64_t npp_hal_native_byte(uint64_t index) {
+    return index < sizeof(request) ? request[index] : 256;
+}
+bool npp_hal_native_emit(uint64_t report, uint64_t payload, bool pulse) {
+    if (report < 1 || report > 3 || !initialized || !send_report(report, payload)) return false;
+    pending[report] = true;
+    last[report] = now_ms();
+    if (pulse) {
+        vTaskDelay(pdMS_TO_TICKS(35));
+        if (!neutral_report((unsigned)report)) { last[report] = 0; return false; }
+    } else if (report == 2 && !(payload & 31)) {
+        // Relative motion is not a held state.
+        pending[report] = false;
+    } else if (!payload) {
+        pending[report] = false;
+    }
+    return true;
+}
+static bool matches(httpd_req_t *req, const char *name, const char *expected) {
+    char value[96];
+    const size_t length = strlen(expected);
+    if (httpd_req_get_hdr_value_len(req, name) != length ||
+        httpd_req_get_hdr_value_str(req, name, value, sizeof(value)) != ESP_OK) return false;
+    unsigned diff = 0;
+    for (size_t i = 0; i < length; ++i) diff |= (uint8_t)value[i] ^ (uint8_t)expected[i];
+    return diff == 0;
+}
+bool pult_native_trusted(httpd_req_t *req) {
+    if (httpd_req_get_hdr_value_len(req, "Origin"))
+        return matches(req, "Origin", "http://192.168.4.1");
+    return matches(req, "X-Pult-Client", "native-v6");
+}
+static esp_err_t status_reply(httpd_req_t *req, uint64_t code) {
+    const char *status = "500 Internal Server Error", *message = "Internal error";
+    switch (code) {
+        case 200: status = "200 OK"; message = "ok"; break;
+        case 400: status = "400 Bad Request"; message = "Invalid v6 frame"; break;
+        case 403: status = "403 Forbidden"; message = "Authentication or origin rejected"; break;
+        case 409: status = "409 Conflict"; message = "Connect USB HID host"; break;
+        case 503: status = "503 Service Unavailable"; message = "HID busy; retry"; break;
+    }
+    httpd_resp_set_status(req, status);
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_sendstr(req, message);
+}
+bool pult_native_authorized(httpd_req_t *req) { return matches(req, "Authorization", auth); }
+static esp_err_t root_get(httpd_req_t *req) {
+    if (!pult_native_authorized(req)) {
+        httpd_resp_set_status(req, "401 Unauthorized");
+        httpd_resp_set_hdr(req, "WWW-Authenticate", "Basic realm=\"Pult 6\"");
+        return httpd_resp_sendstr(req, "Use the private UART setup credentials.");
+    }
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    httpd_resp_set_hdr(req, "X-Content-Type-Options", "nosniff");
+    httpd_resp_set_type(req, "text/html; charset=utf-8");
+    return httpd_resp_sendstr(req, page_html_start);
+}
+static esp_err_t status_get(httpd_req_t *req) {
+    if (!pult_native_authorized(req)) return status_reply(req, 403);
+    bool ready = false;
+    uint64_t ok_count = 0, bad_count = 0, errors = 0;
+    if (xSemaphoreTake(lock, pdMS_TO_TICKS(150)) == pdTRUE) {
+        ready = initialized && npp_hal_sdk_usb_mounted();
+        ok_count = accepted; bad_count = rejected; errors = transport_errors;
+        xSemaphoreGive(lock);
+    }
+    bool ble = false;
+#if PULT_ENABLE_BLE
+    ble = ble_started;
+#endif
+    float temp = 0;
+    bool temp_ok = temp_sensor && temperature_sensor_get_celsius(temp_sensor, &temp) == ESP_OK &&
+        temp >= -40.0f && temp <= 125.0f;
+    char temperature[24] = "null";
+    if (temp_ok) snprintf(temperature, sizeof(temperature), "%d", (int)(temp * 1000));
+    uint32_t flash = 0;
+    (void)esp_flash_get_size(NULL, &flash);
+    esp_chip_info_t chip;
+    esp_chip_info(&chip);
+    size_t psram = heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
+    uint64_t features = npp_fw_native_capabilities(ready, ble, psram != 0, temp_ok);
+    uint64_t disk_bytes = 0;
+#if PULT_MSC
+    disk_bytes = npp_hal_sdk_msc_bytes();
+#endif
+    char data[768];
+    snprintf(data, sizeof(data),
+             "{\"version\":\"6.0.0-dev.1\",\"protocol\":6,\"usb\":%s,\"ble\":%s,"
+             "\"usb_disk_bytes\":%llu,\"ota_capacity\":%llu,\"ota_pending_verify\":%s,\"storage\":%s,\"features\":%llu,\"chip_model\":%d,\"cores\":%d,\"revision\":%d,"
+             "\"flash_bytes\":%lu,\"uptime_ms\":%llu,\"free_heap\":%lu,\"psram_free\":%lu,"
+             "\"psram_total\":%lu,\"temperature_milli_c\":%s,"
+             "\"accepted\":%llu,\"rejected\":%llu,\"transport_errors\":%llu,\"hardware_validated\":false}",
+             ready ? "true" : "false", ble ? "true" : "false",
+             (unsigned long long)disk_bytes, (unsigned long long)npp_hal_sdk_ota_capacity(), pult_native_ota_pending_verify() ? "true" : "false",
+             pult_native_storage_ready() ? "true" : "false",
+             (unsigned long long)features,
+             (int)chip.model, (int)chip.cores, (int)chip.revision, (unsigned long)flash,
+             (unsigned long long)now_ms(),
+             (unsigned long)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+             (unsigned long)heap_caps_get_free_size(MALLOC_CAP_SPIRAM), (unsigned long)psram,
+             temperature, (unsigned long long)ok_count, (unsigned long long)bad_count, (unsigned long long)errors);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_sendstr(req, data);
+}
+static esp_err_t input_post(httpd_req_t *req) {
+    bool auth_ok = pult_native_authorized(req), origin_ok = pult_native_trusted(req);
+    uint64_t admission = npp_fw_native_admission(auth_ok, origin_ok, req->content_len, true);
+    if (admission != 200) return status_reply(req, admission);
+    if (!matches(req, "Content-Type", "application/octet-stream")) return status_reply(req, 400);
+    uint8_t input[8];
+    size_t read = 0;
+    while (read < sizeof(input)) {
+        int n = httpd_req_recv(req, (char *)input + read, sizeof(input) - read);
+        if (n <= 0) return ESP_FAIL;
+        read += (size_t)n;
+    }
+    if (xSemaphoreTake(lock, pdMS_TO_TICKS(250)) != pdTRUE) return status_reply(req, 503);
+    memcpy(request, input, sizeof(request));
+    uint64_t result = npp_fw_native_handle(auth_ok, origin_ok, read,
+                                           initialized && npp_hal_sdk_usb_ready());
+    if (result == 200) ++accepted;
+    else if (result == 503) ++transport_errors;
+    else ++rejected;
+    xSemaphoreGive(lock);
+    return status_reply(req, result);
+}
+static void random_hex(char *out, unsigned count) {
+    const char digits[] = "0123456789abcdef";
+    uint8_t raw[16];
+    esp_fill_random(raw, count);
+    for (unsigned i = 0; i < count; ++i) {
+        out[2*i] = digits[raw[i] >> 4]; out[2*i+1] = digits[raw[i] & 15];
+    }
+    out[count*2] = 0;
+}
+static bool start_server(void) {
+    httpd_config_t config = HTTPD_DEFAULT_CONFIG();
+    config.max_uri_handlers = 11;
+    config.recv_wait_timeout = 3;
+    config.send_wait_timeout = 3;
+    httpd_handle_t server = NULL;
+    if (httpd_start(&server, &config) != ESP_OK) return false;
+    const httpd_uri_t root = {.uri="/", .method=HTTP_GET, .handler=root_get};
+    const httpd_uri_t status = {.uri="/status", .method=HTTP_GET, .handler=status_get};
+    const httpd_uri_t input = {.uri="/input", .method=HTTP_POST, .handler=input_post};
+    if (httpd_register_uri_handler(server, &root) == ESP_OK &&
+        httpd_register_uri_handler(server, &status) == ESP_OK &&
+        httpd_register_uri_handler(server, &input) == ESP_OK &&
+        pult_native_storage_routes(server) && pult_native_ota_routes(server)) return true;
+    httpd_stop(server); return false;
+}
+void app_main(void) {
+    char ssid[24], password[33], pin[33], credential[40];
+    unsigned char encoded[60];
+    size_t encoded_length = 0;
+    uint8_t mac[6];
+    bootloader_random_enable();
+    random_hex(password, 16); random_hex(pin, 16);
+    bootloader_random_disable();
+    if (esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP) != ESP_OK) return;
+    snprintf(ssid, sizeof(ssid), "Pult6-%02X%02X%02X", mac[3], mac[4], mac[5]);
+    snprintf(credential, sizeof(credential), "pult:%s", pin);
+    if (mbedtls_base64_encode(encoded, sizeof(encoded)-1, &encoded_length,
+                              (const uint8_t *)credential, strlen(credential)) != 0) return;
+    encoded[encoded_length] = 0;
+    snprintf(auth, sizeof(auth), "Basic %s", (char *)encoded);
+    lock = xSemaphoreCreateMutex();
+    if (!lock || !npp_hal_sdk_usb_start() ||
+        !npp_hal_sdk_wifi_ap_start((uint8_t *)ssid, strlen(ssid), (uint8_t *)password, strlen(password), 1)) return;
+    (void)pult_native_storage_start();
+    #if PULT_ENABLE_BLE
+    uint8_t token[16];
+    for (unsigned i = 0; i < 16; ++i) {
+        unsigned hi = pin[2*i] <= '9' ? (unsigned)(pin[2*i]-'0') : (unsigned)(pin[2*i]-'a'+10);
+        unsigned lo = pin[2*i+1] <= '9' ? (unsigned)(pin[2*i+1]-'0') : (unsigned)(pin[2*i+1]-'a'+10);
+        token[i] = (uint8_t)((hi << 4) | lo);
+    }
+    ble_started = npp_hal_sdk_ble_start(token, sizeof(token));
+    memset(token, 0, sizeof(token));
+    printf("PULT6_BLE %s\n", ble_started ? "mailbox enabled" : "unavailable");
+    #endif
+    temperature_sensor_config_t temp_config = TEMPERATURE_SENSOR_CONFIG_DEFAULT(10, 80);
+    if (temperature_sensor_install(&temp_config, &temp_sensor) == ESP_OK) {
+        if (temperature_sensor_enable(temp_sensor) != ESP_OK) {
+            temperature_sensor_uninstall(temp_sensor); temp_sensor = NULL;
+        }
+    }
+    if (!start_server()) return;
+    // Physical UART only. USB-OTG uses the shared internal PHY.
+    printf("PULT6_SETUP Wi-Fi=%s password=%s login=pult pin=%s address=http://192.168.4.1/\n",
+           ssid, password, pin);
+    for (;;) {
+        if (xSemaphoreTake(lock, pdMS_TO_TICKS(20)) == pdTRUE) {
+            if (!npp_hal_sdk_usb_mounted()) {
+                initialized = false;
+                for (unsigned i = 1; i <= 3; ++i) pending[i] = true;
+            } else if (!npp_hal_sdk_usb_ready()) {
+                // Endpoint backpressure is not a disconnect.
+            } else if (!initialized) {
+                initialized = npp_hal_native_neutral();
+            } else {
+                uint64_t stamp = now_ms();
+                for (unsigned i = 1; i <= 3; ++i)
+                    if (pending[i] && npp_fw_native_release_due(stamp - last[i])) neutral_report(i);
+            }
+            #if PULT_ENABLE_BLE
+            if (ble_started) {
+                uint8_t packet[128];
+                int64_t length = npp_hal_sdk_ble_take(packet, sizeof(packet));
+                if (length == (int64_t)sizeof(request) && initialized && npp_hal_sdk_usb_ready()) {
+                    memcpy(request, packet, sizeof(request));
+                    uint64_t result = npp_fw_native_handle(true, true, sizeof(request), true);
+                    if (result == 200) ++accepted;
+                    else if (result == 503) ++transport_errors;
+                    else ++rejected;
+                }
+            }
+            #endif
+            xSemaphoreGive(lock);
+        }
+        vTaskDelay(pdMS_TO_TICKS(20));
+    }
+}

@@ -42,3 +42,138 @@ fn release_due(elapsed_ms: u64, pending: bool) -> bool {
     if pending { return elapsed_ms >= 50 }
     return game_expired(elapsed_ms)
 }
+
+
+// Bounded binary long division avoids depending on division support in the
+// scalar embedded emitter. Inputs are at most 4096 * 100 + 126.
+fn motion_quotient(numerator: u64, divisor: u64) -> u64 {
+    if divisor == 0 || divisor > 127 || numerator > 409726 { return 0 }
+    let mut quotient: u64 = 0
+    let mut remainder: u64 = numerator
+    let mut bit: u64 = 19
+    while bit > 0 {
+        bit = bit - 1
+        let trial: u64 = divisor << bit
+        if trial <= remainder {
+            remainder = remainder - trial
+            quotient = quotient | (1 << bit)
+        }
+    }
+    return quotient
+}
+
+fn pointer_report_count(distance: u64) -> u64 {
+    if distance > 4096 { return 0 }
+    return motion_quotient(distance + 126, 127)
+}
+
+// Cumulative position with truncation toward zero; the adapter restores sign.
+fn pointer_position(distance: u64, step: u64, steps: u64) -> u64 {
+    if distance > 4096 || steps == 0 || steps > 100 || step > steps { return 0 }
+    return motion_quotient(distance * step, steps)
+}
+
+// Validate the complete four-axis gamepad report before hardware dispatch.
+fn game_report_allowed(x: u64, y: u64, rx: u64, ry: u64, buttons: u64) -> bool {
+    let x_ok: bool = game_axis_allowed(x)
+    let y_ok: bool = game_axis_allowed(y)
+    let rx_ok: bool = game_axis_allowed(rx)
+    let ry_ok: bool = game_axis_allowed(ry)
+    let buttons_ok: bool = game_buttons_allowed(buttons)
+    return x_ok && y_ok && rx_ok && ry_ok && buttons_ok
+}
+
+// Bound keyboard chord size before dispatching any HID key report.
+fn keyboard_chord_allowed(count: u64) -> bool {
+    return count >= 1 && count <= 10
+}
+
+// Decimal token parser: return a sentinel on invalid digit or signed i32 overflow.
+fn decimal_digit(magnitude: u64, byte: u64, negative: bool) -> u64 {
+    if byte < 48 || byte > 57 || magnitude > 2147483648 {
+        return 4294967296
+    }
+    let mut limit: u64 = 2147483647
+    if negative {
+        limit = 2147483648
+    }
+    let next: u64 = magnitude * 10 + byte - 48
+    if next > limit {
+        return 4294967296
+    }
+    return next
+}
+
+// Allocation-free command decoding; ASCII bytes packed in network order.
+fn mouse_command(length: u64, first: u64, tail: u64) -> u64 {
+    if length == 4 && first == 1297045061 && tail == 0 {
+        return 1
+    }
+    if length == 11 && first == 5570766120032619855 && tail == 5198920 {
+        return 2
+    }
+    if length == 4 && first == 1146241351 && tail == 0 {
+        return 3
+    }
+    if length == 6 && first == 91548608842828 && tail == 0 {
+        return 4
+    }
+    if length == 5 && first == 289042678603 && tail == 0 {
+        return 5
+    }
+    if length == 6 && first == 75055833367371 && tail == 0 {
+        return 6
+    }
+    if length == 4 && first == 1146050382 && tail == 0 {
+        return 7
+    }
+    if length == 2 && first == 21840 && tail == 0 {
+        return 8
+    }
+    return 0
+}
+
+// Lowercase button aliases; an empty name defaults to left.
+fn mouse_button(word: u64) -> u64 {
+    if word == 0 {
+        return 1
+    }
+    if word == 108 || word == 1818584692 {
+        return 1
+    }
+    if word == 114 || word == 491394656372 {
+        return 2
+    }
+    if word == 109 || word == 120299423296613 {
+        return 4
+    }
+    if word == 98 || word == 1650549611 {
+        return 8
+    }
+    if word == 102 || word == 28832985044316772 {
+        return 16
+    }
+    return 0
+}
+
+// Seven-byte v3 motion frame: version, little-endian sequence, X, Y.
+fn motion_frame_valid(length: u64, version: u64, authenticated: bool) -> bool {
+    return authenticated && length == 7 && version == 3
+}
+
+fn motion_frame_field(word: u64, index: u64) -> u64 {
+    if index > 2 {
+        return 0
+    }
+    let shift: u64 = 8 + index * 16
+    return (word >> shift) & 65535
+}
+
+// Decode a signed 16-bit field into the range 0..65535, biased by 32768.
+fn motion_axis_biased(raw: u64) -> u64 {
+    return (raw ^ 32768) & 65535
+}
+
+fn motion_sequence_gap(previous: u64, current: u64) -> u64 {
+    return (current - previous - 1) & 65535
+}

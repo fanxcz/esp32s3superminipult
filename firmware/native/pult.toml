@@ -1,0 +1,9 @@
+version = "6.0.0-dev.1"
+board = "esp32s3"
+flash_bytes = 4194304
+psram_bytes_expected = 2097152
+protocol = 6
+compiler_commit = "ced67a0b406fc4422685e2b6f8b3afb91ad14e8b"
+sdk_commit = "ced67a0b406fc4422685e2b6f8b3afb91ad14e8b"
+layout = "idf-single-app-large"
+hardware_validated = false

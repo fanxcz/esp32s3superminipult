@@ -17,11 +17,12 @@ class ScreenShareTest(unittest.TestCase):
 
     def test_token(self):
         frames = Frames()
+        frames.publish(b"test-jpeg")
         server = ViewerServer(("127.0.0.1", 0), frames, "test-secret")
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
-            for path, code in (("/", 404), ("/wrong/live", 404), ("/test-secret", 200)):
+            for path, code in (("/", 404), ("/wrong/live", 404), ("/test-secret", 200), ("/test-secret/snapshot", 200), ("/wrong/snapshot",404)):
                 connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=2)
                 connection.request("GET", path)
                 response = connection.getresponse()

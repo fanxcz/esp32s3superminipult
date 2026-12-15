@@ -373,7 +373,7 @@ static bool parseCombo(const char *combo, uint8_t *codes, int maxCount, int &cou
     codes[count++] = code;
     token = next;
   }
-  return count > 0;
+  return PultPolicy::keyboardChordAllowed(count);
 }
 
 static void pressCombo(const char *combo) {
@@ -432,14 +432,12 @@ static void handleCommand(char *line) {
     const char *cursor = arg;
     int report[5];
     for (int index = 0; index < 5; ++index) {
-      if (!MouseCommands::integer(cursor, report[index]) ||
-          !(index == 4 ? PultPolicy::gameButtonsAllowed(report[index])
-                       : PultPolicy::gameAxisAllowed(report[index]))) {
+      if (!MouseCommands::integer(cursor, report[index])) {
         outln("err: game");
         return;
       }
     }
-    if (*cursor) {
+    if (*cursor || !PultPolicy::gameReportAllowed(report[0], report[1], report[2], report[3], report[4])) {
       outln("err: game");
       return;
     }
@@ -599,6 +597,12 @@ static void handleCommand(char *line) {
   else if (strcmp(line, "STATS") == 0) {
     String j = "{\"uptime_ms\":" + String(millis());
     j += ",\"fw\":\"5.0.0\"";
+    j += ",\"protocol\":3";
+#if PULT_NPP_FIRMWARE
+    j += ",\"engine\":\"npp-policy\"";
+#else
+    j += ",\"engine\":\"arduino\"";
+#endif
     j += ",\"frames\":" + String(frames) + ",\"gaps\":" + String(missing);
     j += ",\"hid_sent\":" + String(Mouse.sentCount()) + ",\"hid_err\":" + String(Mouse.errorCount());
     j += ",\"reset\":" + String((int)esp_reset_reason()) + ",\"slot\":\"" + String(esp_ota_get_running_partition()->label) + "\"";
@@ -782,10 +786,11 @@ static void webSocketEvent(uint8_t num, WStype_t type, uint8_t *payload, size_t 
       unlocked[num]=false;
       return;
     case WStype_BIN: {
-      if(!unlocked[num]||length!=7||payload[0]!=3)return;
-      uint16_t id=payload[1]|(payload[2]<<8);
-      int16_t x=payload[3]|(payload[4]<<8),y=payload[5]|(payload[6]<<8);
-      if(sequenced[num])missing+=uint16_t(id-sequenceId[num]-1);
+      PultPolicy::MotionFrame packet{};
+      if (!PultPolicy::decodeMotionFrame(payload, length, unlocked[num], packet)) return;
+      const uint16_t id = packet.id;
+      const int x = packet.x, y = packet.y;
+      if(sequenced[num])missing+=PultPolicy::motionSequenceGap(sequenceId[num], id);
       sequenceId[num]=id; sequenced[num]=true; frames++;
       char line[48],response[128];
       snprintf(line,sizeof(line),"move %d %d",x,y);

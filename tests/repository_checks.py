@@ -26,6 +26,17 @@ class RepositoryChecks(unittest.TestCase):
         app = (ROOT / "apk/src/com/esp/pult/MainActivity.java").read_text(encoding="utf-8")
         self.assertNotIn("fanxcz/esp32s3superminipult", app)
 
+    def test_ota_limit_matches_full_partition(self):
+        import csv
+        with (ROOT / "layouts/FULL.csv").open() as stream:
+            partitions = list(csv.reader(stream))
+        slots = [int(row[4], 0) for row in partitions if row[1] == "app"]
+        self.assertEqual(slots, [0x190000, 0x190000])
+        firmware = (ROOT / "apk/src/com/esp/pult/Firmware.java").read_text(encoding="utf-8")
+        self.assertIn("LIMIT=0x190000", firmware)
+        client = (ROOT / "apk/src/com/esp/pult/MainActivity.java").read_text(encoding="utf-8")
+        self.assertIn("if(otaLimit<0)", client)
+
     def test_wifi_restart_does_not_reinitialize_network_stack(self):
         source = (ROOT / "espidf/src/net.c").read_text(encoding="utf-8")
         restart = source.split("void net_apply_saved(void)\n{", 1)[1].split("\n}", 1)[0]

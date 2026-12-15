@@ -1,0 +1,150 @@
+name: Pult 6 native USB candidate
+on:
+  push:
+    paths: ['firmware/native/**', 'ci/native_candidate.py', 'ci/main_release_gate.py', 'ci/android.sh', 'ci/native_android_manifest.py', 'ci/release-6-dev.1.md', 'ci/pult6-audit.md', 'apk/src/com/esp/pult/NativeV6*.java', 'tests/NativeV6Packets.java', 'companion/pult_native*.py', 'tests/test_native_v6.py', 'companion/screen_share.py', 'tests/test_screen_share.py', '.github/workflows/native-v6.yml']
+  pull_request:
+    paths: ['firmware/native/**', 'ci/native_candidate.py', 'ci/main_release_gate.py', 'ci/android.sh', 'ci/native_android_manifest.py', 'ci/release-6-dev.1.md', 'ci/pult6-audit.md', 'apk/src/com/esp/pult/NativeV6*.java', 'tests/NativeV6Packets.java', 'companion/pult_native*.py', 'tests/test_native_v6.py', 'companion/screen_share.py', 'tests/test_screen_share.py', '.github/workflows/native-v6.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: native-v6-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  client-codec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tests/test_native_v6.py
+      - run: python tests/test_screen_share.py
+      - run: python firmware/native/test_native_bundle.py
+      - run: python ci/test_native_candidate.py
+      - run: |
+          javac -d /tmp/v6 apk/src/com/esp/pult/NativeV6Packet.java tests/NativeV6Packets.java
+          java -cp /tmp/v6 com.esp.pult.NativeV6Packets
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [usb, ble, storage, ota, msc]
+    runs-on: ubuntu-latest
+    container: espressif/idf:v5.5.2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: fanxcz/nplusplus
+          ref: ced67a0b406fc4422685e2b6f8b3afb91ad14e8b
+          path: npp-compiler
+      - uses: actions/checkout@v4
+        with:
+          repository: fanxcz/nplusplus
+          ref: ced67a0b406fc4422685e2b6f8b3afb91ad14e8b
+          path: npp-sdk
+      - run: apt-get update && apt-get install -y cmake g++ ninja-build
+      - run: |
+          cmake -S npp-compiler -B npp-build -G Ninja -DNPP_USE_CLANG=OFF -DNPP_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build npp-build --target npp --parallel 2
+          NPP_STD_DIR="$PWD/npp-sdk/native/idf/stdlib" npp-build/npp emit-embedded-c firmware/native/main/controller.npp > /tmp/pult6.c
+          cc -std=c11 -Wall -Wextra -Werror /tmp/pult6.c firmware/native/test_controller.c -o /tmp/pult6-test
+          /tmp/pult6-test
+      - shell: bash
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          . /opt/esp/idf/export.sh
+          export NPP_COMPILER="$PWD/npp-build/npp"
+          export NPP_SDK_ROOT="$PWD/npp-sdk"
+          cd firmware/native
+          args=()
+          package_args=()
+          case "$PROFILE" in
+            ble) args=(-D SDKCONFIG=sdkconfig.ble -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.ble' -D PULT_ENABLE_BLE=ON); package_args=(--ble);;
+            msc) args=(-D SDKCONFIG=sdkconfig.msc -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.msc' -D NPP_USB_READONLY_MSC=ON); package_args=(--msc);;
+            ota) args=(-D SDKCONFIG=sdkconfig.ota -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.ota'); package_args=(--ota);;
+            storage) args=(-D SDKCONFIG=sdkconfig.storage -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.storage' -D PULT_STORAGE_PROFILE=ON); package_args=(--storage);;
+          esac
+          idf.py "${args[@]}" set-target esp32s3
+          idf.py "${args[@]}" build
+          test -s build/pult_native.bin
+          test -s build/pult_native.elf
+          sha256sum build/pult_native.bin build/bootloader/bootloader.bin build/partition_table/partition-table.bin > build/SHA256SUMS
+          python3 native_tool.py package "${package_args[@]}" --output "dist/pult-6-native-esp32s3-$PROFILE-dev.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pult-6-native-esp32s3-${{ matrix.profile }}-dev
+          path: |
+            firmware/native/build/pult_native.bin
+            firmware/native/build/pult_native.elf
+            firmware/native/build/bootloader/bootloader.bin
+            firmware/native/build/partition_table/partition-table.bin
+            firmware/native/build/flasher_args.json
+            firmware/native/build/SHA256SUMS
+            firmware/native/dist/*.zip
+          if-no-files-found: error
+
+  release-audit:
+    needs: [client-codec, verify]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pult-6-native-esp32s3-*-dev
+          path: candidate-artifacts
+      - run: python ci/native_candidate.py --artifacts candidate-artifacts --output release-files --source "$GITHUB_SHA"
+      - run: cd release-files && sha256sum --strict -c SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pult-6.0.0-development-candidate
+          path: release-files/
+          if-no-files-found: error
+
+  publish-development:
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && github.repository == 'fanxcz/pultesp32s3'
+    needs: [release-audit]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Pult-6.0.0-development-candidate
+          path: release-files
+      - name: Verify main CI and retrieve exact Android candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ci/main_release_gate.py
+      - name: Publish verified development prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v6.0.0-dev.1
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists; refusing to overwrite it."
+            exit 0
+          fi
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 -c 'import json,os; d=json.load(open("release-files/candidate.json")); assert d["source_commit"] == os.environ["GITHUB_SHA"] and d["hardware_validated"] is False and d["stable_release_allowed"] is False'
+          for profile in usb ble storage ota msc; do
+            test -s "release-files/pult-6-native-esp32s3-$profile-dev.zip"
+          done
+          (cd release-files && sha256sum --strict -c SHA256SUMS.txt)
+          zip -q release-files/Pult-6.0.0-dev-desktop-source.zip companion/pult_native.py companion/pult_native_ui.py companion/screen_share.py companion/screen-requirements.txt firmware/native/README.md
+          test -s release-files/Pult-Android-6.0.0-dev-unsigned.apk
+          (cd release-files && sha256sum Pult-6.0.0-dev-desktop-source.zip Pult-Android-6.0.0-dev-unsigned.apk >> SHA256SUMS.txt && sha256sum --strict -c SHA256SUMS.txt)
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false --title 'Pult 6.0.0-dev.1 Native Edition' --notes-file ci/release-6-dev.1.md release-files/*

@@ -1,8 +1,12 @@
 from pathlib import Path
-import tempfile,subprocess,json,sys
+import argparse, tempfile, subprocess, json, shutil, sys
+parser = argparse.ArgumentParser()
+parser.add_argument("source", nargs="?", type=Path)
+parser.add_argument("--npp", help="Path to compiler; test generated policy instead of C++ fallback")
+args = parser.parse_args()
 here=Path(__file__).resolve().parent
 src=here.parent/'firmware/esp32_hid'
-s=(Path(sys.argv[1]) if len(sys.argv)>1 else src/'esp32_hid.ino').read_text(encoding='utf-8')
+s=(args.source or src/'esp32_hid.ino').read_text(encoding='utf-8')
 def part(a,b):return s[s.index(a):s.index(b,s.index(a))]
 code='#include "RelativeMouse.h"\n#include "MouseCommands.h"\nRelativeMouse Mouse;\n'
 code+='#include <atomic>\n'
@@ -84,7 +88,18 @@ with tempfile.TemporaryDirectory() as d:
  pairs=[(20,0),(0,-24),(-50,30),(1,1),(0,42)]
  packets=subprocess.check_output(['java','-cp',d,'com.esp.pult.Packets',*[f'{x},{y}' for x,y in pairs]],text=True).splitlines()
  exe=d+'/check'
- subprocess.run(['g++','-std=c++17','-I'+str(here),'-I'+str(src),'-x','c++','-','-o',exe],input=code,text=True,check=True)
+ includes = src
+ objects = []
+ if args.npp:
+  includes = Path(d)/'firmware'
+  shutil.copytree(src, includes)
+  (includes/'FirmwareMode.h').write_text('#pragma once\n#define PULT_NPP_FIRMWARE 1\n')
+  policy = Path(d)/'policy.c'
+  policy.write_bytes(subprocess.check_output([args.npp, 'emit-embedded-c', str(here.parent/'firmware/npp/full.npp')]))
+  obj = Path(d)/'policy.o'
+  subprocess.run(['cc','-std=c11','-Wall','-Wextra','-Werror','-c',str(policy),'-o',str(obj)],check=True)
+  objects = ['-x','none',str(obj)]
+ subprocess.run(['g++','-std=c++17','-I'+str(here),'-I'+str(includes),'-x','c++','-',*objects,'-o',exe],input=code,text=True,check=True)
  lines=subprocess.check_output([exe],input=''.join(c[0]+'\n' for c in cases),text=True).splitlines()
  assert len(lines)==len(cases)
  active=json.dumps(dict(id=1,cmd='game',args=['64','-30','0','0','1']))

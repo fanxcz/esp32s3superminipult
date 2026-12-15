@@ -4,8 +4,39 @@ extern "C" fn npp_hal_serial_poll()
 extern "C" fn npp_hal_idle()
 extern "C" fn npp_hal_request_length() -> u64
 extern "C" fn npp_hal_request_byte(index: u64) -> u64
-extern "C" fn npp_hal_command_kind() -> u64
 extern "C" fn npp_hal_emit_action(kind: u64, x: u64, y: u64) -> bool
+
+// Pack at most eight ASCII bytes; no allocation or C-side command parsing.
+fn request_prefix(count: u64) -> u64 {
+    let mut i: u64 = 0
+    let mut value: u64 = 0
+    while i < count {
+        let byte: u64 = npp_hal_request_byte(i)
+        if byte > 127 { return 0 }
+        value = value * 256 + byte
+        i = i + 1
+    }
+    return value
+}
+
+fn command_kind(length: u64) -> u64 {
+    if length >= 5 {
+        let prefix: u64 = request_prefix(5)
+        if prefix == 470021465376 { return 1 }
+    }
+    if length >= 7 {
+        let prefix: u64 = request_prefix(7)
+        if prefix == 32478965468523552 { return 2 }
+    }
+    if length > 8 { return 0 }
+    let word: u64 = request_prefix(length)
+    if length == 4 && word == 1818584692 { return 3 }
+    if length == 5 && word == 491394656372 { return 4 }
+    if length == 4 && word == 1852143732 { return 5 }
+    if length == 8 && word == 8102650238842402163 { return 6 }
+    if length == 6 && word == 111546262974565 { return 7 }
+    return 0
+}
 
 // Encode signed HID deltas -127..127 as 0..254; 255 means invalid.
 fn parse_axis(start: u64, end: u64) -> u64 {
@@ -62,7 +93,7 @@ fn handle_request(authenticated: bool, same_origin: bool, connected: bool, elaps
     if length == 0 || length > 18 {
         return 400
     }
-    let kind: u64 = npp_hal_command_kind()
+    let kind: u64 = command_kind(length)
     let mut x: u64 = 127
     let mut y: u64 = 127
     if kind == 1 {
@@ -100,4 +131,43 @@ fn run() {
         npp_hal_serial_poll()
         npp_hal_idle()
     }
+}
+
+// Serial control parser. State holds five ASCII bytes and the byte count.
+// Overflow is sticky until newline; CR is ignored for CRLF compatibility.
+fn serial_feed(state: u64, byte: u64) -> u64 {
+    if byte == 13 {
+        return state
+    }
+    if state == 281474976710656 || byte == 0 || byte > 127 {
+        return 281474976710656
+    }
+    let count: u64 = state >> 40
+    if count >= 5 {
+        return 281474976710656
+    }
+    let word: u64 = state & 1099511627775
+    return ((count + 1) << 40) | ((word << 8) | byte)
+}
+
+// 1 = HELLO, 2 = PING, 0 = ignored. Only exact complete lines match.
+fn serial_action(state: u64) -> u64 {
+    if state == 5807958412367 {
+        return 1
+    }
+    if state == 4399393492551 {
+        return 2
+    }
+    return 0
+}
+
+// Authorization and body limits are checked before reading the HTTP payload.
+fn request_admission(authenticated: bool, same_origin: bool, length: u64) -> u64 {
+    if !authenticated || !same_origin {
+        return 403
+    }
+    if length == 0 || length > 18 {
+        return 400
+    }
+    return 200
 }

@@ -8,7 +8,7 @@ import java.util.*;
 import java.util.function.IntConsumer;
 
 final class Firmware {
-    static final int LIMIT=0x1e0000;
+    static final int LIMIT=0x190000;
     final byte[] bytes;
     final String hash,image;
     private static String hex(byte[] data){
@@ -27,7 +27,7 @@ final class Firmware {
             byte[] buf=new byte[16384];
             int n;
             while((n=in.read(buf))!=-1){
-                require(data.size()+n<=LIMIT,Lang.t("Файл больше раздела OTA (1920 КиБ)","File exceeds partition size"));
+                require(data.size()+n<=LIMIT,Lang.t("Файл больше раздела OTA (1600 КиБ)","File exceeds partition size"));
                 data.write(buf,0,n);
             }
             bytes=data.toByteArray();
