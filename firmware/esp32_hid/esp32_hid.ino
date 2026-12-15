@@ -373,7 +373,7 @@ static bool parseCombo(const char *combo, uint8_t *codes, int maxCount, int &cou
     codes[count++] = code;
     token = next;
   }
-  return count > 0;
+  return PultPolicy::keyboardChordAllowed(count);
 }
 
 static void pressCombo(const char *combo) {
