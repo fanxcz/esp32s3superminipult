@@ -82,3 +82,8 @@ fn game_report_allowed(x: u64, y: u64, rx: u64, ry: u64, buttons: u64) -> bool {
     let buttons_ok: bool = game_buttons_allowed(buttons)
     return x_ok && y_ok && rx_ok && ry_ok && buttons_ok
 }
+
+// Bound keyboard chord size before dispatching any HID key report.
+fn keyboard_chord_allowed(count: u64) -> bool {
+    return count >= 1 && count <= 10
+}
