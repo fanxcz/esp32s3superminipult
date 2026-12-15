@@ -6,6 +6,9 @@
 #include "bootloader_random.h"
 #include "esp_random.h"
 #include "esp_mac.h"
+#include "esp_chip_info.h"
+#include "esp_flash.h"
+#include "driver/temperature_sensor.h"
 #include "esp_timer.h"
 #include "esp_http_server.h"
 #include "esp_heap_caps.h"
@@ -27,6 +30,9 @@ bool npp_hal_sdk_usb_report(uint64_t, uint64_t);
 uint64_t npp_fw_native_admission(bool, bool, uint64_t, bool);
 uint64_t npp_fw_native_handle(bool, bool, uint64_t, bool);
 bool npp_fw_native_release_due(uint64_t);
+uint64_t npp_fw_native_capabilities(bool, bool, bool, bool);
+static temperature_sensor_handle_t temp_sensor;
+static uint64_t accepted, rejected, transport_errors;
 
 extern const char page_html_start[] asm("_binary_page_html_start");
 static uint8_t request[8];
@@ -114,16 +120,40 @@ static esp_err_t root_get(httpd_req_t *req) {
 static esp_err_t status_get(httpd_req_t *req) {
     if (!authorized(req)) return status_reply(req, 403);
     bool ready = false;
+    uint64_t ok_count = 0, bad_count = 0, errors = 0;
     if (xSemaphoreTake(lock, pdMS_TO_TICKS(150)) == pdTRUE) {
-        ready = initialized && npp_hal_sdk_usb_ready();
+        ready = initialized && npp_hal_sdk_usb_mounted();
+        ok_count = accepted; bad_count = rejected; errors = transport_errors;
         xSemaphoreGive(lock);
     }
-    char data[256];
+    bool ble = false;
+#if PULT_ENABLE_BLE
+    ble = ble_started;
+#endif
+    float temp = 0;
+    bool temp_ok = temp_sensor && temperature_sensor_get_celsius(temp_sensor, &temp) == ESP_OK &&
+        temp >= -40.0f && temp <= 125.0f;
+    char temperature[24] = "null";
+    if (temp_ok) snprintf(temperature, sizeof(temperature), "%d", (int)(temp * 1000));
+    uint32_t flash = 0;
+    (void)esp_flash_get_size(NULL, &flash);
+    esp_chip_info_t chip;
+    esp_chip_info(&chip);
+    size_t psram = heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
+    uint64_t features = npp_fw_native_capabilities(ready, ble, psram != 0, temp_ok);
+    char data[640];
     snprintf(data, sizeof(data),
-             "{\"version\":\"6.0.0-dev\",\"protocol\":6,\"usb\":%s,\"free_heap\":%lu,\"psram_free\":%lu,\"hardware_validated\":false}",
-             ready ? "true" : "false",
+             "{\"version\":\"6.0.0-dev\",\"protocol\":6,\"usb\":%s,\"ble\":%s,"
+             "\"features\":%llu,\"chip_model\":%d,\"cores\":%d,\"revision\":%d,"
+             "\"flash_bytes\":%lu,\"uptime_ms\":%llu,\"free_heap\":%lu,\"psram_free\":%lu,"
+             "\"psram_total\":%lu,\"temperature_milli_c\":%s,"
+             "\"accepted\":%llu,\"rejected\":%llu,\"transport_errors\":%llu,\"hardware_validated\":false}",
+             ready ? "true" : "false", ble ? "true" : "false", (unsigned long long)features,
+             (int)chip.model, (int)chip.cores, (int)chip.revision, (unsigned long)flash,
+             (unsigned long long)now_ms(),
              (unsigned long)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
-             (unsigned long)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+             (unsigned long)heap_caps_get_free_size(MALLOC_CAP_SPIRAM), (unsigned long)psram,
+             temperature, (unsigned long long)ok_count, (unsigned long long)bad_count, (unsigned long long)errors);
     httpd_resp_set_type(req, "application/json");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
     return httpd_resp_sendstr(req, data);
@@ -144,6 +174,9 @@ static esp_err_t input_post(httpd_req_t *req) {
     memcpy(request, input, sizeof(request));
     uint64_t result = npp_fw_native_handle(auth_ok, origin_ok, read,
                                            initialized && npp_hal_sdk_usb_ready());
+    if (result == 200) ++accepted;
+    else if (result == 503) ++transport_errors;
+    else ++rejected;
     xSemaphoreGive(lock);
     return status_reply(req, result);
 }
@@ -201,6 +234,12 @@ void app_main(void) {
     memset(token, 0, sizeof(token));
     printf("PULT6_BLE %s\n", ble_started ? "mailbox enabled" : "unavailable");
     #endif
+    temperature_sensor_config_t temp_config = TEMPERATURE_SENSOR_CONFIG_DEFAULT(10, 80);
+    if (temperature_sensor_install(&temp_config, &temp_sensor) == ESP_OK) {
+        if (temperature_sensor_enable(temp_sensor) != ESP_OK) {
+            temperature_sensor_uninstall(temp_sensor); temp_sensor = NULL;
+        }
+    }
     // Physical UART only. USB-OTG uses the shared internal PHY.
     printf("PULT6_SETUP Wi-Fi=%s password=%s login=pult pin=%s address=http://192.168.4.1/\n",
            ssid, password, pin);
@@ -224,7 +263,10 @@ void app_main(void) {
                 int64_t length = npp_hal_sdk_ble_take(packet, sizeof(packet));
                 if (length == sizeof(request) && initialized && npp_hal_sdk_usb_ready()) {
                     memcpy(request, packet, sizeof(request));
-                    (void)npp_fw_native_handle(true, true, sizeof(request), true);
+                    uint64_t result = npp_fw_native_handle(true, true, sizeof(request), true);
+                    if (result == 200) ++accepted;
+                    else if (result == 503) ++transport_errors;
+                    else ++rejected;
                 }
             }
             #endif

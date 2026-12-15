@@ -15,7 +15,7 @@ output{display:block;color:#9be0ca;min-height:1.5em}.danger{background:#632d3b}
 <nav><button data-click="1">Левая</button><button data-click="2">Правая</button><button data-click="4">Средняя</button><button data-wheel="3">↑</button><button data-wheel="-3">↓</button></nav></section>
 <section><strong>Клавиатура / презентация</strong><nav><button data-key="80">←</button><button data-key="79">→</button><button data-key="40">Enter</button><button data-key="41">Esc</button><button data-key="62">F5</button><button data-key="44">Пробел</button></nav></section>
 <section><strong>Геймпад</strong><div id="axes"></div><nav id="buttons"></nav><button id="center">Обнулить стики</button><small> Четыре оси, 16 кнопок. Состояние сбрасывается при потере связи.</small></section>
-<button class="danger" id="neutral">Отпустить всё</button>
+<section><strong>Макросы · последовательность клавиш</strong><p>HID-коды 4–115 через запятую, до 8 клавиш. Например: 62,79,79,41.</p><input id="macro" maxlength="40" value="62,79,41" aria-label="Последовательность HID"><nav><button id="runMacro">Выполнить</button><button id="cancelMacro">Отменить</button></nav></section><button class="danger" id="neutral">Отпустить всё</button>
 <script>
 const status=document.querySelector('#status'),pad=document.querySelector('#pad'),sensitivity=document.querySelector('#sensitivity');
 let busy=false, pointer=null,x=0,y=0,dx=0,dy=0,buttons=0,gameDirty=false,lastGame=0;
@@ -37,12 +37,15 @@ for(let i=0;i<16;i++){const b=document.createElement('button');b.textContent='B'
 function clearGame(){axes.forEach(a=>a.value=0);buttons=0;gameDirty=true}
 document.querySelector('#center').onclick=clearGame;
 function neutral(){clearGame();dx=dy=0;queue.length=0;queue.unshift([4])}
+const macro=document.querySelector("#macro");
+document.querySelector("#runMacro").onclick=()=>{const parts=macro.value.split(",").map(s=>s.trim());if(parts.length<1||parts.length>8||parts.some(s=>!/^\d{1,3}$/.test(s)||Number(s)<4||Number(s)>115)){status.textContent="Неверный макрос";return}if(busy||queue.length){status.textContent="Дождитесь окончания команд";return}for(const code of parts)enqueue(3,0,Number(code))};
+document.querySelector("#cancelMacro").onclick=neutral;
 document.querySelector('#neutral').onclick=neutral;document.addEventListener('visibilitychange',()=>{if(document.hidden)neutral()});
 setInterval(async()=>{if(busy)return;if(queue.length){await send(...queue.shift());return}
  const active=buttons||axes.some(a=>Number(a.value));
  if(gameDirty||(active&&Date.now()-lastGame>=120)){gameDirty=false;lastGame=Date.now();await send(2,...axes.map(a=>wire(Number(a.value))),buttons&255,buttons>>>8);return}
  const mx=clamp(dx),my=clamp(dy);if(mx||my){dx-=mx;dy-=my;await send(1,0,wire(mx),wire(my),0,0,0)}
 },35);
-async function health(){if(busy)return;try{const r=await fetch('/status',{cache:'no-store'});if(r.ok){const s=await r.json();status.textContent='Pult '+s.version+' · USB '+(s.usb?'готов':'не готов')+' · RAM '+Math.round(s.free_heap/1024)+' КиБ'}}catch{status.textContent='Связь потеряна'}}
+async function health(){if(busy)return;try{const r=await fetch('/status',{cache:'no-store'});if(r.ok){const s=await r.json();status.textContent='Pult '+s.version+' · USB '+(s.usb?'готов':'не готов')+' · RAM '+Math.round(s.free_heap/1024)+' КиБ · PSRAM '+Math.round(s.psram_total/1024)+' КиБ'+(s.temperature_milli_c===null?'':' · '+(s.temperature_milli_c/1000).toFixed(1)+' °C')}}catch{status.textContent='Связь потеряна'}}
 setInterval(health,2500);health();
 </script></html>

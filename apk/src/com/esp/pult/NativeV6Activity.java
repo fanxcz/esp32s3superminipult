@@ -91,6 +91,9 @@ public final class NativeV6Activity extends Activity {
         button(keys,"→",()->offer(NativeV6Packet.key(0,79)));
         button(keys,"F5",()->offer(NativeV6Packet.key(0,62)));
         button(keys,"Esc",()->offer(NativeV6Packet.key(0,41)));
+        label(root,tr("Макросы · HID-коды","Macros · HID codes"));
+        EditText macro=new EditText(this);macro.setSingleLine(true);macro.setHint("62,79,41");macro.setText("62,79,41");root.addView(macro);
+        button(row(root),tr("Выполнить макрос","Run macro"),()->runMacro(macro.getText().toString()));
         label(root,tr("Геймпад · два стика","Gamepad · two sticks"));
         LinearLayout sticks=row(root);
         sticks.addView(new Stick(this,(x,y)->{axes[0]=x;axes[1]=y;gameDirty=true;}),new LinearLayout.LayoutParams(0,dp(142),1));
@@ -115,6 +118,15 @@ public final class NativeV6Activity extends Activity {
     private void offer(byte[] packet){if(ready&&active&&queue.size()<8)queue.addLast(packet);}
     private void clear(){queue.clear();dx=dy=wheel=buttons=0;java.util.Arrays.fill(axes,0);gameDirty=false;}
     private void release(){clear();if(ready)queue.addFirst(NativeV6Packet.neutral());}
+    private void runMacro(String text){
+        if(!active||!ready||busy||!queue.isEmpty())return;
+        String[] parts=text.split(",",-1);
+        if(parts.length<1||parts.length>8){status.setText("Invalid macro");return;}
+        ArrayDeque<byte[]> packets=new ArrayDeque<>();
+        try{for(String part:parts){String code=part.trim();if(!code.matches("[0-9]{1,3}"))throw new IllegalArgumentException();packets.add(NativeV6Packet.key(0,Integer.parseInt(code)));}}
+        catch(IllegalArgumentException error){status.setText("Invalid HID macro (4–115)");return;}
+        queue.addAll(packets);
+    }
     private void connect(){
         if(busy)return;
         String value=secret.getText().toString().trim();
@@ -178,7 +190,7 @@ public final class NativeV6Activity extends Activity {
                     JSONObject json=new JSONObject(reply);
                     if(json.getInt("protocol")!=6)throw new IOException("Wrong protocol");
                     ok=json.optBoolean("usb");
-                    message="Pult "+json.getString("version")+" · USB "+(ok?"OK":"not ready")+" · RAM "+json.optLong("free_heap")/1024+" KiB";
+                    message="Pult "+json.getString("version")+" · USB "+(ok?"OK":"not ready")+" · RAM "+json.optLong("free_heap")/1024+" KiB · PSRAM "+json.optLong("psram_total")/1024+" KiB"+(json.isNull("temperature_milli_c")?"":" · "+json.optInt("temperature_milli_c")/1000.0+" °C");
                 }else{ok=true;message="USB HID · OK";}
             }catch(Exception e){message=e.getMessage()==null?"Disconnected":e.getMessage();}
             final String result=message;final boolean connected=ok;

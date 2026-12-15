@@ -46,6 +46,10 @@ class Remote(tk.Tk):
         ttk.Scale(panel, from_=.5, to=3, variable=self.gain).pack(fill="x")
         self.row(panel, [("Left", click(1)), ("Right", click(2)), ("Middle", click(4)), ("Scroll up", mouse(0,0,0,3)), ("Scroll down", mouse(0,0,0,-3))])
         self.row(panel, [("Previous", key(0,80)), ("Next", key(0,79)), ("F5", key(0,62)), ("Esc", key(0,41)), ("Space", key(0,44))])
+        macro=ttk.Frame(panel);macro.pack(fill="x",pady=4)
+        self.macro=tk.StringVar(value="62,79,41")
+        ttk.Entry(macro,textvariable=self.macro).pack(side="left",fill="x",expand=True)
+        ttk.Button(macro,text="Run HID macro",command=self.run_macro).pack(side="left")
         ttk.Label(panel, text="Gamepad · four axes / 16 buttons", font=("TkDefaultFont", 13, "bold")).pack(anchor="w", pady=7)
         for label, variable in zip(("X", "Y", "RX", "RY"), self.axes):
             r=ttk.Frame(panel);r.pack(fill="x")
@@ -77,6 +81,15 @@ class Remote(tk.Tk):
         try: client=NativeClient(self.secret.get().strip())
         except ValueError as e:self.status.set(str(e));return
         self.secret.set("");self.epoch+=1;self.client=client;self.ready=False;self.clear();self.dispatch(None)
+
+    def run_macro(self):
+        if not self.ready or self.busy or self.pending:return
+        try:
+            parts=[p.strip() for p in self.macro.get().split(",")]
+            if not 1<=len(parts)<=8 or any(not p.isascii() or not p.isdigit() or len(p)>3 for p in parts):raise ValueError("Invalid macro")
+            packets=[key(0,int(p)) for p in parts]
+        except ValueError as error:self.status.set(str(error));return
+        self.pending.extend(packets)
 
     def clear(self):
         self.pending.clear();self.dx=self.dy=self.buttons=0
@@ -119,7 +132,8 @@ class Remote(tk.Tk):
                 if packet is None:
                     info=client.status()
                     ready=bool(info.get("usb"))
-                    msg=f"Pult {info.get('version')} · USB {'OK' if ready else 'not ready'} · RAM {int(info.get('free_heap',0))//1024} KiB"
+                    msg=f"Pult {info.get('version')} · USB {'OK' if ready else 'not ready'} · RAM {int(info.get('free_heap',0))//1024} KiB · PSRAM {int(info.get('psram_total',0))//1024} KiB"
+                    if info.get("temperature_milli_c") is not None:msg+=f" · {int(info['temperature_milli_c'])/1000:.1f} °C"
                 else:
                     client.send(packet);ready=True;msg="USB HID · OK"
                 self.results.put((epoch,ready,msg))

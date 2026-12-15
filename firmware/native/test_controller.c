@@ -4,6 +4,7 @@
 #include <string.h>
 uint64_t npp_fw_native_handle(bool, bool, uint64_t, bool);
 bool npp_fw_native_release_due(uint64_t);
+uint64_t npp_fw_native_capabilities(bool,bool,bool,bool);
 static uint8_t frame[8];
 static uint64_t report, payload, calls;
 static bool pulse, ok = true;
@@ -35,4 +36,6 @@ int main(void) {
     assert(calls==before);
     ok=false; assert(run(move)==503);
     assert(!npp_fw_native_release_due(699) && npp_fw_native_release_due(700));
+    assert(npp_fw_native_capabilities(false,false,false,false)==16);
+    assert(npp_fw_native_capabilities(true,true,true,true)==127);
 }

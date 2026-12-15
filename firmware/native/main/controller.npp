@@ -90,3 +90,21 @@ fn native_handle(authenticated: bool, trusted_origin: bool, length: u64, ready: 
     }
     return 200
 }
+
+// Advertise only the features compiled and available on this boot.
+fn native_capabilities(usb: bool, ble: bool, psram: bool, temperature: bool) -> u64 {
+    let mut flags: u64 = 16
+    if usb {
+        flags = flags | 7
+    }
+    if ble {
+        flags = flags | 8
+    }
+    if psram {
+        flags = flags | 32
+    }
+    if temperature {
+        flags = flags | 64
+    }
+    return flags
+}
