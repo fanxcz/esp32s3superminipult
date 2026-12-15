@@ -7,7 +7,7 @@ import zipfile
 from native_candidate import validate
 
 SOURCE = "1" * 40
-EXPECTED = {"version":"6.0.0-dev","protocol":6,"compiler_commit":"2"*40,"sdk_commit":"3"*40}
+EXPECTED = {"version":"6.0.0-dev.1","protocol":6,"compiler_commit":"2"*40,"sdk_commit":"3"*40}
 
 
 class CandidateAudit(unittest.TestCase):

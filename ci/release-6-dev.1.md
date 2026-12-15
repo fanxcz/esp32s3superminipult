@@ -14,7 +14,7 @@
 
 ## Assets
 
-Five firmware ZIPs (USB, BLE, storage, OTA, MSC), SHA256SUMS.txt, candidate.json, and the development desktop client source bundle. Android APK is not attached by this firmware release workflow; its independent Android build produces an unsigned development APK. A signed APK and desktop installers are not included.
+Five firmware ZIPs (USB, BLE, storage, OTA, MSC), SHA256SUMS.txt, candidate.json, and the development desktop client source bundle. The exact-main Android build contributes an unsigned 6.0.0-dev.1 APK. It is not installable without signing; the legacy embedded recovery image is not the native firmware. A signed APK and desktop installers are not included.
 
 ## Important installation warnings
 
@@ -22,4 +22,4 @@ These images use different partition tables from legacy Pult. Do not flash them 
 
 ## Validation scope
 
-Publication requires all five native firmware matrix builds, host tests, and exact-source artifact audit to succeed. It does not certify the full N++ compiler or Android build matrix, USB hardware, radio, rollback, or peripheral behavior. Remaining gates for stable v6.0.0 are tracked in ci/pult6-audit.md. No stable tag or main-branch merge is implied.
+Publication requires main, all five native firmware matrix builds, host tests, exact-source artifact audit, Android/desktop/legacy checks, and the published N++ prerelease containing the pinned SDK. This still does not certify physical USB hardware, radio, rollback, or peripheral behavior. Remaining gates for stable v6.0.0 are tracked in ci/pult6-audit.md. No stable tag is implied.

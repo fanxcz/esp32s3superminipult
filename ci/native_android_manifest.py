@@ -8,7 +8,7 @@ A = "{" + NS + "}"
 ET.register_namespace("android", NS)
 root = ET.parse("apk/AndroidManifest.xml")
 root.getroot().set(A + "versionCode", "60")
-root.getroot().set(A + "versionName", "6.0.0-dev")
+root.getroot().set(A + "versionName", "6.0.0-dev.1")
 app = root.getroot().find("application")
 old = next(a for a in app.findall("activity") if a.get(A+"name")==".MainActivity")
 new = next(a for a in app.findall("activity") if a.get(A+"name")==".NativeV6Activity")

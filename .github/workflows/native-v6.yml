@@ -1,9 +1,9 @@
 name: Pult 6 native USB candidate
 on:
   push:
-    paths: ['firmware/native/**', 'ci/native_candidate.py', 'ci/pult6-audit.md', 'apk/src/com/esp/pult/NativeV6*.java', 'tests/NativeV6Packets.java', 'companion/pult_native*.py', 'tests/test_native_v6.py', 'companion/screen_share.py', 'tests/test_screen_share.py', '.github/workflows/native-v6.yml']
+    paths: ['firmware/native/**', 'ci/native_candidate.py', 'ci/main_release_gate.py', 'ci/android.sh', 'ci/native_android_manifest.py', 'ci/release-6-dev.1.md', 'ci/pult6-audit.md', 'apk/src/com/esp/pult/NativeV6*.java', 'tests/NativeV6Packets.java', 'companion/pult_native*.py', 'tests/test_native_v6.py', 'companion/screen_share.py', 'tests/test_screen_share.py', '.github/workflows/native-v6.yml']
   pull_request:
-    paths: ['firmware/native/**', 'ci/native_candidate.py', 'ci/pult6-audit.md', 'apk/src/com/esp/pult/NativeV6*.java', 'tests/NativeV6Packets.java', 'companion/pult_native*.py', 'tests/test_native_v6.py', 'companion/screen_share.py', 'tests/test_screen_share.py', '.github/workflows/native-v6.yml']
+    paths: ['firmware/native/**', 'ci/native_candidate.py', 'ci/main_release_gate.py', 'ci/android.sh', 'ci/native_android_manifest.py', 'ci/release-6-dev.1.md', 'ci/pult6-audit.md', 'apk/src/com/esp/pult/NativeV6*.java', 'tests/NativeV6Packets.java', 'companion/pult_native*.py', 'tests/test_native_v6.py', 'companion/screen_share.py', 'tests/test_screen_share.py', '.github/workflows/native-v6.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -41,12 +41,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: fanxcz/nplusplus
-          ref: 6f2c5194fd73664943a6ce5aeabee7ac2d7d502b
+          ref: ced67a0b406fc4422685e2b6f8b3afb91ad14e8b
           path: npp-compiler
       - uses: actions/checkout@v4
         with:
           repository: fanxcz/nplusplus
-          ref: 7043b1220b491c4ec3c7c2de66fdbbbc941bbfc7
+          ref: ced67a0b406fc4422685e2b6f8b3afb91ad14e8b
           path: npp-sdk
       - run: apt-get update && apt-get install -y cmake g++ ninja-build
       - run: |
@@ -111,17 +111,22 @@ jobs:
           if-no-files-found: error
 
   publish-development:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/pult6-native' && github.repository == 'fanxcz/pultesp32s3'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && github.repository == 'fanxcz/pultesp32s3'
     needs: [release-audit]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: Pult-6.0.0-development-candidate
           path: release-files
+      - name: Verify main CI and retrieve exact Android candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ci/main_release_gate.py
       - name: Publish verified development prerelease
         env:
           GH_TOKEN: ${{ github.token }}
@@ -140,5 +145,6 @@ jobs:
           done
           (cd release-files && sha256sum --strict -c SHA256SUMS.txt)
           zip -q release-files/Pult-6.0.0-dev-desktop-source.zip companion/pult_native.py companion/pult_native_ui.py companion/screen_share.py companion/screen-requirements.txt firmware/native/README.md
-          (cd release-files && sha256sum Pult-6.0.0-dev-desktop-source.zip >> SHA256SUMS.txt && sha256sum --strict -c SHA256SUMS.txt)
+          test -s release-files/Pult-Android-6.0.0-dev-unsigned.apk
+          (cd release-files && sha256sum Pult-6.0.0-dev-desktop-source.zip Pult-Android-6.0.0-dev-unsigned.apk >> SHA256SUMS.txt && sha256sum --strict -c SHA256SUMS.txt)
           gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false --title 'Pult 6.0.0-dev.1 Native Edition' --notes-file ci/release-6-dev.1.md release-files/*
