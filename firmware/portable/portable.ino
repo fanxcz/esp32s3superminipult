@@ -33,13 +33,13 @@ static void sendSetup() {
 
 static const char PAGE[] = R"HTML(<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pult Portable</title>
+<title>Pult Portable 5.0.0</title>
 <style>
 *{box-sizing:border-box}body{max-width:38em;margin:auto;padding:20px;font:18px system-ui}
 #pad{background:#e5efea;border:1px solid #67978a;border-radius:6px;min-height:180px;padding:18px;touch-action:none}
 nav{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}button{font:inherit;padding:12px}output{display:block;min-height:2em}
 </style>
-<h1>Pult Portable</h1>
+<h1>Pult Portable 5.0.0</h1>
 <p>Keep the desktop companion open. Drag to move the pointer.</p>
 <div id="pad" aria-label="Trackpad">Trackpad</div>
 <nav>

@@ -147,7 +147,7 @@ public final class MainActivity extends Activity {
         root.setBackgroundColor(BG);
         root.setPadding(dp(13), dp(6), dp(13), dp(4));
         LinearLayout header = row();
-        TextView title = label(Lang.t("Пульт  4.1.0","Pult  4.1.0"), 23, TEXT);
+        TextView title = label(Lang.t("Пульт  5.0.0","Pult  5.0.0"), 23, TEXT);
         title.setTypeface(null, Typeface.BOLD);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         header.addView(button("?",ACCENT,()->guide(0)),new LinearLayout.LayoutParams(dp(48),dp(48)));
@@ -1104,7 +1104,7 @@ public final class MainActivity extends Activity {
                 if(pings>0)return;
                 pings=10;totalPing=0;worst=0;send(new Command("ping"),false);
             }),4);
-            add(c,button(Lang.t("Сохранить отчёт без текста команд","Save report without command text"),TEXT,()->export(Lang.t("Пульт 4.1.0 · ","Pult 4.1.0 · ")+channel+"\n"+diag+"\n"+latestStats+"\n"+live.getText()+"\n"+String.join("\n",events),false)),4);
+            add(c,button(Lang.t("Сохранить отчёт без текста команд","Save report without command text"),TEXT,()->export(Lang.t("Пульт 5.0.0 · ","Pult 5.0.0 · ")+channel+"\n"+diag+"\n"+latestStats+"\n"+live.getText()+"\n"+String.join("\n",events),false)),4);
             LinearLayout logs=section(Lang.t("События сеанса","Session events"));
             logEvents=label(String.join("\n",events),12,MUTED);
             logEvents.setTextIsSelectable(true);add(logs,logEvents,4);
@@ -1113,7 +1113,7 @@ public final class MainActivity extends Activity {
             LinearLayout c=section(Lang.t("Обновление по Wi-Fi","Wi-Fi update"));
             info=label(Lang.t("Плата ","Board ")+board+"  ·  "+host+"\n"+layoutInfo(),14,ACCENT);add(c,info,2);
             add(c,label(Lang.t("Подключитесь к Wi-Fi платы. Если PIN ещё не задан, один раз запустите Set-PIN.bat через USB. Введите PIN в разделе «Связь».","Join board Wi-Fi. Set a PIN once over USB with Set-PIN.bat, then enter it under Connection."),13,MUTED),6);
-            add(c,button(Lang.t("Встроенная прошивка 4.1.0","Bundled firmware 4.1.0"),ACCENT,()->loadImage(null)),10);
+            add(c,button(Lang.t("Встроенная прошивка 5.0.0","Bundled firmware 5.0.0"),ACCENT,()->loadImage(null)),10);
             add(c,button(Lang.t("Выбрать свой файл .bin","Choose .bin file"),TEXT,()->{
                 if(!busy&&!reading)startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),310);
             }),5);
@@ -1208,7 +1208,7 @@ public final class MainActivity extends Activity {
         reading=true;selectedImage=null;ota(Lang.t("Проверяю образ…","Checking image…"),0);
         new Thread(()->{
             try{
-                String name=Lang.t("Пульт 4.1.0 · встроенный","Pult 4.1.0 · bundled");
+                String name=Lang.t("Пульт 5.0.0 · встроенный","Pult 5.0.0 · bundled");
                 if(uri!=null){
                     name=Lang.t("Файл с телефона","Local file");
                     try(android.database.Cursor cursor=getContentResolver().query(uri,new String[]{"_display_name"},null,null,null)){
@@ -1277,7 +1277,7 @@ public final class MainActivity extends Activity {
     }
 
     private boolean checking;
-    private static final String REPO="fanxcz/esp32s3superminipult";
+    private static final String REPO="fanxcz/pultesp32s3";
     private void checkUpdate(boolean manual){
         if(checking || (!manual && (!prefs.getBoolean("autoUpdate",true) ||
             System.currentTimeMillis()-prefs.getLong("checkedAt",0)<86400000L)))return;
@@ -1294,7 +1294,10 @@ public final class MainActivity extends Activity {
                 try(java.io.InputStream in=c.getInputStream()){
                     byte[] data=new byte[4096];int n=0,r;
                     while(n<data.length && (r=in.read(data,n,data.length-n))>0)n+=r;
-                    if(n<data.length)code=new org.json.JSONObject(new String(data,0,n,"UTF-8")).getInt("versionCode");
+                    if(n<data.length){
+                        org.json.JSONObject info=new org.json.JSONObject(new String(data,0,n,"UTF-8"));
+                        code=info.optString("channel","stable").equals("stable")?info.getInt("versionCode"):installedVersion();
+                    }
                 }
             }catch(Exception ignored){}finally{if(c!=null)c.disconnect();}
             final int remote=code;
@@ -1319,7 +1322,7 @@ public final class MainActivity extends Activity {
     }
     private void guide(int step){
         String[] titles={Lang.t("Подключите плату","Plug in the board"),Lang.t("Подключите телефон","Connect your phone"),Lang.t("Проверьте управление","Test the controls")};
-        String[] hints={Lang.t("Подключите ESP32-S3 к ПК USB-кабелем передачи данных без BOOT. Для передачи файлов нужна прошивка 4.1.0.","Use a USB data cable to connect the ESP32-S3 to your PC without holding BOOT. For file transfer, install firmware 4.1.0."),
+        String[] hints={Lang.t("Подключите ESP32-S3 к ПК USB-кабелем передачи данных без BOOT. Для передачи файлов нужна прошивка 5.0.0.","Use a USB data cable to connect the ESP32-S3 to your PC without holding BOOT. For file transfer, install firmware 5.0.0."),
             Lang.t("Выберите сеть ESP32-HID-AP и останьтесь в сети без интернета. Заводской пароль 12345678. Смените его после подключения.","Join ESP32-HID-AP and stay connected without internet. The default password is 12345678. Change it after setup."),
             Lang.t("Откройте поиск и подтвердите адрес платы. Если включён PIN, введите его в разделе связи. Проведите пальцем по трекпаду.","Find the board and confirm its address. If a PIN is enabled, enter it under Connection. Swipe on the trackpad.")};
         AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle((step+1)+" / 3    "+titles[step]).setMessage(hints[step])
@@ -1416,7 +1419,7 @@ public final class MainActivity extends Activity {
         LinearLayout quick=section(Lang.t("Быстрый старт","Quick start"));
         add(quick,button(Lang.t("Найти плату","Find board"),ACCENT,this::discover),3);
         add(quick,button(Lang.t("Обучение","Walkthrough"),TEXT,()->guide(0)),4);
-        LinearLayout updates=section("Pult 4.1.0 · GitHub");
+        LinearLayout updates=section("Pult 5.0.0 · GitHub");
         add(updates,button(Lang.t("Проверить обновления","Check for updates"),ACCENT,()->checkUpdate(true)),3);
         setting(updates,Lang.t("Проверять раз в день","Check daily"),"autoUpdate",true,v->{});
         LinearLayout files=section(Lang.t("Копия настроек","Settings backup"));

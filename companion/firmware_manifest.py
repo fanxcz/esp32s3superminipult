@@ -26,7 +26,7 @@ def create_manifest(output: Path, sketch_name: str, chip: str):
         raise ValueError("Merged firmware exceeds configured flash capacity")
     with merged.open("rb") as stream:
         checksum = hashlib.sha256(stream.read()).hexdigest()
-    data = {"kind": "firmware", "chip": chip, "flash_size": capacity, "offset": 0,
+    data = {"kind": "firmware", "version": "5.0.0", "chip": chip, "flash_size": capacity, "offset": 0,
             "image": merged.name, "sha256": checksum}
     path = output / "firmware.json"
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")

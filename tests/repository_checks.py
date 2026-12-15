@@ -11,6 +11,21 @@ class RepositoryChecks(unittest.TestCase):
             content = (ROOT / name).read_text(encoding="utf-8")
             self.assertNotIn("fanxcz/esp32s3superminipult", content, name)
 
+    def test_candidate_versions_agree(self):
+        import json
+        import xml.etree.ElementTree as ET
+        info = json.loads((ROOT / "updates.json").read_text(encoding="utf-8"))
+        manifest = ET.parse(ROOT / "apk/AndroidManifest.xml").getroot()
+        ns = "{http://schemas.android.com/apk/res/android}"
+        self.assertEqual(info["versionName"], info["firmware"])
+        self.assertEqual(info["versionName"], manifest.attrib[ns + "versionName"])
+        self.assertEqual(str(info["versionCode"]), manifest.attrib[ns + "versionCode"])
+        source = (ROOT / "firmware/esp32_hid/esp32_hid.ino").read_text(encoding="utf-8")
+        self.assertIn("FW=" + info["firmware"], source)
+        self.assertIn('USB.productName("Pult ESP32 ' + info["firmware"] + '")', source)
+        app = (ROOT / "apk/src/com/esp/pult/MainActivity.java").read_text(encoding="utf-8")
+        self.assertNotIn("fanxcz/esp32s3superminipult", app)
+
     def test_wifi_restart_does_not_reinitialize_network_stack(self):
         source = (ROOT / "espidf/src/net.c").read_text(encoding="utf-8")
         restart = source.split("void net_apply_saved(void)\n{", 1)[1].split("\n}", 1)[0]

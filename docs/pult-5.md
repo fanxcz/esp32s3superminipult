@@ -22,6 +22,10 @@ Full independent N++ device drivers, BLE/USB HID and filesystem stacks are not i
 CI-built, checksum-verified binaries can be shared as prerelease candidates.
 Promotion to a stable release also requires physical-board checks.
 
+## Windows: ESP32-S3 SuperMini (4 MiB)
+
+Run `build_all.bat all` from the repository root. This builds the current Arduino FULL-compatible app and Android 5.0.0 APK. Use `Flash-ESP32.bat`, enter ROM download mode (hold BOOT, tap RESET, release BOOT), choose the actual COM port and existing FULL/STORAGE layout. The script backs up and verifies flash before writing. Changing layout deletes the internal drive. Disconnect and reconnect without BOOT after flashing. Do not use the historical `firmware/prebuilt` images as 5.0.0.
+
 ## Desktop tools
 
 Use Python 3.11+ on Windows, Linux or macOS and run `python companion/setup.py`

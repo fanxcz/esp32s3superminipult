@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 src=apk/src/com/esp/pult
-bins=firmware/prebuilt
+bins="${PULT_TEST_FIRMWARE:-firmware/prebuilt}"
 python3 tests/check.py
 python3 tests/ble.py
 javac -d "$tmp" "$src/PointerMotion.java" tests/PointerMotionTest.java

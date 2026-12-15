@@ -74,6 +74,10 @@ See [Pult N++](firmware/npp/README.md) for a separate experimental build generat
 
 Full ESP32-S3 builds can also select the N++ policy engine via `python3 companion/build_full.py --engine npp --npp /path/to/npp`. The native drivers and application subsystems remain C++ while gamepad validation and input safety policies are compiled from `firmware/npp/full.npp`.
 
+## Pult 5.0.0 candidate source
+
+The 5.0.0 source and Android version are synchronized; the historical signed 4.1.0 APK and recovery images remain separate. Build the new APK from the current firmware, not from `firmware/prebuilt`. On Windows run `build_all.bat all`, then `Flash-ESP32.bat` after making a backup and identifying the layout. The APK in CI is unsigned; local development signing is not compatible with an existing release signed by a different key. Stable release promotion requires physical checks and original-key signing.
+
 ## Pult 5 development builds
 
 See the [development guide](docs/pult-5.md) for both firmware engines, the cross-platform flash manager, desktop tools and physical-board release gates.

@@ -103,7 +103,8 @@ function Build-Apk {
     $env:JAVA_HOME = Find-Jdk
     $sdk = Find-Sdk
     Install-SdkPackages $sdk -NeedAdb:($Mode -eq 'auto' -or $Mode -eq 'install')
-    $assets = if ($Mode -eq 'all') { Join-Path $dist 'firmware' } else { Join-Path $root 'firmware\prebuilt' }
+    $assets = Join-Path $dist 'firmware'
+    if (-not (Test-Path -LiteralPath (Join-Path $assets 'esp32_hid.ino.bin'))) { throw 'Build the current firmware before the APK.' }
     $apkRoot = Join-Path $root 'apk'
     $bt = Join-Path $sdk 'build-tools\34.0.0'
     $androidJar = Join-Path $sdk 'platforms\android-34\android.jar'
@@ -116,7 +117,7 @@ function Build-Apk {
     $base = Join-Path $stage 'base.apk'
     $aligned = Join-Path $stage 'aligned.apk'
     $signed = Join-Path $stage 'signed.apk'
-    $output = Join-Path $dist 'Pult-Android-4.1.0.apk'
+    $output = Join-Path $dist 'Pult-Android-5.0.0.apk'
     $keystore = Join-Path $root 'signing\debug.jks'
     if (-not (Test-Path -LiteralPath $keystore)) {
         $signing = Join-Path $tools 'development-signing'
@@ -234,7 +235,7 @@ function Flash-Firmware {
     $files = @('esp32_hid.ino.bootloader.bin', 'esp32_hid.ino.partitions.bin', 'boot_app0.bin', 'esp32_hid.ino.bin')
     $images = Join-Path $dist 'firmware'
     $missing = @($files | Where-Object { -not (Test-Path -LiteralPath (Join-Path $images $_)) })
-    if ($missing.Count -ne 0) { $images = Join-Path $root 'firmware\prebuilt' }
+    if ($missing.Count -ne 0) { throw 'Current firmware missing. Run build_all.bat firmware first. Legacy images will not be flashed.' }
     foreach ($image in $files) {
         if (-not (Test-Path -LiteralPath (Join-Path $images $image))) {
             throw 'Firmware image is missing. Run build_all.bat firmware first.'
@@ -335,7 +336,7 @@ function Flash-Firmware {
 
 try {
     New-Item -ItemType Directory -Force $dist, $tools | Out-Null
-    if ($Mode -in @('firmware', 'all')) { Build-Firmware }
+    if ($Mode -in @('firmware', 'all', 'auto', 'apk', 'install')) { Build-Firmware }
     if ($Mode -in @('auto', 'apk', 'install', 'all')) { Build-Apk }
     if ($Mode -eq 'flash') { Flash-Firmware }
     exit 0

@@ -19,35 +19,26 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y mtools
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0"
+      - uses: arduino/setup-arduino-cli@v2
+      - run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@4.0.0
+          arduino-cli lib install WebSockets@2.7.2
+          python3 companion/build_full.py --engine arduino
       - run: python3 -m unittest discover -s tests -p repository_checks.py
       - run: bash tests/run.sh
+        env:
+          PULT_TEST_FIRMWARE: dist/full/arduino
       - run: bash ci/android.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: unsigned-android
-          path: dist/unsigned.apk
+          name: Pult-Android-5.0.0-unsigned
+          path: dist/Pult-Android-5.0.0-unsigned.apk
   input:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - shell: powershell
         run: .\Input-4.0.ps1 -CheckOnly
-  release:
-    if: github.event_name == 'workflow_dispatch' && github.repository == 'fanxcz/pultesp32s3'
-    needs: [build, input]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          sha256sum -c SHA256SUMS
-          python3 ci/site.py
-          zip -q dist/Pult-Input-4.0.zip Input-4.0.bat Input-4.0.ps1
-          python3 installer/pack_ble.py
-          files=(dist/Pult-Update-BLE-4.1.0.zip artifacts/Pult-Android-4.1.0.apk site/Pult-Deck-4.0.html site/panels.html dist/Pult-Web-4.1.0.zip dist/Pult-Input-4.0.zip)
-          sha256sum "${files[@]}" | sed 's@  .*/@  @' > dist/Pult-4.1.0-SHA256SUMS.txt
-          if gh release view v4.1.0 >/dev/null 2>&1; then exit 0; fi
-          gh release create v4.1.0 --target "$GITHUB_SHA" --title "Pult 4.1.0 · File transfer and panels" --notes-file ci/release.md "${files[@]}" dist/Pult-4.1.0-SHA256SUMS.txt
