@@ -28,7 +28,7 @@ static uint64_t serial_line(const char *text) {
 }
 int main(void) {
     assert(serial_line("HELLO") == 1);
-    assert(serial_line("PING\\r") == 2);
+    assert(serial_line("PING\r") == 2);
     assert(serial_line("PING") == 2);
     assert(serial_line("PINGX") == 0);
     assert(serial_line("HELLOX") == 0);
