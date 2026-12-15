@@ -1,11 +1,12 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src ws://192.168.4.1:8765">
-<title>Pult Deck 4.0</title>
+<title>Pult Deck 4.0 — Legacy</title>
 <style>
 *{box-sizing:border-box}body{max-width:740px;margin:auto;background:#18211e;color:#f4f3ea;padding:18px;font:16px/1.45 system-ui}header,form,nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{justify-content:space-between}b{letter-spacing:2px}p{color:#c0cdc6}button,input,select{font:inherit;font-weight:600;background:#2c3934;border:1px solid #48564e;color:inherit;padding:12px;border-radius:6px;min-height:48px;min-width:0}button,select{cursor:pointer;touch-action:manipulation}button:active{transform:translateY(2px)}input{width:128px}select{flex:1;background:#f9c565;color:#17221e}output{display:block;color:#ffda90;min-height:48px;padding:12px 0;overflow-wrap:anywhere}main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}main button{height:104px;font-size:18px;overflow-wrap:anywhere}small{display:block;color:#acc4b7;font:13px monospace;margin-top:8px}#stop{color:#ffb392}a{color:#ffd787}section{border-top:1px solid #526158;margin-top:22px;padding-top:14px}#copy{width:auto;min-height:0}label{cursor:pointer}form[hidden]{display:none}
 </style>
-<header><b>PULT / DECK 4.0</b><button id="lang"></button></header>
+<header><b>PULT / DECK 4.0 (LEGACY)</b><button id="lang"></button></header>
+<p>Legacy WebSocket protocol / Старый протокол WebSocket. Not compatible with Native 6 / Не совместим с Native 6.</p>
 <p id="info"></p>
 <form id="link" autocomplete="off"><input id="pin" type="password" inputmode="numeric" placeholder="PIN" aria-label="PIN" pattern="[0-9]{8}" maxlength="8"><button id="join"></button><button type="button" id="stop">Reset HID</button></form>
 <output id="result" aria-live="polite"></output>
