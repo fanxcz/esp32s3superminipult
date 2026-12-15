@@ -87,3 +87,42 @@ fn game_report_allowed(x: u64, y: u64, rx: u64, ry: u64, buttons: u64) -> bool {
 fn keyboard_chord_allowed(count: u64) -> bool {
     return count >= 1 && count <= 10
 }
+
+// Decimal token parser: return a sentinel on invalid digit or signed i32 overflow.
+fn decimal_digit(magnitude: u64, byte: u64, negative: bool) -> u64 {
+    if byte < 48 || byte > 57 || magnitude > 2147483648 {
+        return 4294967296
+    }
+    let mut limit: u64 = 2147483647
+    if negative {
+        limit = 2147483648
+    }
+    let next: u64 = magnitude * 10 + byte - 48
+    if next > limit {
+        return 4294967296
+    }
+    return next
+}
+
+// The HAL supplies ASCII uppercase bytes packed in network byte order.
+fn mouse_button(word: u64) -> u64 {
+    if word == 0 {
+        return 1
+    }
+    if word == 76 || word == 1279608404 {
+        return 1
+    }
+    if word == 82 || word == 353416726612 {
+        return 2
+    }
+    if word == 77 || word == 84977073278021 {
+        return 4
+    }
+    if word == 66 || word == 1111573323 {
+        return 8
+    }
+    if word == 70 || word == 19790463439557188 {
+        return 16
+    }
+    return 0
+}

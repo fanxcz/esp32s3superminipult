@@ -3,8 +3,33 @@
 #include <initializer_list>
 #include "PultPolicy.h"
 #include "HidPointer.h"
+#include "MouseCommands.h"
 
 int main() {
+    for (const char *s : {"0", "-0", "+0", "  0 ", "00000000000000000000000000000"}) {
+        const char *p = s;
+        int value = 99;
+        assert(MouseCommands::integer(p, value) && value == 0 && !*p);
+    }
+    const char *p = " -2147483648 +2147483647 42";
+    int value = 0;
+    assert(MouseCommands::integer(p, value) && value == INT_MIN);
+    assert(MouseCommands::integer(p, value) && value == INT_MAX);
+    assert(MouseCommands::integer(p, value) && value == 42 && !*p);
+    for (const char *s : {"", " ", "+", "-", "2147483648", "-2147483649", "999999999999999999999", "12x", "0x12", "--1"}) {
+        const char *cursor = s;
+        value = 17;
+        assert(!MouseCommands::integer(cursor, value) && cursor == s && value == 17);
+    }
+    assert(MouseCommands::button(nullptr) == 1);
+    assert(MouseCommands::button("") == 1);
+    assert(MouseCommands::button("LeFt") == 1);
+    assert(MouseCommands::button("r") == 2);
+    assert(MouseCommands::button("MIDDLE") == 4);
+    assert(MouseCommands::button("back") == 8);
+    assert(MouseCommands::button("forward") == 16);
+    for (const char *s : {"LEFT ", "X", "FORWARDS", "1", "L R"})
+        assert(MouseCommands::button(s) == 0);
     for (int count = -1; count <= 11; ++count)
         assert(PultPolicy::keyboardChordAllowed(count) == (count >= 1 && count <= 10));
     assert(!PultPolicy::keyboardChordAllowed(INT_MAX));

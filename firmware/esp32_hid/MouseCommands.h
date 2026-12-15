@@ -14,6 +14,23 @@ inline bool integer(const char *&input, int &value) {
   if (!input) return false;
   const char *start = input;
   while (isspace(static_cast<unsigned char>(*start))) ++start;
+#if PULT_NPP_FIRMWARE
+  static_assert(INT_MAX == 2147483647, "N++ parser uses signed 32-bit integers");
+  const bool negative = *start == '-';
+  if (*start == '+' || negative) ++start;
+  const char *end = start;
+  uint64_t magnitude = 0;
+  while (*end && !isspace(static_cast<unsigned char>(*end))) {
+    magnitude = npp_fw_decimal_digit(magnitude, static_cast<unsigned char>(*end), negative);
+    if (magnitude > 2147483648ULL) return false;
+    ++end;
+  }
+  if (end == start) return false;
+  while (isspace(static_cast<unsigned char>(*end))) ++end;
+  input = end;
+  value = static_cast<int>(negative ? -int64_t(magnitude) : int64_t(magnitude));
+  return true;
+#else
   char *end;
   errno = 0;
   const long parsed = strtol(start, &end, 10);
@@ -23,6 +40,7 @@ inline bool integer(const char *&input, int &value) {
   input = end;
   value = static_cast<int>(parsed);
   return true;
+#endif
 }
 
 inline int clamp(int value, int lower, int upper) {
@@ -30,12 +48,25 @@ inline int clamp(int value, int lower, int upper) {
 }
 
 inline uint8_t button(const char *name) {
+#if PULT_NPP_FIRMWARE
+  uint64_t word = 0;
+  unsigned length = 0;
+  if (name) for (; *name; ++name) {
+    if (++length > 7) return 0;
+    unsigned char c = static_cast<unsigned char>(*name);
+    if (c >= 'a' && c <= 'z') c -= 'a' - 'A';
+    if (c < 'A' || c > 'Z') return 0;
+    word = (word << 8) | c;
+  }
+  return static_cast<uint8_t>(npp_fw_mouse_button(word));
+#else
   if (!name || !*name || !strcasecmp(name, "L") || !strcasecmp(name, "LEFT")) return 1;
   if (!strcasecmp(name, "R") || !strcasecmp(name, "RIGHT")) return 2;
   if (!strcasecmp(name, "M") || !strcasecmp(name, "MIDDLE")) return 4;
   if (!strcasecmp(name, "B") || !strcasecmp(name, "BACK")) return 8;
   if (!strcasecmp(name, "F") || !strcasecmp(name, "FORWARD")) return 16;
   return 0;
+#endif
 }
 
 template<class Mouse, class Delay>

@@ -3,6 +3,8 @@
 #include "FirmwareMode.h"
 
 #if PULT_NPP_FIRMWARE
+extern "C" uint64_t npp_fw_decimal_digit(uint64_t, uint64_t, bool);
+extern "C" uint64_t npp_fw_mouse_button(uint64_t);
 extern "C" bool npp_fw_keyboard_chord_allowed(uint64_t);
 extern "C" bool npp_fw_game_report_allowed(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
 extern "C" bool npp_fw_game_axis_allowed(uint64_t magnitude);
