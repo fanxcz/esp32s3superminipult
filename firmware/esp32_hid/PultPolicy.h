@@ -3,6 +3,7 @@
 #include "FirmwareMode.h"
 
 #if PULT_NPP_FIRMWARE
+extern "C" bool npp_fw_game_report_allowed(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
 extern "C" bool npp_fw_game_axis_allowed(uint64_t magnitude);
 extern "C" bool npp_fw_game_buttons_allowed(uint64_t buttons);
 extern "C" bool npp_fw_release_due(uint64_t, bool);
@@ -33,6 +34,16 @@ inline bool gameButtonsAllowed(int value) {
     return npp_fw_game_buttons_allowed(uint64_t(value));
 #else
     return value <= 65535;
+#endif
+}
+
+inline bool gameReportAllowed(int x, int y, int rx, int ry, int buttons) {
+    if (buttons < 0) return false;
+#if PULT_NPP_FIRMWARE
+    auto magnitude = [](int v) -> uint64_t { return v < 0 ? uint64_t(-int64_t(v)) : uint64_t(v); };
+    return npp_fw_game_report_allowed(magnitude(x), magnitude(y), magnitude(rx), magnitude(ry), uint64_t(buttons));
+#else
+    return gameAxisAllowed(x) && gameAxisAllowed(y) && gameAxisAllowed(rx) && gameAxisAllowed(ry) && gameButtonsAllowed(buttons);
 #endif
 }
 
