@@ -47,7 +47,43 @@ inline int clamp(int value, int lower, int upper) {
   return value < lower ? lower : value > upper ? upper : value;
 }
 
+enum Command { Unknown, Move, Smooth, Drag, Scroll, Click, DoubleClick, Down, Up };
+
+inline Command command(const char *name) {
+  if (!name) return Unknown;
+#if PULT_NPP_FIRMWARE
+  uint64_t first = 0, tail = 0, length = 0;
+  for (; *name; ++name, ++length) {
+    if (length >= 11) return Unknown;
+    if (length < 8) first = first * 256 + static_cast<unsigned char>(*name);
+    else tail = tail * 256 + static_cast<unsigned char>(*name);
+  }
+  return static_cast<Command>(npp_fw_mouse_command(length, first, tail));
+#else
+  if (!strcmp(name, "MOVE")) return Move;
+  if (!strcmp(name, "MOVE_SMOOTH")) return Smooth;
+  if (!strcmp(name, "DRAG")) return Drag;
+  if (!strcmp(name, "SCROLL")) return Scroll;
+  if (!strcmp(name, "CLICK")) return Click;
+  if (!strcmp(name, "DCLICK")) return DoubleClick;
+  if (!strcmp(name, "DOWN")) return Down;
+  if (!strcmp(name, "UP")) return Up;
+  return Unknown;
+#endif
+}
+
 inline uint8_t button(const char *name) {
+#if PULT_NPP_FIRMWARE
+  uint64_t word = 0;
+  unsigned length = 0;
+  if (name) for (; *name; ++name) {
+    if (++length > 7) return 0;
+    unsigned char c = static_cast<unsigned char>(*name);
+    if (c >= 'A' && c <= 'Z') c = static_cast<unsigned char>(c + ('a' - 'A'));
+    word = word * 256 + c;
+  }
+  return static_cast<uint8_t>(npp_fw_mouse_button(word));
+#else
 #if PULT_NPP_FIRMWARE
   uint64_t word = 0;
   unsigned length = 0;
@@ -67,14 +103,16 @@ inline uint8_t button(const char *name) {
   if (!strcasecmp(name, "F") || !strcasecmp(name, "FORWARD")) return 16;
   return 0;
 #endif
+#endif
 }
 
 template<class Mouse, class Delay>
 const char *run(Mouse &mouse, Delay wait, const char *name, const char *args) {
   bool ok;
-  const bool drag = !strcmp(name, "DRAG");
-  const bool smooth = !strcmp(name, "MOVE_SMOOTH");
-  if (drag || smooth || !strcmp(name, "MOVE")) {
+  const Command kind = command(name);
+  const bool drag = kind == Drag;
+  const bool smooth = kind == Smooth;
+  if (drag || smooth || kind == Move) {
     int x, y, requestedSteps = 1;
     if (!integer(args, x) || !integer(args, y)) return "usage: move <dx> <dy>";
     if (smooth && !integer(args, requestedSteps)) return "usage: move_smooth <dx> <dy> <steps>";
@@ -102,19 +140,18 @@ const char *run(Mouse &mouse, Delay wait, const char *name, const char *args) {
       const bool released = mouse.release(mask);
       ok = released && ok;
     }
-  } else if (!strcmp(name, "SCROLL")) {
+  } else if (kind == Scroll) {
     int amount;
     if (!integer(args, amount) || *args) return "usage: scroll <steps>";
     ok = mouse.move(0, 0, PultPolicy::pointerDelta(amount, true));
-  } else if (!strcmp(name, "CLICK") || !strcmp(name, "DCLICK")
-             || !strcmp(name, "DOWN") || !strcmp(name, "UP")) {
+  } else if (kind == Click || kind == DoubleClick || kind == Down || kind == Up) {
     const uint8_t mask = button(args);
     if (!mask) return "err: mouse button must be l, m, r, b or f";
-    if (!strcmp(name, "DOWN")) ok = mouse.press(mask);
-    else if (!strcmp(name, "UP")) ok = mouse.release(mask);
+    if (kind == Down) ok = mouse.press(mask);
+    else if (kind == Up) ok = mouse.release(mask);
     else {
       ok = mouse.click(mask);
-      if (ok && !strcmp(name, "DCLICK")) {
+      if (ok && kind == DoubleClick) {
         wait(65);
         ok = mouse.click(mask);
       }

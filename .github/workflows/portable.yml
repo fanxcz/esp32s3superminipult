@@ -112,7 +112,7 @@ jobs:
       - run: |
           chmod +x npp-bin/npp
           mkdir -p /tmp/full-policy
-          cp firmware/esp32_hid/{PultPolicy,HidPointer}.h /tmp/full-policy/
+          cp firmware/esp32_hid/{PultPolicy,HidPointer,MouseCommands}.h /tmp/full-policy/
           printf '#pragma once\n#define PULT_NPP_FIRMWARE 1\n' > /tmp/full-policy/FirmwareMode.h
           npp-bin/npp emit-embedded-c firmware/npp/full.npp > /tmp/full-policy/policy.c
           cc -std=c11 -Wall -Wextra -Werror -c /tmp/full-policy/policy.c -o /tmp/full-policy/policy.o

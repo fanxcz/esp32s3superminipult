@@ -4,8 +4,21 @@
 #include "PultPolicy.h"
 #include "HidPointer.h"
 #include "MouseCommands.h"
+#include "MouseCommands.h"
 
 int main() {
+    using namespace MouseCommands;
+    const char* names[] = { "MOVE", "MOVE_SMOOTH", "DRAG", "SCROLL", "CLICK", "DCLICK", "DOWN", "UP" };
+    for (unsigned j = 0; j < 8; ++j) assert(command(names[j]) == static_cast<Command>(j + 1));
+    for (const char* bad : {"", "move", "MOVE_", "MOVE_SMOOTHX", "MOVE_SMOOT", "OTHER"}) assert(command(bad) == Unknown);
+    assert(command(nullptr) == Unknown);
+    assert(button(nullptr) == 1 && button("") == 1);
+    assert(button("L") == 1 && button("Left") == 1);
+    assert(button("R") == 2 && button("RIGHT") == 2);
+    assert(button("M") == 4 && button("MiDdLe") == 4);
+    assert(button("B") == 8 && button("back") == 8);
+    assert(button("F") == 16 && button("FORWARD") == 16);
+    for (const char* bad : {"x", "left ", "middleX", "forwardX"}) assert(button(bad) == 0);
     for (const char *s : {"0", "-0", "+0", "  0 ", "00000000000000000000000000000"}) {
         const char *p = s;
         int value = 99;
