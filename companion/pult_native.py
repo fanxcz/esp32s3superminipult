@@ -2,6 +2,8 @@
 import argparse
 import base64
 import getpass
+import hashlib
+from pathlib import Path
 import http.client
 import json
 import re
@@ -75,6 +77,40 @@ class NativeClient:
         finally:
             connection.close()
 
+    def ota_command(self, command, image=None, digest=None):
+        if command not in ("stage", "activate", "abort", "confirm"):
+            raise ValueError("invalid OTA command")
+        if command == "stage":
+            if not isinstance(image, bytes) or len(image) < 24 or len(image) > 0x1e0000:
+                raise ValueError("invalid OTA image size")
+            if image[0] != 0xe9 or int.from_bytes(image[12:14], "little") != 9:
+                raise ValueError("expected ESP32-S3 application image")
+            if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+                raise ValueError("expected independently verified SHA256")
+            if hashlib.sha256(image).hexdigest() != digest:
+                raise ValueError("image digest mismatch")
+            status = self.status()
+            if status.get("ota_pending_verify") or len(image) > status.get("ota_capacity", 0):
+                raise ValueError("OTA not ready or image too large")
+        else:
+            if image is not None or digest is not None:
+                raise ValueError("unexpected OTA image")
+            image = b""
+        connection = self._factory(HOST, 80, timeout=30)
+        headers = {"Authorization": self._auth, "X-Pult-Client": "native-v6",
+                   "Connection": "close", "Content-Type": "application/octet-stream"}
+        if command == "stage":
+            headers["X-Pult-SHA256"] = digest
+        path = "/ota" if command == "stage" else "/ota/" + command
+        try:
+            connection.request("POST", path, body=image, headers=headers)
+            response = connection.getresponse()
+            body = response.read(1025)
+            if response.status != 200 or len(body) > 1024:
+                raise OSError(f"OTA HTTP {response.status}")
+        finally:
+            connection.close()
+
     def status(self):
         data = json.loads(self._exchange())
         if data.get("protocol") != 6:
@@ -88,7 +124,10 @@ class NativeClient:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["status", "release", "gui"], default="gui", nargs="?")
+    parser.add_argument("command", choices=["status", "release", "gui", "ota-stage", "ota-activate", "ota-abort", "ota-confirm"], default="gui", nargs="?")
+    parser.add_argument("--image", type=Path)
+    parser.add_argument("--sha256")
+    parser.add_argument("--confirm", action="store_true", help="Explicitly authorize activation or boot confirmation")
     args = parser.parse_args()
     if args.command == "gui":
         from pult_native_ui import run
@@ -97,6 +136,19 @@ def main():
     client = NativeClient(getpass.getpass("Pult UART PIN: "))
     if args.command == "status":
         print(json.dumps(client.status(), indent=2))
+    elif args.command.startswith("ota-"):
+        command = args.command[4:]
+        if command in ("activate", "confirm") and not args.confirm:
+            parser.error("Use --confirm only after reviewing the image or testing the running firmware")
+        if command == "stage":
+            if not args.image or not args.sha256:
+                parser.error("--image and independently verified --sha256 are required")
+            with args.image.open("rb") as stream:
+                image = stream.read(0x1e0001)
+            client.ota_command(command, image, args.sha256)
+        else:
+            client.ota_command(command)
+        print("OTA", command, "accepted; no remote reboot")
     else:
         client.send(neutral())
         print("Released")

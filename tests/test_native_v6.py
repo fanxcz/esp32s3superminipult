@@ -1,4 +1,5 @@
 import sys
+import hashlib
 import unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"companion"))
@@ -17,7 +18,7 @@ class Connection:
     def request(self,method,path,body=None,headers=None):
         self.request_args=(method,path,body,headers)
     def getresponse(self):
-        return Response(b'{"protocol":6,"usb":true}' if self.request_args[0]=="GET" else b"ok")
+        return Response(b'{"protocol":6,"usb":true,"ota_capacity":1966080}' if self.request_args[0]=="GET" else b"ok")
     def close(self):self.closed=True
 
 class NativeTests(unittest.TestCase):
@@ -42,6 +43,22 @@ class NativeTests(unittest.TestCase):
         self.assertTrue(headers["Authorization"].startswith("Basic "))
         self.assertTrue(all(c.closed for c in objects))
         with self.assertRaises(ValueError):client.send(b"bad")
+    def test_ota(self):
+        connections=[]
+        def factory(*args,**kwargs):
+            item=Connection(*args,**kwargs);connections.append(item);return item
+        client=NativeClient("a"*32,factory)
+        raw=bytearray(24);raw[0]=0xe9;raw[12]=9
+        image=bytes(raw)
+        digest=hashlib.sha256(image).hexdigest()
+        with self.assertRaises(ValueError):client.ota_command("stage",image,"0"*64)
+        self.assertFalse(connections)
+        client.ota_command("stage",image,digest)
+        self.assertEqual(connections[-1].request_args[:3],("POST","/ota",image))
+        self.assertEqual(connections[-1].request_args[3]["X-Pult-SHA256"],digest)
+        client.ota_command("activate")
+        self.assertEqual(connections[-1].request_args[:3],("POST","/ota/activate",b""))
+        self.assertTrue(all(c.closed for c in connections))
     def test_pin(self):
         with self.assertRaises(ValueError):NativeClient("invalid")
 

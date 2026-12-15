@@ -34,7 +34,7 @@ class Frames:
     def next(self, previous):
         with self.condition:
             self.condition.wait_for(lambda: self.closed or self.sequence != previous, 3)
-            return self.sequence, None if self.closed else self.frame
+            return self.sequence, None if self.closed or self.sequence == previous else self.frame
 
     def close(self):
         with self.condition:
@@ -97,6 +97,15 @@ class ViewerHandler(BaseHTTPRequestHandler):
                               "<title>Pult Desktop Live</title><style>body{margin:0;background:#111}"
                               "img{width:100%;height:100vh;object-fit:contain}</style>"
                               "<img alt='Desktop live stream' src='" + root + "/live'>").encode())
+            return
+        if secrets.compare_digest(self.path.encode(), (root + "/snapshot").encode()):
+            with self.server.frames.condition:
+                frame = self.server.frames.frame
+            if frame is None:
+                self.send_error(503)
+                return
+            self.send_viewer_headers("image/jpeg")
+            self.wfile.write(frame)
             return
         if not secrets.compare_digest(self.path.encode(), (root + "/live").encode()):
             self.send_error(404)

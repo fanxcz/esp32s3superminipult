@@ -1,9 +1,9 @@
 name: Pult 6 native USB candidate
 on:
   push:
-    paths: ['firmware/native/**', 'apk/src/com/esp/pult/NativeV6*.java', 'tests/NativeV6Packets.java', 'companion/pult_native*.py', 'tests/test_native_v6.py', '.github/workflows/native-v6.yml']
+    paths: ['firmware/native/**', 'apk/src/com/esp/pult/NativeV6*.java', 'tests/NativeV6Packets.java', 'companion/pult_native*.py', 'tests/test_native_v6.py', 'companion/screen_share.py', 'tests/test_screen_share.py', '.github/workflows/native-v6.yml']
   pull_request:
-    paths: ['firmware/native/**', 'apk/src/com/esp/pult/NativeV6*.java', 'tests/NativeV6Packets.java', 'companion/pult_native*.py', 'tests/test_native_v6.py', '.github/workflows/native-v6.yml']
+    paths: ['firmware/native/**', 'apk/src/com/esp/pult/NativeV6*.java', 'tests/NativeV6Packets.java', 'companion/pult_native*.py', 'tests/test_native_v6.py', 'companion/screen_share.py', 'tests/test_screen_share.py', '.github/workflows/native-v6.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,6 +23,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python tests/test_native_v6.py
+      - run: python tests/test_screen_share.py
       - run: python firmware/native/test_native_bundle.py
       - run: |
           javac -d /tmp/v6 apk/src/com/esp/pult/NativeV6Packet.java tests/NativeV6Packets.java

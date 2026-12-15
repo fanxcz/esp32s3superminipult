@@ -66,6 +66,10 @@ public final class NativeV6Activity extends Activity {
         secret.setSaveEnabled(false);root.addView(secret);
         button(row(root),tr("Подключить","Connect"),this::connect);
         status=new TextView(this);status.setText(tr("Не подключено","Disconnected"));root.addView(status);
+        button(row(root),tr("Файлы и OTA (Web)","Files and OTA (Web)"),()->{
+            release();
+            startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("http://192.168.4.1/")));
+        });
         label(root,tr("Трекпад","Trackpad"));
         pad=new Trackpad(this,new Trackpad.Gestures(){
             public void move(int x,int y){if(ready){dx=bounded(dx+x);dy=bounded(dy+y);}}
