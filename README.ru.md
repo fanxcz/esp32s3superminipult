@@ -77,3 +77,7 @@ Maintained by [fanxcz](https://github.com/fanxcz). Firmware and Android release 
 [Отдельная экспериментальная сборка N++](firmware/npp/README.md) использует логику из `.npp` и аппаратный слой Arduino. Полная Arduino-прошивка S3 сохранена. Portable-сборки предназначены для ESP32, S2, S3, C3 и C6.
 
 Для полной S3-прошивки предусмотрена и отдельная сборка с политиками N++: `python3 companion/build_full.py --engine npp --npp C:\\NPP\\npp.exe`. Нативные драйверы и прикладные подсистемы остаются на C++, а проверка геймпада и таймауты ввода компилируются из `firmware/npp/full.npp`.
+
+## Дорожная карта Pult 6
+
+[Три этапа разработки и критерии релиза](docs/pult-6.md). Ветка разработки не заменяет проверенную на плате версию 5.0.0.

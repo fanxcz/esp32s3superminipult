@@ -1121,7 +1121,7 @@ public final class MainActivity extends Activity {
             bar.setMax(100);bar.setProgress(progress);bar.setProgressTintList(ColorStateList.valueOf(ACCENT));add(c,bar,10);
             result=label(otaStatus,14,TEXT);result.setTextIsSelectable(true);add(c,result,8);
             add(c,button(Lang.t("Установить на ESP32-S3","Install on ESP32-S3"),ACCENT,this::confirmImage),8);
-            add(c,label(Lang.t("Подходит только образ приложения до 1920 КиБ с SHA-256. Проверка целостности не устанавливает автора файла. Не загружайте чужие сборки, если не доверяете источнику.","Only ESP32-S3 application images that fit the OTA partition are supported."),13,MUTED),8);
+            add(c,label(Lang.t("Подходит только образ приложения до 1600 КиБ с SHA-256. Проверка целостности не устанавливает автора файла. Не загружайте чужие сборки, если не доверяете источнику.","Only ESP32-S3 application images that fit the OTA partition are supported."),13,MUTED),8);
             add(c,label(Lang.t("Во время отправки оставьте приложение открытым и не выключайте питание платы. После перезапуска при необходимости снова выберите сеть ESP32.","Keep the app open and power connected during upload."),13,MUTED),7);
         }
     }
@@ -1146,6 +1146,7 @@ public final class MainActivity extends Activity {
         monitor.record(v,ms,host+"/"+channel);
         String image=v.optString("image","");
         diag=Lang.t("Прошивка ","Firmware ")+board+Lang.t("   ·   Раздел ","   · Partition ")+v.optString("slot","—")+"\nUSB "+(v.optBoolean("usb")?Lang.t("подключён","connected"):Lang.t("отключён","offline"))+"   ·   RTT "+ms+Lang.t(" мс\nОтчётов мыши "," ms\nMouse reports ")+v.optString("hid_sent","—")+Lang.t("   ·   Ошибок ","   · Errors ")+v.optString("hid_err","—")+Lang.t("\nМинимум памяти ","\nMinimum heap ")+v.optString("min_heap","—")+Lang.t(" Б\nКод перезапуска "," B\nReset code ")+v.optString("reset","—")+"   ·   PIN "+(v.has("pin_set")?(v.optInt("pin_set")==1?Lang.t("включён","on"):Lang.t("выключен","off")):"—")+Lang.t("\nSHA образа ","\nImage SHA ")+(image.isEmpty()?"—":image);
+        diag+="\n"+Lang.t("Движок / протокол: ","Engine / protocol: ")+v.optString("engine","—")+" / "+v.optString("protocol","—");
         if(debug!=null)debug.setText(diag);
         if(info!=null)info.setText(Lang.t("Плата ","Board ")+board+"  ·  "+host+"\n"+layoutInfo());
         String pending=prefs.getString("verify:"+host,"");
@@ -1157,7 +1158,7 @@ public final class MainActivity extends Activity {
                 ota(Lang.t("Запущен другой образ. Версия ","Different image running. Version ")+board+Lang.t(". Проверьте раздел в отладке.",". Check partition under Debug."),0);
                 prefs.edit().remove("verify:"+host).apply();
             }else if(selectedImage==null){
-                ota(Lang.t("Плата на связи · ","Board online · ")+board+Lang.t(". Эта версия не сообщает SHA образа.",". Image SHA unavailable."),100);
+                ota(Lang.t("Плата на связи · ","Board online · ")+board+Lang.t(". Эта версия не сообщает SHA образа; запись не подтверждена.",". Image SHA unavailable; update not verified."),0);
                 prefs.edit().remove("verify:"+host).apply();
             }
         }
@@ -1226,6 +1227,7 @@ public final class MainActivity extends Activity {
     }
     private void confirmImage(){
         if(busy||reading)return;
+        if(otaLimit<0){notice(Lang.t("Сначала получите сведения о разметке платы","Read the board partition information first"),true);return;}
         if(otaLimit==0){notice(Lang.t("STORAGE обновляется только по USB","STORAGE requires USB update"),true);return;}
         if(otaLimit>0 && selectedImage!=null && selectedImage.bytes.length>otaLimit*1024){notice(Lang.t("Файл больше раздела OTA","Image exceeds OTA partition"),true);return;}
         if(ScreenService.running){notice(Lang.t("Остановите эфир перед обновлением","Stop sharing before update"),true);return;}

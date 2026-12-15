@@ -599,6 +599,12 @@ static void handleCommand(char *line) {
   else if (strcmp(line, "STATS") == 0) {
     String j = "{\"uptime_ms\":" + String(millis());
     j += ",\"fw\":\"5.0.0\"";
+    j += ",\"protocol\":3";
+#if PULT_NPP_FIRMWARE
+    j += ",\"engine\":\"npp-policy\"";
+#else
+    j += ",\"engine\":\"arduino\"";
+#endif
     j += ",\"frames\":" + String(frames) + ",\"gaps\":" + String(missing);
     j += ",\"hid_sent\":" + String(Mouse.sentCount()) + ",\"hid_err\":" + String(Mouse.errorCount());
     j += ",\"reset\":" + String((int)esp_reset_reason()) + ",\"slot\":\"" + String(esp_ota_get_running_partition()->label) + "\"";

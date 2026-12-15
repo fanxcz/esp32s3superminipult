@@ -111,3 +111,7 @@ approval and a recovery plan for its current partition layout and files.
 ## Native N++ / ESP-IDF
 
 [Experimental Arduino-free S3 portable firmware](firmware/npp-idf/README.md) with an N++ controller and ESP-IDF hardware adapter. Not a replacement for the existing HID/BLE/storage firmware.
+
+## Pult 6 roadmap
+
+[Three development stages and release gates](docs/pult-6.md). The development branch does not replace the 5.0.0 hardware baseline.
