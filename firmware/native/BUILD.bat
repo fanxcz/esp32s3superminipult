@@ -15,3 +15,4 @@ if not defined IDF_PATH (
 )
 idf.py set-target esp32s3 || exit /b 1
 idf.py build || exit /b 1
+python native_tool.py package || exit /b 1

@@ -18,7 +18,7 @@ POST /input, application/octet-stream, exactly 8 bytes: version=6, opcode, six p
 | 4 release | all zero |
 | 5 click | button mask 1..31, five zero bytes |
 
-Signed axes use two's complement -127..127; 0x80 rejected. Held reports expire after 700 ms and clients must renew active gamepad state. GET /status returns version, protocol, USB readiness, heap and PSRAM stats after authentication. All actions require a ready host. No OTA, mass storage, screen casting or BLE transport in this integrated target yet. Host C tests cover malformed packets, authorization, signed axes, dispatch, and expiry; CI builds the ESP32-S3 image.
+Signed axes use two's complement -127..127; 0x80 rejected. Held reports expire after 700 ms and clients must renew active gamepad state. GET /status returns version, protocol, USB readiness, heap and PSRAM stats after authentication. All actions require a ready host. No OTA, mass storage or screen casting in this integrated target yet. An optional BLE mailbox build is described below. Host C tests cover malformed packets, authorization, signed axes, dispatch, and expiry; CI builds the ESP32-S3 image.
 
 ## Clients
 
@@ -27,3 +27,14 @@ Signed axes use two's complement -127..127; 0x80 rejected. Held reports expire a
 - Windows / Linux / macOS: run `python companion/pult_native.py gui` (Python with Tk installed), or use `status` and `release` CLI commands. Credentials stay in process memory. The desktop tool is not packaged as an installer yet.
 
 Java, Python and firmware C tests use the same binary vectors. The desktop GUI and Android UI still require end-to-end testing against a flashed board.
+
+## Optional BLE and packaging
+
+Default firmware enables quad PSRAM where detected and uses Wi-Fi/USB HID. Optional BLE build (separate build directory and sdkconfig):
+
+    idf.py -B build-ble -D SDKCONFIG=sdkconfig.ble -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.ble" -D PULT_ENABLE_BLE=ON set-target esp32s3
+    idf.py -B build-ble -D PULT_ENABLE_BLE=ON build
+
+The GATT mailbox accepts the same 8-byte v6 packet after the raw 16-byte token (hex-decode the UART PIN). Encrypted Just Works pairing is not MITM-resistant. A BLE write acknowledgement means the mailbox accepted bytes, not that HID executed them. Use only a private test setting. The Android V6 screen uses Wi-Fi, not this BLE transport yet.
+
+`python native_tool.py package` creates a ZIP of the default build, with hashes and compiler/SDK pins. `FLASH.bat COM3 --confirm` uses the SDK's verified double-read backup and writes only the selected build images. Use the actual ROM download port, which may differ from the physical UART console. `MONITOR.bat COM_UART` uses the separate UART adapter. Backups and build outputs must not be committed.

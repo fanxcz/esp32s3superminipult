@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent
 CAPACITY = 4 * 1024 * 1024
 
 
-def bundle(build: Path, destination: Path):
+def bundle(build: Path, destination: Path, app_name="pult_npp_idf.bin", metadata=None):
     build = build.resolve()
     data = json.loads((build / "flasher_args.json").read_text(encoding="utf-8"))
     files = data.get("flash_files")
@@ -47,10 +47,10 @@ def bundle(build: Path, destination: Path):
         names.add(arc)
         ranges.append((offset, end))
         entries.append((offset, arc, raw))
-    required = {"bootloader/bootloader.bin", "partition_table/partition-table.bin", "pult_npp_idf.bin"}
+    required = {"bootloader/bootloader.bin", "partition_table/partition-table.bin", app_name}
     if not required <= names:
         raise ValueError("Missing bootloader, partition table or application")
-    app = next(raw for _, name, raw in entries if name == "pult_npp_idf.bin")
+    app = next(raw for _, name, raw in entries if name == app_name)
     if len(app) < 24 or app[0] != 0xE9 or int.from_bytes(app[12:14], "little") != 9:
         raise ValueError("Application image is not ESP32-S3")
     if app[3] >> 4 != 2:
@@ -67,6 +67,8 @@ def bundle(build: Path, destination: Path):
             for offset, name, raw in sorted(entries)
         ],
     }
+    if metadata is not None:
+        manifest["candidate"] = metadata
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_suffix(".tmp")
     try:

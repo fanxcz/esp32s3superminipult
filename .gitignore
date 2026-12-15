@@ -37,3 +37,11 @@ espidf/sdkconfig.esp32*
 .pult-venv/
 __pycache__/
 *.partial
+
+/firmware/native/build*/
+/firmware/native/dist/
+/firmware/native/backups/
+/firmware/native/sdkconfig
+/firmware/native/sdkconfig.old
+/firmware/native/sdkconfig.ble
+/firmware/native/managed_components/

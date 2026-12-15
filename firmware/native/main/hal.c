@@ -17,6 +17,12 @@
 bool npp_hal_sdk_wifi_ap_start(uint8_t *, uint64_t, uint8_t *, uint64_t, uint64_t);
 bool npp_hal_sdk_usb_start(void);
 bool npp_hal_sdk_usb_ready(void);
+bool npp_hal_sdk_usb_mounted(void);
+#if PULT_ENABLE_BLE
+bool npp_hal_sdk_ble_start(uint8_t *, uint64_t);
+int64_t npp_hal_sdk_ble_take(uint8_t *, uint64_t);
+static bool ble_started;
+#endif
 bool npp_hal_sdk_usb_report(uint64_t, uint64_t);
 uint64_t npp_fw_native_admission(bool, bool, uint64_t, bool);
 uint64_t npp_fw_native_handle(bool, bool, uint64_t, bool);
@@ -127,13 +133,15 @@ static esp_err_t input_post(httpd_req_t *req) {
     uint64_t admission = npp_fw_native_admission(auth_ok, origin_ok, req->content_len, true);
     if (admission != 200) return status_reply(req, admission);
     if (!matches(req, "Content-Type", "application/octet-stream")) return status_reply(req, 400);
+    uint8_t input[8];
     size_t read = 0;
-    while (read < sizeof(request)) {
-        int n = httpd_req_recv(req, (char *)request + read, sizeof(request) - read);
+    while (read < sizeof(input)) {
+        int n = httpd_req_recv(req, (char *)input + read, sizeof(input) - read);
         if (n <= 0) return ESP_FAIL;
         read += (size_t)n;
     }
     if (xSemaphoreTake(lock, pdMS_TO_TICKS(250)) != pdTRUE) return status_reply(req, 503);
+    memcpy(request, input, sizeof(request));
     uint64_t result = npp_fw_native_handle(auth_ok, origin_ok, read,
                                            initialized && npp_hal_sdk_usb_ready());
     xSemaphoreGive(lock);
@@ -182,15 +190,27 @@ void app_main(void) {
     if (!lock || !npp_hal_sdk_usb_start() ||
         !npp_hal_sdk_wifi_ap_start((uint8_t *)ssid, strlen(ssid), (uint8_t *)password, strlen(password), 1) ||
         !start_server()) return;
+    #if PULT_ENABLE_BLE
+    uint8_t token[16];
+    for (unsigned i = 0; i < 16; ++i) {
+        unsigned hi = pin[2*i] <= '9' ? (unsigned)(pin[2*i]-'0') : (unsigned)(pin[2*i]-'a'+10);
+        unsigned lo = pin[2*i+1] <= '9' ? (unsigned)(pin[2*i+1]-'0') : (unsigned)(pin[2*i+1]-'a'+10);
+        token[i] = (uint8_t)((hi << 4) | lo);
+    }
+    ble_started = npp_hal_sdk_ble_start(token, sizeof(token));
+    memset(token, 0, sizeof(token));
+    printf("PULT6_BLE %s\n", ble_started ? "mailbox enabled" : "unavailable");
+    #endif
     // Physical UART only. USB-OTG uses the shared internal PHY.
     printf("PULT6_SETUP Wi-Fi=%s password=%s login=pult pin=%s address=http://192.168.4.1/\n",
            ssid, password, pin);
     for (;;) {
         if (xSemaphoreTake(lock, pdMS_TO_TICKS(20)) == pdTRUE) {
-            if (!npp_hal_sdk_usb_ready()) {
-                // Endpoint busy is not necessarily a disconnect. Retry neutral
-                // only when there was no initialized session or a lease expires.
-                if (!initialized) for (unsigned i = 1; i <= 3; ++i) pending[i] = true;
+            if (!npp_hal_sdk_usb_mounted()) {
+                initialized = false;
+                for (unsigned i = 1; i <= 3; ++i) pending[i] = true;
+            } else if (!npp_hal_sdk_usb_ready()) {
+                // Endpoint backpressure is not a disconnect.
             } else if (!initialized) {
                 initialized = npp_hal_native_neutral();
             } else {
@@ -198,6 +218,16 @@ void app_main(void) {
                 for (unsigned i = 1; i <= 3; ++i)
                     if (pending[i] && npp_fw_native_release_due(stamp - last[i])) neutral_report(i);
             }
+            #if PULT_ENABLE_BLE
+            if (ble_started) {
+                uint8_t packet[128];
+                int64_t length = npp_hal_sdk_ble_take(packet, sizeof(packet));
+                if (length == sizeof(request) && initialized && npp_hal_sdk_usb_ready()) {
+                    memcpy(request, packet, sizeof(request));
+                    (void)npp_fw_native_handle(true, true, sizeof(request), true);
+                }
+            }
+            #endif
             xSemaphoreGive(lock);
         }
         vTaskDelay(pdMS_TO_TICKS(20));
