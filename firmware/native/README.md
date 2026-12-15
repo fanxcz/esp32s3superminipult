@@ -69,3 +69,5 @@ The MSC profile exposes an immutable, separately generated raw FAT image (1.75 M
 ## Release audit
 
 The native CI workflow collects all five profile bundles into a development candidate only after matrix and client tests pass. See [release gate](../../ci/pult6-audit.md). No stable tag or automatic merge is created by this workflow.
+
+The Android CI additionally creates a distinct unsigned `Pult-Android-6.0.0-dev-unsigned.apk` with version code 60 and NativeV6Activity as the launcher. The original source manifest and legacy recovery APK retain version 5.0.0. The v6 APK's explicitly labeled legacy recovery screen still uses the bundled old firmware; the new native firmware ZIP is distributed separately. Release signing credentials and full Android hardware validation are still required.

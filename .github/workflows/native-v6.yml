@@ -25,6 +25,7 @@ jobs:
       - run: python tests/test_native_v6.py
       - run: python tests/test_screen_share.py
       - run: python firmware/native/test_native_bundle.py
+      - run: python ci/test_native_candidate.py
       - run: |
           javac -d /tmp/v6 apk/src/com/esp/pult/NativeV6Packet.java tests/NativeV6Packets.java
           java -cp /tmp/v6 com.esp.pult.NativeV6Packets

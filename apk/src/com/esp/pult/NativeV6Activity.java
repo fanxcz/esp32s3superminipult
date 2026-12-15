@@ -61,6 +61,7 @@ public final class NativeV6Activity extends Activity {
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(14),dp(10),dp(14),dp(16));
         scroll.addView(root);setContentView(scroll);
         label(root,"Pult 6.0 · Native USB (dev)");
+        button(row(root),tr("Режим 5.x / восстановление","Legacy 5.x / recovery"),()->startActivity(new android.content.Intent(this,MainActivity.class)));
         label(root,tr("Подключитесь к Wi-Fi Pult6 и введите PIN с физического UART.","Join Pult6 Wi-Fi and enter the PIN from the physical UART."));
         secret=new EditText(this);secret.setSingleLine(true);secret.setHint("PIN");secret.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
         secret.setSaveEnabled(false);root.addView(secret);
