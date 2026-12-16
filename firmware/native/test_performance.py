@@ -76,6 +76,7 @@ class Performance(unittest.TestCase):
     def test_dedicated_hid_and_power(self):
         hal = (ROOT/"main/hal.c").read_text()
         cfg = (ROOT/"sdkconfig.defaults").read_text()
+        self.assertLess(hal.index('#include "freertos/FreeRTOS.h"'), hal.index('#include "freertos/queue.h"'))
         self.assertIn("CONFIG_PM_ENABLE=y", cfg)
         self.assertIn("CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y", cfg)
         self.assertIn(".light_sleep_enable=false", hal)
