@@ -27,7 +27,7 @@ bool pult_native_file_worker_start(void) {
     slot=xSemaphoreCreateBinary();
     if (jobs && slot) {
         xSemaphoreGive(slot);
-        if (xTaskCreate(worker,"pult-files",4096,NULL,3,NULL)==pdPASS) return true;
+        if (xTaskCreatePinnedToCore(worker,"pult-files",4096,NULL,3,NULL,0)==pdPASS) return true;
     }
     if (jobs) vQueueDelete(jobs);
     if (slot) vSemaphoreDelete(slot);

@@ -74,3 +74,7 @@ BLE Native пока не подключён к Android V6. Трансляция 
 [4.1.0](https://github.com/fanxcz/pultesp32s3/releases/tag/v4.1.0) — подписанный предыдущий выпуск; [5.0.0-rc.1](https://github.com/fanxcz/pultesp32s3/releases/tag/v5.0.0-rc.1) — ранний кандидат. [Старое руководство](docs/guide.ru.md), [Portable](firmware/portable/README.ru.md), [редактор панелей прежней версии](site/panels.html). Старые снимки интерфейса не относятся к Native 6. Сохранены исходники и артефакты для восстановления.
 
 [Сообщить об ошибке](https://github.com/fanxcz/pultesp32s3/issues). Укажите плату, профиль и точную ревизию. Не прикладывайте приватный бэкап Flash и пароли.
+
+### Диагностика задержки Native 6
+
+Запустите `Measure-Pult-Latency.bat` в корне репозитория Windows (или `python companion/pult_latency.py`). Подключите этот компьютер к Wi-Fi платы и USB HID, введите UART PIN и выполните одиночный тест F8 в активном окне. Подробности и ограничения: [производительность и измерения](docs/performance.md).

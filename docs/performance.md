@@ -54,3 +54,13 @@ The UI displays local handler time and transport round-trip time separately. Nei
 | 25–30 | Studio has a static ELF report and existing build/flash and peripheral preview features; graphical designer, full package manager, live memory monitoring and docs generator remain planned. |
 
 Do not publish this candidate as a stable release before all five build profiles and physical tests pass. No automatic flash erase, remote execution, microphone capture, or unsolicited firmware activation is introduced by this update.
+
+## Dual-core service and CPU power update
+
+The HTTP task and file worker are pinned to core 0; a dedicated HID task on core 1 owns N++ dispatch and all USB report submissions. A one-entry queue prevents unbounded input backlog, and expired undispatched jobs are discarded. HTTP waits up to 80 ms for the result; a lost acknowledgement closes the connection instead of falsely authorizing a retry. The next request cannot replace an outstanding job. BLE uses the same bounded input-rate policy. The USB SDK itself still controls its internal driver scheduling; this change does not claim that all USB interrupts run on core 1.
+
+ESP-IDF dynamic frequency scaling is configured for 80–240 MHz, with a CPU-max lock around HID submissions. Automatic light sleep is disabled. A failed PM configuration falls back to the configured default 240 MHz. The reported range is configuration, not measured instantaneous frequency; measure current, temperature, USB stability and latency on the board before recommending it. The status includes internal heap high-water information (minimum free, largest current free block) and stack low-water readings for HTTP and HID tasks; these are diagnostics, not extra RAM allocations.
+
+### Measure actual arrival in a desktop application
+
+Connect the computer to the private Pult AP and USB HID. From the repository directory on Windows, run `Measure-Pult-Latency.bat` (or `python companion/pult_latency.py` on any desktop with Tkinter). Enter the UART PIN into the masked field. Click **Send one F8 test** and keep the window focused. The probe sends only one F8 press per click, measures from host-side initiation to receipt of the F8 event in the desktop app, requires a valid HTTP ACK, and discards a lost-focus or expired sample. It has no global key hook. Do not press F8 on another keyboard during the test; Tk cannot identify the physical source. Use at least 30 individual samples with fixed distance and identical settings. Median, p95 and max refer to real samples, not predicted latency. This includes local thread scheduling, HTTP, Wi-Fi, firmware, USB and OS/Tk dispatch, but is not a measurement from a separate smartphone's touch input.

@@ -33,7 +33,8 @@ a{color:var(--accent);overflow-wrap:anywhere}.file-row button{font-size:13px;pad
 <div class="grid" aria-label="Телеметрия">
 <div class="metric"><span>USB-устройство</span><b id="usbMetric">—</b></div>
 <div class="metric"><span>Обработка команды</span><b id="latencyMetric">—</b><span>Внутри платы, не RTT</span></div><div class="metric"><span>Канал · RTT</span><b id="rttMetric">—</b><span>Не подтверждение ОС</span></div>
-<div class="metric"><span>Свободная SRAM</span><b id="heapMetric">—</b></div>
+<div class="metric"><span>Режим CPU</span><b id="cpuMetric">—</b><span>Настроенный диапазон</span></div>
+<div class="metric"><span>Свободная SRAM</span><b id="heapMetric">—</b><span id="heapMinMetric">Минимум —</span></div>
 <div class="metric"><span>Flash · файлы</span><b id="fatMetric">—</b><meter id="fatMeter" min="0" max="1" value="0"></meter></div>
 <div class="metric"><span>PSRAM · RAM-диск</span><b id="ramMetric">—</b><meter id="ramMeter" min="0" max="1" value="0"></meter></div>
 <div class="metric"><span>Температура</span><b id="tempMetric">—</b></div>
@@ -198,6 +199,8 @@ async function health(){
   setText("usbMetric",s.usb?"Готово":"Не готово");
   setText("latencyMetric",s.accepted? (Number(s.input_mean_us||0)/1000).toFixed(2)+" мс":"—");
   setText("heapMetric",formatBytes(s.free_heap));
+  setText("heapMinMetric",s.heap_min_free===undefined?"Минимум —":"Минимум "+formatBytes(s.heap_min_free));
+  setText("cpuMetric",s.dfs?"80–240 МГц":s.cpu_max_mhz?"240 МГц":"—");
   setText("fatMetric",s.storage?formatBytes(fatFree)+" свободно":"Недоступно");
   setText("ramMetric",ramCapacity?formatBytes(ramCapacity-ramUsed)+" свободно":"Недоступен");
   setText("tempMetric",s.temperature_milli_c===null?"—":(s.temperature_milli_c/1000).toFixed(1)+" °C");

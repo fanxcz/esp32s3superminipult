@@ -33,7 +33,7 @@ class Performance(unittest.TestCase):
         self.assertNotIn("vTaskDelay",emit)
         self.assertIn("release_at[report]",emit)
         self.assertIn("npp_fw_native_pulse_ms()",emit)
-        self.assertIn("vTaskDelay(pdMS_TO_TICKS(2));",hal)
+        self.assertIn("xQueueReceive(hid_requests, &job, pdMS_TO_TICKS(2))",hal)
     def test_ui_routes(self):
         page=(ROOT/"main/page.html").read_text()
         ids=re.findall(r'\bid="([^"]+)"',page)
@@ -72,6 +72,19 @@ class Performance(unittest.TestCase):
         self.assertIn("if(r.code===503)", page)
         self.assertIn("Lost ACK", page)
         self.assertIn("blob.size!==item.size", page)
+
+    def test_dedicated_hid_and_power(self):
+        hal = (ROOT/"main/hal.c").read_text()
+        cfg = (ROOT/"sdkconfig.defaults").read_text()
+        self.assertIn("CONFIG_PM_ENABLE=y", cfg)
+        self.assertIn("CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y", cfg)
+        self.assertIn(".light_sleep_enable=false", hal)
+        self.assertIn("config.core_id = 0", hal)
+        self.assertIn('xTaskCreatePinnedToCore(hid_worker, "pult-hid", 4096, NULL, 6, &hid_task, 1)',hal)
+        self.assertIn("xQueueCreate(1, sizeof(hid_job_t))", hal)
+        self.assertIn("now_ms() < job.deadline_ms", hal)
+        self.assertIn("if (!result) return ESP_FAIL", hal)
+        self.assertIn("(void)dispatch_input_locked(packet)", hal)
 
 if __name__=="__main__":
     unittest.main()
