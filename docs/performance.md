@@ -64,3 +64,11 @@ ESP-IDF dynamic frequency scaling is configured for 80–240 MHz, with a CPU-max
 ### Measure actual arrival in a desktop application
 
 Connect the computer to the private Pult AP and USB HID. From the repository directory on Windows, run `Measure-Pult-Latency.bat` (or `python companion/pult_latency.py` on any desktop with Tkinter). Enter the UART PIN into the masked field. Click **Send one F8 test** and keep the window focused. The probe sends only one F8 press per click, measures from host-side initiation to receipt of the F8 event in the desktop app, requires a valid HTTP ACK, and discards a lost-focus or expired sample. It has no global key hook. Do not press F8 on another keyboard during the test; Tk cannot identify the physical source. Use at least 30 individual samples with fixed distance and identical settings. Median, p95 and max refer to real samples, not predicted latency. This includes local thread scheduling, HTTP, Wi-Fi, firmware, USB and OS/Tk dispatch, but is not a measurement from a separate smartphone's touch input.
+
+## Stage 2 — Custom controls
+
+The second development release adds local browser profiles and a bounded JSON panel editor. Built-in PowerPoint/Blender presets send individual HID usages, while OBS hotkeys must be configured by the user. Imported JSON permits only a name and at most 12 labeled HID buttons with integer codes 4–115 and modifiers 0–15. Import/edit never sends an action; clicking a visible button is required. Layouts use safe text nodes, not injected markup. Settings store no PINs or credentials and stay in the browser, preserving the board's PSRAM file disk.
+
+Gamepad configuration permits one-to-one remapping of 16 buttons, inversion of four axes and a 0–40 dead zone. Invalid or duplicate mappings are rejected. Neutral is requested before applying changes. A Node test exercises the same pure validation and transformation code embedded in the firmware page. UI/physical gamepad checks remain required.
+
+Release order: first publish **v6.0.0-dev.1 (Performance)**, then independently build and publish **v6.0.0-dev.2 (Custom Controls)**. Stage 2 must descend from the published Stage 1 tag. Both are prereleases, not a hardware-validated stable release.

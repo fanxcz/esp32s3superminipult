@@ -11,7 +11,7 @@ section{background:var(--panel);border:1px solid var(--border);border-radius:16p
 section>strong{display:block;font-size:17px;margin-bottom:12px}
 #pad{height:clamp(180px,34vh,300px);display:grid;place-items:center;touch-action:none;background:radial-gradient(circle,#40516a 1px,transparent 1px) 0 0/19px 19px,#1c2838;border:1px solid #3c526a;border-radius:12px;user-select:none;color:#b8c6d6}
 nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-button,input{font:inherit}button{background:#233449;border:1px solid #425875;border-radius:10px;color:inherit;padding:12px;min-height:44px;min-width:64px;cursor:pointer;touch-action:manipulation}
+button,input,select,textarea{font:inherit}select,textarea{max-width:100%;background:#0e1621;color:inherit;border:1px solid var(--border);border-radius:8px;padding:8px}textarea{width:100%;min-height:130px}details{margin-top:12px}summary{cursor:pointer;color:var(--accent)}#mapping{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}#mapping label{justify-content:space-between}button{background:#233449;border:1px solid #425875;border-radius:10px;color:inherit;padding:12px;min-height:44px;min-width:64px;cursor:pointer;touch-action:manipulation}
 button:hover{border-color:var(--accent)}button:active{background:#42647b;transform:translateY(1px)}button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 input:not([type=range]){max-width:100%;background:#0e1621;color:inherit;border:1px solid var(--border);border-radius:10px;padding:10px}
 label{display:flex;align-items:center;gap:10px;margin:10px 0}input[type=range]{accent-color:var(--accent);flex:1}
@@ -43,9 +43,33 @@ a{color:var(--accent);overflow-wrap:anywhere}.file-row button{font-size:13px;pad
 <label>Чувствительность <input id="sensitivity" type="range" min="0.5" max="3" step="0.1" value="1"></label>
 <nav><button data-click="1">Левая</button><button data-click="2">Правая</button><button data-click="4">Средняя</button><button data-wheel="3">↑</button><button data-wheel="-3">↓</button></nav></section>
 <section><strong>Клавиатура / презентация</strong><nav><button data-key="80">←</button><button data-key="79">→</button><button data-key="40">Enter</button><button data-key="41">Esc</button><button data-key="62">F5</button><button data-key="44">Пробел</button></nav><label>Модификатор <select id="modifier"><option value="0">Нет</option><option value="2">Shift</option><option value="1">Ctrl</option><option value="4">Alt</option><option value="8">Win / Cmd</option></select></label><div id="keyboard"></div><small>Раскладку определяет компьютер.</small></section>
-<section><strong>Геймпад</strong><div id="axes"></div><nav id="buttons"></nav><button id="center">Обнулить стики</button><small> Четыре оси, 16 кнопок. Состояние сбрасывается при потере связи.</small></section>
-<section><strong>Макросы · последовательность клавиш</strong><p>HID-коды 4–115 через запятую, до 8 клавиш. Например: 62,79,79,41.</p><input id="macro" maxlength="40" value="62,79,41" aria-label="Последовательность HID"><nav><button id="runMacro">Выполнить</button><button id="cancelMacro">Отменить</button></nav></section><section id="storage" hidden><strong>Файлы на плате</strong><p>До 2 МиБ на файл при наличии места. Имена 8.3. Файлы сохраняются после отключения питания.</p><input type="file" id="uploadFile"><nav><button id="upload">Загрузить</button><button id="refreshFiles">Обновить</button></nav><div class="files" id="files"></div></section><section id="ramStorage" hidden><strong>Временный RAM-диск</strong><p>Файлы пропадут при выключении или перезагрузке. Имена 8.3.</p><input type="file" id="ramUploadFile"><nav><button id="ramUpload">Загрузить</button><button id="ramRefreshFiles">Обновить</button></nav><div class="files" id="ramFiles"></div></section><section id="ota" hidden><strong>Обновление прошивки OTA</strong><p>Только BIN приложения из проверенного OTA-релиза. Введите SHA-256 из доверенного источника. Загрузка не перезапускает плату.</p><input type="file" id="otaImage" accept=".bin"><input id="otaHash" maxlength="64" placeholder="SHA-256 (64 hex)" aria-label="SHA-256"><nav><button id="otaStage">Загрузить</button><button id="otaActivate">Активировать</button><button id="otaAbort">Отменить</button><button id="otaConfirm">Подтвердить загрузку</button></nav><output id="otaStatus"></output></section></main><button class="danger" id="neutral">Отпустить всё</button>
+<section><strong>Геймпад</strong><div id="axes"></div><nav id="buttons"></nav><button id="center">Обнулить стики</button><details><summary>Настройка геймпада</summary><label>Мёртвая зона <input id="deadzone" type="range" min="0" max="40" value="0"><output id="deadzoneValue">0</output></label><div id="invertAxes"></div><div id="mapping"></div><nav><button id="saveGame">Применить</button><button id="resetGame">По умолчанию</button></nav><small>Изменения применяются после освобождения всех кнопок.</small></details><small> Четыре оси, 16 кнопок. Состояние сбрасывается при потере связи.</small></section>
+<section><strong>Панели приложений</strong><label>Профиль <select id="appProfile"><option value="slides">PowerPoint</option><option value="blender">Blender</option><option value="obs">OBS (настройка)</option><option value="custom">Моя панель</option></select></label><nav id="profileButtons"></nav><details><summary>Редактор панели / импорт JSON</summary><p>До 12 команд. Каждая кнопка отправляет одно нажатие HID. Импорт ничего не выполняет.</p><textarea id="profileJson" maxlength="4096" spellcheck="false" aria-label="JSON панели"></textarea><nav><button id="saveProfile">Сохранить</button><button id="exportProfile">Экспорт</button><button id="resetProfile">Сбросить</button></nav><output id="profileStatus"></output></details><small>Горячие клавиши зависят от активного приложения и раскладки на ПК. Для OBS назначьте их вручную в настройках OBS.</small></section><section><strong>Макросы · последовательность клавиш</strong><p>HID-коды 4–115 через запятую, до 8 клавиш. Например: 62,79,79,41.</p><input id="macro" maxlength="40" value="62,79,41" aria-label="Последовательность HID"><nav><button id="runMacro">Выполнить</button><button id="cancelMacro">Отменить</button></nav></section><section id="storage" hidden><strong>Файлы на плате</strong><p>До 2 МиБ на файл при наличии места. Имена 8.3. Файлы сохраняются после отключения питания.</p><input type="file" id="uploadFile"><nav><button id="upload">Загрузить</button><button id="refreshFiles">Обновить</button></nav><div class="files" id="files"></div></section><section id="ramStorage" hidden><strong>Временный RAM-диск</strong><p>Файлы пропадут при выключении или перезагрузке. Имена 8.3.</p><input type="file" id="ramUploadFile"><nav><button id="ramUpload">Загрузить</button><button id="ramRefreshFiles">Обновить</button></nav><div class="files" id="ramFiles"></div></section><section id="ota" hidden><strong>Обновление прошивки OTA</strong><p>Только BIN приложения из проверенного OTA-релиза. Введите SHA-256 из доверенного источника. Загрузка не перезапускает плату.</p><input type="file" id="otaImage" accept=".bin"><input id="otaHash" maxlength="64" placeholder="SHA-256 (64 hex)" aria-label="SHA-256"><nav><button id="otaStage">Загрузить</button><button id="otaActivate">Активировать</button><button id="otaAbort">Отменить</button><button id="otaConfirm">Подтвердить загрузку</button></nav><output id="otaStatus"></output></section></main><button class="danger" id="neutral">Отпустить всё</button>
 <script>
+// PULT_PROFILE_MODEL_BEGIN
+function validateProfile(input){
+ if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).sort().join(',')!=='buttons,name')throw Error('Неверная структура панели');
+ const goodText=(text,n)=>typeof text==='string'&&text.trim().length>0&&text.length<=n&&!/[\u0000-\u001f\u007f]/.test(text);
+ if(!goodText(input.name,32)||!Array.isArray(input.buttons)||input.buttons.length>12)throw Error('Некорректное имя или число кнопок');
+ const buttons=input.buttons.map(b=>{
+  if(!b||typeof b!=='object'||Array.isArray(b)||Object.keys(b).sort().join(',')!=='code,label,mod'||!goodText(b.label,24)||!Number.isInteger(b.code)||b.code<4||b.code>115||!Number.isInteger(b.mod)||b.mod<0||b.mod>15)throw Error('Некорректная команда HID');
+  return {label:b.label,code:b.code,mod:b.mod}
+ });
+ return {name:input.name,buttons};
+}
+const defaultGame=()=>({deadzone:0,invert:[false,false,false,false],map:Array.from({length:16},(_,i)=>i)});
+function validateGame(v){
+ if(!v||!Number.isInteger(v.deadzone)||v.deadzone<0||v.deadzone>40||!Array.isArray(v.invert)||v.invert.length!==4||!v.invert.every(x=>typeof x==='boolean')||!Array.isArray(v.map)||v.map.length!==16||new Set(v.map).size!==16||!v.map.every(x=>Number.isInteger(x)&&x>=0&&x<16))throw Error('Некорректная настройка геймпада: номера должны быть уникальными');
+ return {deadzone:v.deadzone,invert:v.invert.slice(),map:v.map.slice()};
+}
+function mapGame(axes,buttons,config){
+ const limit=n=>Math.max(-127,Math.min(127,Math.trunc(n)));
+ const values=axes.map((v,i)=>{v=limit(v);const sign=v<0?-1:1,mag=Math.abs(v),d=config.deadzone;
+  return (mag<=d?0:Math.round((mag-d)*127/(127-d))*sign)*(config.invert[i]?-1:1)});
+ let encoded=0;for(let i=0;i<16;i++)if(buttons&(1<<i))encoded|=1<<config.map[i];
+ return [...values.map(v=>v&255),encoded&255,encoded>>>8];
+}
+// PULT_PROFILE_MODEL_END
 const status=document.querySelector('#status'),pad=document.querySelector('#pad'),sensitivity=document.querySelector('#sensitivity');
 let maintenance=false,otaCapacity=0,busy=false, pointer=null,x=0,y=0,dx=0,dy=0,buttons=0,gameDirty=false,lastGame=0;
 const clamp=n=>Math.max(-127,Math.min(127,Math.trunc(n))),wire=n=>clamp(n)&255;
@@ -120,6 +144,35 @@ const keyRows=[...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ',(c,i)=>[c,4+i]),...Arr
 for(const [name,code] of keyRows){const b=document.createElement('button');b.textContent=name;b.onclick=()=>{const mod=document.querySelector('#modifier');enqueue(3,Number(mod.value),code);mod.value='0'};document.querySelector('#keyboard').append(b)}
 const axes=['X','Y','RX','RY'].map(name=>{const label=document.createElement('label'),input=document.createElement('input');input.type='range';input.min=-127;input.max=127;input.value=0;input.setAttribute('aria-label',name);input.oninput=()=>gameDirty=true;input.onpointerup=input.onpointercancel=()=>{input.value=0;gameDirty=true};label.append(name,input);document.querySelector('#axes').append(label);return input});
 for(let i=0;i<16;i++){const b=document.createElement('button');b.textContent='B'+(i+1);b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);buttons|=1<<i;gameDirty=true};b.onlostpointercapture=()=>{buttons&=~(1<<i);gameDirty=true};document.querySelector('#buttons').append(b)}
+const presets={
+ slides:{name:'PowerPoint',buttons:[{label:'Начать',code:62,mod:0},{label:'Далее',code:79,mod:0},{label:'Назад',code:80,mod:0},{label:'Выход',code:41,mod:0}]},
+ blender:{name:'Blender',buttons:[{label:'Перемещение',code:10,mod:0},{label:'Вращение',code:21,mod:0},{label:'Масштаб',code:22,mod:0},{label:'Отменить',code:29,mod:1}]},
+ obs:{name:'OBS',buttons:[]},
+ custom:{name:'Моя панель',buttons:[{label:'Моя клавиша',code:65,mod:0}]}
+};
+const readLocal=(key,fallback,validate)=>{try{const raw=localStorage.getItem(key);return raw&&raw.length<=4096?validate(JSON.parse(raw)):fallback}catch{return fallback}};
+const writeLocal=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}};
+const panelSelect=document.querySelector('#appProfile'),panelJson=document.querySelector('#profileJson'),panelNotice=document.querySelector('#profileStatus');
+function selectedPanel(){return readLocal('pult-panel-'+panelSelect.value,presets[panelSelect.value],validateProfile)}
+function renderPanel(panel){
+ const nav=document.querySelector('#profileButtons');nav.replaceChildren();
+ for(const item of panel.buttons){const btn=document.createElement('button');btn.textContent=item.label;btn.onclick=()=>enqueue(3,item.mod,item.code);nav.append(btn)}
+ panelJson.value=JSON.stringify(panel,null,2);panelNotice.textContent=panel.buttons.length?'Готово':'Добавьте назначенные в OBS клавиши';
+}
+panelSelect.onchange=()=>renderPanel(selectedPanel());
+document.querySelector('#saveProfile').onclick=()=>{try{if(panelJson.value.length>4096)throw Error('Слишком большой JSON');const panel=validateProfile(JSON.parse(panelJson.value));const saved=writeLocal('pult-panel-'+panelSelect.value,panel);renderPanel(panel);panelNotice.textContent=saved?'Сохранено в этом браузере':'Применено временно: хранилище недоступно'}catch(e){panelNotice.textContent=e.message}};
+document.querySelector('#resetProfile').onclick=()=>{if(confirm('Сбросить выбранную панель?')){try{localStorage.removeItem('pult-panel-'+panelSelect.value)}catch{}renderPanel(presets[panelSelect.value])}};
+document.querySelector('#exportProfile').onclick=()=>{try{const panel=validateProfile(JSON.parse(panelJson.value));const blob=new Blob([JSON.stringify(panel,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='pult-panel.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){panelNotice.textContent=e.message}};
+renderPanel(selectedPanel());
+let gameConfig=readLocal('pult-game-v1',defaultGame(),validateGame);
+const deadzone=document.querySelector('#deadzone'),inverts=[],mappings=[];
+for(let i=0;i<4;i++){const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';label.append(check,'Инверсия '+['X','Y','RX','RY'][i]);document.querySelector('#invertAxes').append(label);inverts.push(check)}
+for(let i=0;i<16;i++){const label=document.createElement('label'),select=document.createElement('select');select.setAttribute('aria-label','Выход кнопки '+(i+1));for(let j=0;j<16;j++){const opt=document.createElement('option');opt.value=j;opt.textContent='B'+(j+1);select.append(opt)}label.append('B'+(i+1),select);document.querySelector('#mapping').append(label);mappings.push(select)}
+function fillGame(){deadzone.value=gameConfig.deadzone;document.querySelector('#deadzoneValue').textContent=deadzone.value;inverts.forEach((c,i)=>c.checked=gameConfig.invert[i]);mappings.forEach((c,i)=>c.value=gameConfig.map[i])}
+deadzone.oninput=()=>document.querySelector('#deadzoneValue').textContent=deadzone.value;
+document.querySelector('#saveGame').onclick=()=>{try{const next=validateGame({deadzone:Number(deadzone.value),invert:inverts.map(c=>c.checked),map:mappings.map(c=>Number(c.value))});neutral();gameConfig=next;status.textContent=writeLocal('pult-game-v1',next)?'Геймпад настроен':'Настройка применена временно'}catch(e){status.textContent=e.message}};
+document.querySelector('#resetGame').onclick=()=>{neutral();gameConfig=defaultGame();writeLocal('pult-game-v1',gameConfig);fillGame()};
+fillGame();
 function clearGame(){axes.forEach(a=>a.value=0);buttons=0;gameDirty=true}
 document.querySelector('#center').onclick=clearGame;
 function neutral(){generation++;clearGame();dx=dy=0;queue.length=0;queue.unshift([4]);void pump()}
@@ -129,7 +182,7 @@ document.querySelector("#cancelMacro").onclick=neutral;
 document.querySelector('#neutral').onclick=neutral;document.addEventListener('visibilitychange',()=>{if(document.hidden)neutral()});
 async function pump(){if(busy||maintenance)return;if(queue.length){await send(...queue.shift());return}
  const active=buttons||axes.some(a=>Number(a.value));
- if(gameDirty||(active&&Date.now()-lastGame>=120)){gameDirty=false;lastGame=Date.now();await send(2,...axes.map(a=>wire(Number(a.value))),buttons&255,buttons>>>8);return}
+ if(gameDirty||(active&&Date.now()-lastGame>=120)){gameDirty=false;lastGame=Date.now();await send(2,...mapGame(axes.map(a=>Number(a.value)),buttons,gameConfig));return}
  const mx=clamp(dx),my=clamp(dy);if(mx||my){dx-=mx;dy-=my;await send(1,0,wire(mx),wire(my),0,0,0)}
 }
 setInterval(pump,8);

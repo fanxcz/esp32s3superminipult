@@ -1,4 +1,4 @@
-version = "6.0.0-dev.1"
+version = "6.0.0-dev.2"
 board = "esp32s3"
 flash_bytes = 4194304
 psram_bytes_expected = 2097152

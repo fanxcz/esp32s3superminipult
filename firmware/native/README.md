@@ -1,4 +1,4 @@
-# Pult 6.0.0-dev.1 — Native firmware
+# Pult 6.0.0-dev.2 — Native firmware
 
 Independent Arduino-free target. N++ owns v6 frame parsing, validation, HID report packing and lease policy. The N++ Embedded SDK supplies TinyUSB, WPA2 AP and low-level C adapters through ESP-IDF 5.5.2. The existing serial companion and FULL/STORAGE variants remain unchanged.
 
@@ -76,4 +76,4 @@ The MSC profile exposes an immutable, separately generated raw FAT image (1.75 M
 
 The native CI workflow collects all five profile bundles into a development candidate only after matrix and client tests pass. See [release gate](../../ci/pult6-audit.md). The main-only publication job may publish a prerelease after the required checks and N++ prerequisite succeed; it never creates a stable tag.
 
-The Android CI additionally creates a distinct unsigned `Pult-Android-6.0.0-dev-unsigned.apk` with version code 60 and NativeV6Activity as the launcher. The original source manifest and legacy recovery APK retain version 5.0.0. The v6 APK's explicitly labeled legacy recovery screen still uses the bundled old firmware; the new native firmware ZIP is distributed separately. Release signing credentials and full Android hardware validation are still required.
+The Android CI additionally creates a distinct unsigned `Pult-Android-6.0.0-dev-unsigned.apk` with version code 61 and NativeV6Activity as the launcher. The original source manifest and legacy recovery APK retain version 5.0.0. The v6 APK's explicitly labeled legacy recovery screen still uses the bundled old firmware; the new native firmware ZIP is distributed separately. Release signing credentials and full Android hardware validation are still required.

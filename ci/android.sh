@@ -24,8 +24,8 @@ jar uf "$tmp/base.apk" -C "$tmp/dex" classes.dex
 zipalign -f 4 "$tmp/base.apk" "$apk"
 aapt2 dump badging "$apk" > "$tmp/badging.txt"
 if [[ "${PULT_NATIVE_CANDIDATE:-0}" == 1 ]]; then
-  grep -F "versionCode='60'" "$tmp/badging.txt"
-  grep -F "versionName='6.0.0-dev.1'" "$tmp/badging.txt"
+  grep -F "versionCode='61'" "$tmp/badging.txt"
+  grep -F "versionName='6.0.0-dev.2'" "$tmp/badging.txt"
 fi
 python3 - "$firmware" "$apk" <<'PY'
 import json,sys,zipfile,xml.etree.ElementTree as ET
@@ -37,3 +37,4 @@ for field in ('versionCode','versionName'):
 with zipfile.ZipFile(sys.argv[2]) as apk:
     assert apk.read('assets/esp32_hid.ino.bin')==(Path(sys.argv[1])/'esp32_hid.ino.bin').read_bytes()
 PY
+

@@ -9,7 +9,7 @@ A phone-controlled USB HID device for ESP32-S3 SuperMini, with N++ application l
 
 [Releases](https://github.com/fanxcz/pultesp32s3/releases) · [Native setup](firmware/native/README.md) · [Installation (Russian)](docs/install-native.ru.md) · [Architecture](docs/architecture.md) · [N++ compiler](https://github.com/fanxcz/nplusplus)
 
-**Current source version: 6.0.0-dev.1.** The prerelease is prepared in main but is not published until the release workflow succeeds. Physical-board qualification and APK signing are pending. The legacy signed 4.1.0 release remains available for recovery.
+**Current source version: 6.0.0-dev.2.** Stage 2 is developed separately until the verified stage-1 prerelease is published; its own publication requires all checks again. Physical-board qualification and APK signing are pending. The legacy signed 4.1.0 release remains available for recovery.
 
 ## What Native 6 contains
 
@@ -69,7 +69,7 @@ The timings above are configured intervals, **not measured end-to-end click late
 | [tests](tests) | Host and client regression tests |
 | [ci](ci) | Artifact audit, candidate metadata and release gates |
 
-The [Native release audit](ci/pult6-audit.md) distinguishes host tests, builds and physical validation. [Actions](https://github.com/fanxcz/pultesp32s3/actions) shows live results; a build in the queue is not a passed test. [Changelog](CHANGELOG.md) · [Release notes](ci/release-6-dev.1.md) · [Roadmap](docs/pult-6.md).
+The [Native release audit](ci/pult6-audit.md) distinguishes host tests, builds and physical validation. [Actions](https://github.com/fanxcz/pultesp32s3/actions) shows live results; a build in the queue is not a passed test. [Changelog](CHANGELOG.md) · [Release notes](ci/release-6-dev.2.md) · [Roadmap](docs/pult-6.md).
 
 ## Legacy compatibility and recovery
 

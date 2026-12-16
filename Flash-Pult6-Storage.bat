@@ -9,7 +9,7 @@ exit /b %RESULT%
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$tag = 'v6.0.0-dev.1'
+$tag = 'v6.0.0-dev.2'
 $base = "https://github.com/fanxcz/pultesp32s3/releases/download/$tag"
 $dir = Join-Path $env:LOCALAPPDATA "PultFlasher\$tag"
 [void](New-Item -ItemType Directory -Force $dir)
@@ -57,3 +57,4 @@ $arguments += @('flash-native',$firmware.Path,'--sha256',$firmware.SHA,'--erase-
 & $flasher.Path @arguments
 if ($LASTEXITCODE -ne 0) { throw 'Flash failed. If the device is still in BOOT, retry with a lower baud rate.' }
 Write-Host 'SUCCESS. Reconnect USB without BOOT. Use physical UART for setup credentials.' -ForegroundColor Green
+

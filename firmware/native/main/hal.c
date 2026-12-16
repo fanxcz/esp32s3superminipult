@@ -197,7 +197,7 @@ static esp_err_t status_get(httpd_req_t *req) {
 #endif
     char data[1024];
     int length = snprintf(data, sizeof(data),
-             "{\"version\":\"6.0.0-dev.1\",\"protocol\":6,\"usb\":%s,\"ble\":%s,"
+             "{\"version\":\"6.0.0-dev.2\",\"protocol\":6,\"usb\":%s,\"ble\":%s,"
              "\"usb_disk_bytes\":%llu,\"ota_capacity\":%llu,\"ota_pending_verify\":%s,\"storage\":%s,\"features\":%llu,\"chip_model\":%d,\"cores\":%d,\"revision\":%d,"
              "\"flash_bytes\":%lu,\"uptime_ms\":%llu,\"free_heap\":%lu,\"psram_free\":%lu,"
              "\"fat_capacity\":%lu,\"fat_free\":%lu,\"psram_total\":%lu,\"ramdisk_capacity\":%lu,\"ramdisk_used\":%lu,\"input_mean_us\":%llu,\"input_peak_us\":%llu,\"temperature_milli_c\":%s,"
