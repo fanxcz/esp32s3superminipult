@@ -19,6 +19,17 @@ if(NOT page_result EQUAL 0)
     message(FATAL_ERROR "Failed to compress Pult web UI")
 endif()
 target_include_directories(${COMPONENT_LIB} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+if(PULT_PRIVATE_LOGIN)
+    if(NOT PULT_STORAGE_PROFILE)
+        message(FATAL_ERROR "Private login is supported only for Storage builds")
+    endif()
+    execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/private_login.py"
+        "${CMAKE_BINARY_DIR}/private-login.txt" "${CMAKE_CURRENT_BINARY_DIR}/private_login.h"
+        COMMAND_ERROR_IS_FATAL ANY)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        private_login.py "${CMAKE_BINARY_DIR}/private-login.txt")
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE PULT_PRIVATE_LOGIN=1)
+endif()
 if(NPP_USB_READONLY_MSC)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE PULT_MSC=1)
 else()

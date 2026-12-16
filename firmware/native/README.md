@@ -6,6 +6,16 @@ The compiler and SDK are pinned to the same full commit in pult.toml. Set NPP_CO
 
 The USB interface is keyboard, mouse and four-axis / 16-button gamepad. Credentials are random per boot, printed on **physical UART** (3.3 V, board-specific wiring); USB-OTG uses the shared internal PHY, so USB Serial/JTAG cannot be assumed available. Connect to the private AP, open http://192.168.4.1/ and enter the UART credentials. Local HTTP only; do not expose it outside the private AP. Native clients use Basic authentication and X-Pult-Client: native-v6 without an Origin header. Browser clients require exact local Origin. No CORS. USB mounting and report behavior need hardware verification.
 
+## Personal Storage build
+
+For a single device without a UART adapter, add `-DPULT_PRIVATE_LOGIN=ON`
+to the Storage configuration. The first configure generates `private-login.txt`
+inside the build directory. Keep a private copy before cleaning the build.
+The same file is reused on rebuilds; the Wi-Fi password and 32-character PIN
+survive power cycles. Login is `pult`. The firmware contains these credentials:
+keep the build directory and its binaries private. Public builds use the
+per-boot UART setup above.
+
 ## Binary protocol 6
 
 POST /input, application/octet-stream, exactly 8 bytes: version=6, opcode, six payload bytes.

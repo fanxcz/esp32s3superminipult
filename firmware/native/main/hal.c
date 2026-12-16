@@ -4,6 +4,9 @@
 #include <stdio.h>
 #include <string.h>
 #include "bootloader_random.h"
+#ifdef PULT_PRIVATE_LOGIN
+#include "private_login.h"
+#endif
 #include "esp_random.h"
 #include "esp_mac.h"
 #include "esp_chip_info.h"
@@ -373,9 +376,14 @@ void app_main(void) {
     unsigned char encoded[60];
     size_t encoded_length = 0;
     uint8_t mac[6];
+#ifdef PULT_PRIVATE_LOGIN
+    memcpy(password, PRIVATE_WIFI, sizeof(PRIVATE_WIFI));
+    memcpy(pin, PRIVATE_PIN, sizeof(PRIVATE_PIN));
+#else
     bootloader_random_enable();
     random_hex(password, 16); random_hex(pin, 16);
     bootloader_random_disable();
+#endif
     if (esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP) != ESP_OK) return;
     snprintf(ssid, sizeof(ssid), "Pult6-%02X%02X%02X", mac[3], mac[4], mac[5]);
     snprintf(credential, sizeof(credential), "pult:%s", pin);
@@ -415,9 +423,11 @@ void app_main(void) {
     if (!hid_requests || !hid_replies) return;
     if (xTaskCreatePinnedToCore(hid_worker, "pult-hid", 4096, NULL, 6, &hid_task, 1) != pdPASS) return;
     if (!start_server()) return;
+#ifndef PULT_PRIVATE_LOGIN
     // Physical UART only. USB-OTG uses the shared internal PHY.
     printf("PULT6_SETUP Wi-Fi=%s password=%s login=pult pin=%s address=http://192.168.4.1/\n",
            ssid, password, pin);
+#endif
     memset(pin, 0, sizeof(pin)); memset(password, 0, sizeof(password)); memset(credential, 0, sizeof(credential));
 }
 static void hid_worker(void *arg) {
