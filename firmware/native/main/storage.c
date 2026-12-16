@@ -20,6 +20,14 @@ bool pult_native_trusted(httpd_req_t *);
 
 static bool mounted;
 static atomic_uint fat_total, fat_free;
+#ifdef PULT_PC_CHANNEL
+#include "tinyusb.h"
+#include "tusb.h"
+#include "esp_crc.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+static void usb_files(void *arg);
+#endif
 static uint8_t buffer[4096];
 #define ROOT "/nppfat"
 #define FILE_LIMIT UINT64_C(2097152)
@@ -37,6 +45,9 @@ size_t pult_native_storage_free(void) { return atomic_load(&fat_free); }
 bool pult_native_storage_start(void) {
     mounted = npp_hal_sdk_fat_mount();
     if (mounted) { (void)remove(TEMP_PATH); refresh_capacity(); }
+#ifdef PULT_PC_CHANNEL
+    if (mounted) xTaskCreate(usb_files, "usb-files", 6144, NULL, 3, NULL);
+#endif
     return mounted;
 }
 bool pult_native_storage_ready(void) { return mounted; }
@@ -56,6 +67,105 @@ static bool valid_name(const char *name) {
     }
     return base && (!dot || ext);
 }
+
+#ifdef PULT_PC_CHANNEL
+// One command per exchange. Only hold the shared file slot during a transfer.
+static bool transfer(void *data, size_t size, bool send) {
+    uint8_t *p = data;
+    TickType_t last = xTaskGetTickCount();
+    while (size) {
+        if (!tud_cdc_connected() || xTaskGetTickCount()-last > pdMS_TO_TICKS(3000)) return false;
+        size_t n = send ? tud_cdc_write(p,size) : tud_cdc_read(p,size);
+        if (send) tud_cdc_write_flush();
+        if (!n) { vTaskDelay(1); continue; }
+        p += n;
+        size -= n;
+        last = xTaskGetTickCount();
+    }
+    return true;
+}
+
+static bool reply(uint32_t code) { return transfer(&code,4,true); }
+
+typedef struct {
+    char magic[4], op, name[13];
+    uint8_t reserved[2];
+    uint32_t size, crc, header_crc;
+} request_t;
+_Static_assert(sizeof(request_t)==32, "USB file header");
+
+static void execute_file(const request_t *req) {
+    if (req->op=='L') {
+        DIR *dir=opendir(ROOT);
+        if (!dir) { reply(500); return; }
+        struct dirent *entry;
+        bool ok=reply(200);
+        while (ok && (entry=readdir(dir))) {
+            if (!valid_name(entry->d_name)) continue;
+            char path[32], name[13]={0};
+            struct stat st;
+            snprintf(path,sizeof(path),ROOT "/%.12s",entry->d_name);
+            if (stat(path,&st) || !S_ISREG(st.st_mode)) continue;
+            strcpy(name,entry->d_name);
+            ok=transfer(name,13,true) && reply(st.st_size);
+        }
+        closedir(dir);
+        if (ok) { char end[13]={0}; transfer(end,13,true); }
+        return;
+    }
+    if (req->name[12] || !valid_name(req->name)) { reply(400); return; }
+    char path[32];
+    snprintf(path,sizeof(path),ROOT "/%s",req->name);
+    struct stat st;
+    bool exists=stat(path,&st)==0;
+    bool put=req->op=='P';
+    if (!put && (!exists || !S_ISREG(st.st_mode))) { reply(404); return; }
+    if (req->op=='D') {
+        bool removed=npp_hal_sdk_fat_remove((uint8_t*)req->name,strlen(req->name));
+        refresh_capacity();
+        reply(removed ? 200 : 500);
+        return;
+    }
+    if (!put && req->op!='G') { reply(400); return; }
+    if (put && (exists || req->size>atomic_load(&fat_free))) { reply(409); return; }
+    uint32_t left=put ? req->size : st.st_size;
+    if (left>FILE_LIMIT || (put && !left)) { reply(400); return; }
+    FILE *f=fopen(put ? TEMP_PATH : path,put ? "wb" : "rb");
+    if (!f) { reply(500); return; }
+    bool ok=reply(200) && (put || reply(left));
+    uint32_t crc=0;
+    while (ok && left) {
+        size_t n=left>sizeof(buffer) ? sizeof(buffer) : left;
+        ok=put ? transfer(buffer,n,false) && fwrite(buffer,1,n,f)==n
+               : fread(buffer,1,n,f)==n && transfer(buffer,n,true);
+        if (ok) crc=esp_crc32_le(crc,buffer,n);
+        left-=n;
+    }
+    if (fclose(f)) ok=false;
+    if (put) {
+        ok=ok && crc==req->crc && !rename(TEMP_PATH,path);
+        if (!ok) remove(TEMP_PATH);
+        refresh_capacity();
+        reply(ok ? 200 : 500);
+    } else if (ok) reply(crc);
+}
+
+static void usb_files(void *arg) {
+    (void)arg;
+    for (;;) {
+        if (!tud_cdc_connected() || !tud_cdc_available()) { vTaskDelay(pdMS_TO_TICKS(5)); continue; }
+        request_t req;
+        if (!transfer(&req,sizeof(req),false) || memcmp(req.magic,"PF6!",4) ||
+            req.header_crc!=esp_crc32_le(0,(uint8_t*)&req,28)) {
+            tud_cdc_read_flush();
+            continue;
+        }
+        if (!pult_files_take()) { reply(503); continue; }
+        execute_file(&req);
+        pult_files_release();
+    }
+}
+#endif
 
 static esp_err_t fail(httpd_req_t *req, unsigned status) {
     const char *line = status == 403 ? "403 Forbidden" :

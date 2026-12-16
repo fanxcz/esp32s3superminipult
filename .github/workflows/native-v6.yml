@@ -50,12 +50,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: fanxcz/nplusplus
-          ref: 72446b867b56a26d5b5d7e9085ea4558e195f676
+          ref: 230b5e6795baacecf365295409385896f7bcce7b
           path: npp-compiler
       - uses: actions/checkout@v4
         with:
           repository: fanxcz/nplusplus
-          ref: 72446b867b56a26d5b5d7e9085ea4558e195f676
+          ref: 230b5e6795baacecf365295409385896f7bcce7b
           path: npp-sdk
       - run: sh ci/host-tools.sh
       - run: |
@@ -164,7 +164,7 @@ jobs:
           done
           (cd release-files && sha256sum --strict -c SHA256SUMS.txt)
           cp Flash-Pult6-Storage.bat Measure-Pult-Latency.bat release-files/
-          zip -q release-files/Pult-6.0.0-dev-desktop-source.zip companion/pult_native.py companion/pult_native_ui.py companion/pult_native_usb.py companion/pult_latency.py companion/screen_share.py companion/screen-requirements.txt Measure-Pult-Latency.bat firmware/native/README.md
+          zip -q release-files/Pult-6.0.0-dev-desktop-source.zip companion/pult_native.py companion/pult_native_ui.py companion/pult_native_usb.py companion/pult_files.py companion/art/* companion/pult_latency.py companion/screen_share.py companion/screen-requirements.txt Measure-Pult-Latency.bat firmware/native/README.md
           test -s release-files/Pult-Android-6.0.0-dev-unsigned.apk
           (cd release-files && sha256sum Flash-Pult6-Storage.bat Measure-Pult-Latency.bat Pult-6.0.0-dev-desktop-source.zip Pult-Android-6.0.0-dev-unsigned.apk Pult-Flasher-windows.exe Pult-Flasher-linux Pult-Flasher-macos >> SHA256SUMS.txt && sha256sum --strict -c SHA256SUMS.txt)
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"

@@ -8,6 +8,8 @@
 typedef struct { httpd_req_t *req; pult_file_handler handler; } job_t;
 static QueueHandle_t jobs;
 static SemaphoreHandle_t slot;
+bool pult_files_take(void) { return slot && xSemaphoreTake(slot,0)==pdTRUE; }
+void pult_files_release(void) { xSemaphoreGive(slot); }
 static void worker(void *arg) {
     (void)arg;
     job_t job;

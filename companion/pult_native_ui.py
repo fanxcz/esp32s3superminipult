@@ -3,7 +3,9 @@ import queue
 import threading
 import time
 import tkinter as tk
-from tkinter import ttk
+from tkinter import ttk, filedialog, messagebox, simpledialog
+from pathlib import Path
+import pult_files
 from pult_native import NativeClient, mouse, game, key, click, neutral
 from pult_native_usb import UsbClient
 
@@ -12,8 +14,14 @@ class Remote(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Pult 6 · fanxcz")
-        self.geometry("740x640")
-        self.minsize(680,590)
+        self.geometry("820x720")
+        self.minsize(690,630)
+        art=Path(__file__).with_name("art")
+        self.images={p.stem:tk.PhotoImage(file=str(p)) for p in art.glob("*.png")}
+        self.iconphoto(True,self.images["pult"])
+        self.file_events=queue.Queue()
+        self.file_busy=False
+        self.listed=None
         style = ttk.Style(self)
         style.theme_use("clam")
         self.configure(bg="#101923")
@@ -27,6 +35,11 @@ class Remote(tk.Tk):
         style.configure("TProgressbar", background="#61d6b3")
         style.configure("TScale", background="#61d6b3")
         style.configure("Stop.TButton", background="#773b4a")
+        style.configure("Treeview",rowheight=32,background="#172939",fieldbackground="#172939")
+        style.configure("Treeview.Heading",background="#25394e",padding=6)
+        style.map("Treeview",background=[("selected","#24665f")])
+        style.configure("Mint.TButton",background="#80ead2",foreground="#102134")
+        style.map("Mint.TButton",background=[("active","#b3f6e8")])
         self.client = None
         self.work = queue.Queue(maxsize=1)
         self.results = queue.Queue()
@@ -49,10 +62,10 @@ class Remote(tk.Tk):
         panel = ttk.Frame(self, padding=16)
         panel.pack(fill="both", expand=True)
         title=ttk.Frame(panel);title.pack(fill="x",pady=(0,8))
-        ttk.Label(title, text="Pult 6", font=("Segoe UI", 22, "bold")).pack(side="left")
+        ttk.Label(title, text="  Pult 6", image=self.images["pult"],compound="left",font=("Segoe UI", 22, "bold")).pack(side="left")
         ttk.Label(title,text="ESP32-S3   /   STORAGE",foreground="#75dfbf").pack(side="right")
         top = ttk.Frame(panel); top.pack(fill="x")
-        ttk.Button(top, text="По USB", command=self.connect).pack(side="left")
+        ttk.Button(top, text="По USB", style="Mint.TButton",command=self.connect).pack(side="left")
         ttk.Label(top,text="PIN для Wi-Fi (если нужен)").pack(side="left",padx=9)
         ttk.Entry(top, textvariable=self.secret, show="•",width=12).pack(side="left", fill="x", expand=True)
         ttk.Button(top, text="По Wi-Fi", command=lambda:self.connect(False)).pack(side="left",padx=(8,0))
@@ -60,15 +73,30 @@ class Remote(tk.Tk):
         ttk.Button(panel,text="Отпустить всё     Esc",style="Stop.TButton",command=self.release).pack(side="bottom",fill="x",pady=(10,0))
         book=ttk.Notebook(panel);book.pack(fill="both",expand=True)
         control,gamepad,storage=[ttk.Frame(book,padding=12) for _ in range(3)]
-        for tab,name in [(control,"Управление"),(gamepad,"Геймпад"),(storage,"Хранилище")]:
-            book.add(tab,text=name)
+        for tab,name,icon in [(control,"Управление","mouse"),(gamepad,"Геймпад","game"),(storage,"Хранилище","folder")]:
+            book.add(tab,text="  "+name,image=self.images[icon],compound="left")
+        self.book,self.storage=book,storage
         ttk.Label(storage,textvariable=self.disk,font=("Segoe UI",13,"bold")).pack(anchor="w",pady=12)
         ttk.Progressbar(storage,variable=self.usage,maximum=100).pack(fill="x")
-        ttk.Label(storage,text="Для работы с файлами подключитесь к сети Pult6 на телефоне\nи откройте http://192.168.4.1 → Flash.\n\nUSB передаёт команды и показывает заполнение памяти.\nДиск в Проводнике не появляется.",justify="left").pack(anchor="w",pady=24)
+        actions=ttk.Frame(storage);actions.pack(fill="x",pady=10)
+        for op,text,icon in [("P","На плату","upload"),("G","На ПК","download"),("L","Обновить","folder"),("D","Удалить",None)]:
+            ttk.Button(actions,text=text,image=self.images[icon] if icon else "",compound="left",
+                       command=lambda o=op:self.files(o)).pack(side="left",expand=True,fill="x",padx=2)
+        self.file_note=tk.StringVar(value="USB  /  Имена 8.3  ·  до 2 МиБ")
+        ttk.Label(storage,textvariable=self.file_note,foreground="#87e9d1",wraplength=620).pack(side="bottom",anchor="w",pady=5)
+        self.table=ttk.Treeview(storage,columns=("name","size"),show="headings",selectmode="browse",height=4)
+        self.table.heading("name",text="Имя файла");self.table.heading("size",text="Размер")
+        self.table.column("size",anchor="center")
+        bar=ttk.Scrollbar(storage,command=self.table.yview)
+        bar.pack(side="right",fill="y");self.table.configure(yscrollcommand=bar.set)
+        self.table.pack(fill="both",expand=True)
+        self.table.bind("<Double-1>",lambda e:self.files("G"))
         panel=control
         pad = tk.Canvas(panel, bg="#192c3d", height=104, highlightthickness=0)
         pad.pack(fill="both",expand=True)
         self.pad=pad
+        board=pad.create_image(0,0,image=self.images["board"],anchor="e")
+        pad.bind("<Configure>",lambda e:pad.coords(board,e.width-12,e.height//2))
         self.pad_text=pad.create_text(20, 20, anchor="nw", text="", fill="#bed5e6",font=("Segoe UI",11))
         pad.bind("<ButtonPress-1>", lambda e: setattr(self, "last", (e.x, e.y)) if isinstance(self.client,NativeClient) else None)
         pad.bind("<B1-Motion>", self.move)
@@ -99,11 +127,46 @@ class Remote(tk.Tk):
                 b.bind("<ButtonRelease-1>",lambda e,m=bit:self.game_button(m,False))
                 b.bind("<Leave>",lambda e,m=bit:self.game_button(m,False))
         self.bind("<Escape>",lambda e:self.release())
-        book.bind("<<NotebookTabChanged>>",lambda e:self.release() if self.ready else None)
+        book.bind("<<NotebookTabChanged>>",self.tab_changed)
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.bind("<FocusOut>", self.focus_out)
         self.after(8,self.tick)
         self.after(100,self.connect)
+
+    def tab_changed(self,event):
+        if self.ready:self.release()
+        self.listed=None
+
+    def files(self,op):
+        if self.file_busy:return
+        if not self.ready or not isinstance(self.client,UsbClient):
+            self.file_note.set("Подключите плату по USB. Для Wi-Fi откройте http://192.168.4.1")
+            return
+        serial=self.client.serial
+        name,path="",None
+        if op=="P":
+            path=filedialog.askopenfilename()
+            if not path:return
+            name=simpledialog.askstring("На плату","Имя 8.3: латиница, цифры, _ и -",initialvalue=Path(path).name)
+            if not name:return
+        elif op in ("G","D"):
+            chosen=self.table.selection()
+            if not chosen:
+                self.file_note.set("Выберите файл в списке");return
+            name=chosen[0]
+            if op=="D" and not messagebox.askyesno("Удалить файл",f"Удалить {name} с платы?"):return
+            if op=="G":
+                path=filedialog.asksaveasfilename(initialfile=name)
+                if not path:return
+                if Path(path).exists():
+                    self.file_note.set("Выберите новое имя, чтобы сохранить оба файла");return
+        def transfer():
+            try:
+                rows=pult_files.run(serial,op,name,path,lambda p:self.file_events.put(("progress",f"{name}  ·  {p:.0f}%")))
+                self.file_events.put(("done",rows))
+            except Exception as exc:self.file_events.put(("error",str(exc)))
+        self.file_note.set("Обмен по USB…");self.file_busy=True
+        threading.Thread(target=transfer,daemon=True).start()
 
     def row(self,parent,items):
         r=ttk.Frame(parent);r.pack(fill="x",pady=3)
@@ -111,7 +174,10 @@ class Remote(tk.Tk):
             ttk.Button(r,text=title,command=lambda p=packet:self.offer(p)).pack(side="left",fill="x",expand=True)
 
     def connect(self, usb=True):
-        if self.busy:return
+        if self.busy or self.file_busy:return
+        self.listed=None
+        self.table.delete(*self.table.get_children())
+        self.file_note.set("USB  /  Имена 8.3  ·  до 2 МиБ" if usb else "Файлы по Wi-Fi: http://192.168.4.1")
         try: client=UsbClient() if usb else NativeClient(self.secret.get().strip(),persistent=True)
         except ValueError as e:self.status.set(str(e));return
         if self.client:self.client.close()
@@ -193,6 +259,19 @@ class Remote(tk.Tk):
             except Exception as e:self.results.put((epoch,False,str(e),None))
 
     def tick(self):
+        while not self.file_events.empty():
+            kind,value=self.file_events.get_nowait()
+            if kind!="progress":self.file_busy=False
+            if kind=="done":
+                self.table.delete(*self.table.get_children())
+                for name,size in sorted(value):
+                    self.table.insert("","end",iid=name,values=(name,f"{size:,} Б".replace(","," ")))
+                self.file_note.set(f"Файлов: {len(value)}   /   Имена 8.3  ·  до 2 МиБ")
+                self.last_status=0
+            else:self.file_note.set(value)
+        if self.ready and isinstance(self.client,UsbClient) and not self.file_busy and not self.closing and self.book.select()==str(self.storage) and not self.listed:
+            self.listed=True
+            self.files("L")
         while not self.results.empty():
             epoch,ready,msg,info=self.results.get_nowait()
             if epoch!=self.epoch:continue
@@ -202,7 +281,7 @@ class Remote(tk.Tk):
                 free=(info or {}).get("fat_free",0)
                 self.disk.set(f"Flash  ·  свободно {free/1048576:.2f} из {total/1048576:.2f} МиБ" if total else "Хранилище недоступно")
                 self.usage.set(100*(total-free)/total if total else 0)
-            if not ready:self.clear()
+            if not ready:self.clear();self.listed=None
         if self.closing:
             if not self.busy:
                 if self.pending:self.dispatch(self.pending.pop(0))
@@ -224,6 +303,8 @@ class Remote(tk.Tk):
         self.after(8,self.tick)
 
     def close(self):
+        if self.file_busy:
+            self.file_note.set("Дождитесь завершения передачи");return
         if self.closing:return
         self.closing=True;self.release()
         self.after(3500,self.destroy)

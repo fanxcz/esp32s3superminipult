@@ -25,11 +25,24 @@ leave the PIN field empty in Android and desktop clients for this mode.
 ## Windows remote over USB
 
 Storage exposes a vendor HID feature report in addition to the keyboard,
-mouse and gamepad. Run `python -m pip install hidapi` and
+mouse and gamepad. Run `python -m pip install hidapi pyserial` and
 `python companion/pult_native.py gui` from the repository root.
 The desktop app reads free space and sends controls without joining Wi-Fi.
-File transfers still use the web panel. For a standalone Windows executable,
-install PyInstaller and run `python -m PyInstaller --onefile --windowed --name Pult-PC companion/pult_native.py`.
+Storage uses USB CDC for files (303A:4005). Use the Storage tab to list,
+upload, download or delete files over the same cable. The attached USB host
+has direct access without a PIN. The PC matches the serial number to the HID
+device. Transfers use CRC32, 8.3 names and up to 2 MiB per file. Uploads
+are staged before rename and never overwrite an existing file. Older 4004
+boards support controls only. Use a fresh sdkconfig with the Storage defaults
+when upgrading, so that TinyUSB CDC is enabled.
+
+For a standalone Windows executable, install PyInstaller and run
+`python -m PyInstaller --onefile --windowed --name Pult-PC --icon companion/art/pult.ico --add-data "companion/art:art" companion/pult_native.py`.
+
+The SuperMini illustration is a stylized model. From the repository root run
+`blender -b --factory-startup -P hardware/render_pult.py`, resize `dist/art/icons.png`
+in Paint to 75% (576 × 384, transparent PNG) as `dist/art/Pult-Paint.png`,
+then run `python hardware/export_art.py` with Pillow installed.
 
 ## Binary protocol 6
 

@@ -19,7 +19,13 @@ aside{padding:0 14px;font-size:15px}aside a{display:block;padding:9px 0;border-b
 summary{font-weight:bold;cursor:pointer;padding:9px 0}label{display:block;color:#892f13;background:#ffe5d4;padding:12px;margin:12px 0}input{width:19px;height:19px;vertical-align:middle}
 .native-hero{grid-template-columns:1fr minmax(240px,320px);gap:24px}.native-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}.native-stat{background:#e8eee8;padding:16px;border:1px solid #b5c5b9;border-radius:12px}.native-stat b{display:block;font:800 24px/1.1 system-ui;letter-spacing:-.05em}.native-stat span{display:block;font-size:13px;margin-top:8px}.native-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}footer{border:0;border-top:2px solid;justify-content:space-between;font-size:14px}button:disabled{opacity:.55}
 @media(max-width:730px){header,section{display:block;padding:24px 0}figure{display:flex;align-items:center;text-align:left;gap:14px;margin-top:16px;padding:0;border:0}img{margin:0;width:114px}aside{padding:0}.num{display:block;margin-bottom:8px}nav{gap:12px}nav strong{font-size:19px}nav a{font-size:14px}footer{flex-wrap:wrap}}
-</style>
+body{background:radial-gradient(ellipse at 75% 15%,#173b47,transparent 42%),#0b1220;color:#eaf5ff}
+nav,footer,section{border-color:#304058}nav strong:before{background:url(pult.png) center/contain;width:38px;height:38px;vertical-align:middle}
+a,small,.num{color:#7fe3cc}button,.primary{background:#80edd4;color:#0c2332;border-radius:14px}
+.native-hero{grid-template-columns:1fr 1fr}.native-stat{background:#152538;border-color:#31465a;border-radius:18px}
+.native-stat b{color:#b4b6ff}.product{grid-column:1/-1;width:90%;margin:auto;filter:drop-shadow(0 24px 24px #02081888)}
+.native-actions{margin-top:24px}.native-stats{margin-top:20px}
+</style><link rel="icon" href="pult.png">
 <main>
 <nav><strong>PULT 6 NATIVE</strong><a href="https://github.com/fanxcz/pultesp32s3">GitHub</a><button id="lang">Русский</button></nav>
 <header class="native-hero"><div><small>ESP32-S3 SuperMini / N++ / ESP-IDF</small>
@@ -28,6 +34,7 @@ summary{font-weight:bold;cursor:pointer;padding:9px 0}label{display:block;color:
 <div class="native-actions"><a class="primary" href="https://github.com/fanxcz/pultesp32s3/releases" data-ru="Проверить релизы">Check releases</a><a href="https://github.com/fanxcz/pultesp32s3/blob/main/Flash-Pult6-Storage.bat" data-ru="BAT для Storage">Storage BAT</a></div>
 <p><a href="https://github.com/fanxcz/pultesp32s3/blob/main/docs/install-native.ru.md" data-ru="Установка Native 6">Native 6 installation</a> · <a href="https://github.com/fanxcz/pultesp32s3/actions" data-ru="Статус сборок">Build status</a></p>
 </div><div class="native-stats">
+<img class="product" src="supermini.png" alt="Pult 6 · SuperMini / Blender">
 <div class="native-stat"><b>2.5 MiB</b><span data-ru="Сырой FAT-раздел">Raw FAT partition</span></div>
 <div class="native-stat"><b>~2 MiB</b><span data-ru="Временный RAM-диск">Volatile RAM disk</span></div>
 <div class="native-stat"><b>1 ms</b><span data-ru="Запрос USB-опроса">USB polling request</span></div>

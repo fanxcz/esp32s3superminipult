@@ -49,10 +49,30 @@ public final class NativeV6Activity extends Activity {
     private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
     private String tr(String ru,String en){return Lang.t(ru,en);}
     private void label(LinearLayout root,String value){
-        TextView t=new TextView(this);t.setText(value);t.setTextSize(17);t.setPadding(0,dp(9),0,dp(3));root.addView(t);
+        TextView t=new TextView(this);t.setText(value);t.setTextSize(15);t.setTextColor(0xffc1d4e5);t.setPadding(0,dp(14),0,dp(7));root.addView(t);
+    }
+    private void heading(LinearLayout root,String value,int icon){
+        label(root,value);
+        TextView t=(TextView)root.getChildAt(root.getChildCount()-1);
+        android.graphics.drawable.Drawable d=getDrawable(icon);
+        d.setBounds(0,0,dp(36),dp(36));
+        t.setCompoundDrawables(d,null,null,null);t.setCompoundDrawablePadding(dp(9));
+        t.setTextSize(20);t.setTextColor(0xffecf7ff);t.setTypeface(null,1);
+    }
+    private android.graphics.drawable.GradientDrawable tile(int color){
+        android.graphics.drawable.GradientDrawable shape=new android.graphics.drawable.GradientDrawable();
+        shape.setColor(color);shape.setCornerRadius(dp(15));shape.setStroke(dp(1),0xff304862);return shape;
+    }
+    private void field(EditText t){
+        t.setTextColor(0xffecf7ff);t.setHintTextColor(0xff9aafc7);t.setBackground(tile(0xff101c2c));
+        t.setPadding(dp(14),dp(10),dp(14),dp(10));
     }
     private Button button(LinearLayout row,String text,Runnable action){
-        Button b=new Button(this);b.setText(text);b.setOnClickListener(v->action.run());row.addView(b,new LinearLayout.LayoutParams(0,dp(48),1));return b;
+        Button b=new Button(this);b.setText(text);b.setOnClickListener(v->action.run());
+        b.setAllCaps(false);b.setTextColor(0xffebf6ff);b.setTextSize(14);b.setPadding(dp(3),0,dp(3),0);
+        b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x6677ecd2),tile(0xff203149),null));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(50),1);
+        lp.setMargins(dp(2),dp(3),dp(2),dp(3));row.addView(b,lp);return b;
     }
     private LinearLayout row(LinearLayout parent){LinearLayout r=new LinearLayout(this);parent.addView(r);return r;}
     @Override public void onCreate(Bundle state){
@@ -60,18 +80,27 @@ public final class NativeV6Activity extends Activity {
         ScrollView scroll=new ScrollView(this);
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(14),dp(10),dp(14),dp(16));
         scroll.addView(root);setContentView(scroll);
-        label(root,"Pult 6.0 · Native USB (dev)");
-        button(row(root),tr("Режим 5.x / восстановление","Legacy 5.x / recovery"),()->startActivity(new android.content.Intent(this,MainActivity.class)));
+        scroll.setBackgroundColor(0xff0b1220);
+        getWindow().setStatusBarColor(0xff0b1220);getWindow().setNavigationBarColor(0xff0b1220);
+        LinearLayout hero=row(root);hero.setBackground(tile(0xff15263a));hero.setGravity(16);hero.setPadding(dp(10),dp(12),dp(10),dp(12));
+        LinearLayout title=new LinearLayout(this);title.setOrientation(LinearLayout.VERTICAL);
+        hero.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        heading(title,"Pult 6",R.drawable.pult_pult);label(title,"ESP32-S3  /  Native");
+        android.widget.ImageView board=new android.widget.ImageView(this);board.setImageResource(R.drawable.supermini);
+        hero.addView(board,new LinearLayout.LayoutParams(dp(124),dp(100)));
         label(root,tr("Подключитесь к Wi-Fi Pult6. Если вход только по Wi-Fi, оставьте PIN пустым.","Join Pult6 Wi-Fi. Leave PIN empty for Wi-Fi-only builds."));
         secret=new EditText(this);secret.setSingleLine(true);secret.setHint("PIN");secret.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
         secret.setSaveEnabled(false);root.addView(secret);
-        button(row(root),tr("Подключить","Connect"),this::connect);
+        field(secret);
+        Button connectButton=button(row(root),tr("Подключить","Connect"),this::connect);
+        connectButton.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff76e5cb));connectButton.setTextColor(0xff102134);
         status=new TextView(this);status.setText(tr("Не подключено","Disconnected"));root.addView(status);
         button(row(root),tr("Файлы и OTA (Web)","Files and OTA (Web)"),()->{
             release();
             startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("http://192.168.4.1/")));
         });
-        label(root,tr("Трекпад","Trackpad"));
+        status.setTextColor(0xff80ebd1);status.setPadding(dp(5),dp(8),dp(5),dp(8));
+        heading(root,tr("Трекпад","Trackpad"),R.drawable.pult_mouse);
         pad=new Trackpad(this,new Trackpad.Gestures(){
             public void move(int x,int y){if(ready){dx=bounded(dx+x);dy=bounded(dy+y);}}
             public void scroll(int steps){if(ready)wheel=bounded(wheel+steps);}
@@ -99,7 +128,8 @@ public final class NativeV6Activity extends Activity {
         label(root,tr("Макросы · HID-коды","Macros · HID codes"));
         EditText macro=new EditText(this);macro.setSingleLine(true);macro.setHint("62,79,41");macro.setText("62,79,41");root.addView(macro);
         button(row(root),tr("Выполнить макрос","Run macro"),()->runMacro(macro.getText().toString()));
-        label(root,tr("Геймпад · два стика","Gamepad · two sticks"));
+        field(macro);
+        heading(root,tr("Геймпад · два стика","Gamepad · two sticks"),R.drawable.pult_game);
         LinearLayout sticks=row(root);
         sticks.addView(new Stick(this,(x,y)->{axes[0]=x;axes[1]=y;gameDirty=true;}),new LinearLayout.LayoutParams(0,dp(142),1));
         sticks.addView(new Stick(this,(x,y)->{axes[2]=x;axes[3]=y;gameDirty=true;}),new LinearLayout.LayoutParams(0,dp(142),1));
@@ -116,6 +146,7 @@ public final class NativeV6Activity extends Activity {
             }
         }
         button(row(root),tr("Отпустить всё","Release all"),this::release);
+        button(row(root),tr("Режим 5.x / восстановление","Legacy 5.x / recovery"),()->startActivity(new android.content.Intent(this,MainActivity.class)));
         label(root,tr("Данные передаются только по локальному Wi-Fi, без TLS. При потере соединения плата сбрасывает удерживаемые отчёты.","Local Wi-Fi only, no TLS. The board releases held reports when the connection is lost."));
     }
     private static int bounded(int v){return Math.max(-4096,Math.min(4096,v));}

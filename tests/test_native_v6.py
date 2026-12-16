@@ -22,6 +22,27 @@ class Connection:
     def close(self):self.closed=True
 
 class NativeTests(unittest.TestCase):
+    def test_file_protocol(self):
+        import io,struct,zlib,pult_files
+        class Port(io.BytesIO):
+            def write(self,data):
+                self.packet=data
+                return len(data)
+        ok=struct.pack("<I",200)
+        port=Port(ok+b"TEST.BIN".ljust(13,b"\0")+struct.pack("<I",256)+bytes(13))
+        self.assertEqual(pult_files.exchange(port,"L"),[("TEST.BIN",256)])
+        self.assertEqual(len(port.packet),32)
+        self.assertEqual(port.packet[28:],struct.pack("<I",zlib.crc32(port.packet[:28])))
+        content=bytes(range(256))
+        reply=ok+struct.pack("<I",256)+content
+        with self.assertRaises(OSError):
+            pult_files.exchange(Port(reply+bytes(4)),"G","TEST.BIN")
+        self.assertEqual(pult_files.exchange(Port(reply+struct.pack("<I",zlib.crc32(content))),"G","TEST.BIN"),content)
+        with self.assertRaises(ValueError):
+            pult_files.exchange(Port(),"D","../A")
+        with self.assertRaises(OSError):
+            pult_files.exchange(Port(struct.pack("<I",409)),"P","TEST.BIN",content)
+
     def test_wifi_only(self):
         connection=Connection("192.168.4.1",80,1.5)
         client=NativeClient("",lambda *a,**kw:connection)

@@ -27,7 +27,7 @@ class UsbClient:
                     import hid
                 except ImportError as error:
                     raise OSError("Для USB установите hidapi") from error
-                devices = [d for d in hid.enumerate(0x303A, 0x4004)
+                devices = [d for pid in (0x4005,0x4004) for d in hid.enumerate(0x303A, pid)
                            if d["usage_page"] == 0xFF42 and d["usage"] == 1
                            and (not self.serial or d["serial_number"] == self.serial)]
                 if len(devices) != 1:
