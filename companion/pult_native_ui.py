@@ -95,8 +95,6 @@ class Remote(tk.Tk):
         pad = tk.Canvas(panel, bg="#192c3d", height=104, highlightthickness=0)
         pad.pack(fill="both",expand=True)
         self.pad=pad
-        board=pad.create_image(0,0,image=self.images["board"],anchor="e")
-        pad.bind("<Configure>",lambda e:pad.coords(board,e.width-12,e.height//2))
         self.pad_text=pad.create_text(20, 20, anchor="nw", text="", fill="#bed5e6",font=("Segoe UI",11))
         pad.bind("<ButtonPress-1>", lambda e: setattr(self, "last", (e.x, e.y)) if isinstance(self.client,NativeClient) else None)
         pad.bind("<B1-Motion>", self.move)

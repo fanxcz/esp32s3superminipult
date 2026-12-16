@@ -86,8 +86,6 @@ public final class NativeV6Activity extends Activity {
         LinearLayout title=new LinearLayout(this);title.setOrientation(LinearLayout.VERTICAL);
         hero.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         heading(title,"Pult 6",R.drawable.pult_pult);label(title,"ESP32-S3  /  Native");
-        android.widget.ImageView board=new android.widget.ImageView(this);board.setImageResource(R.drawable.supermini);
-        hero.addView(board,new LinearLayout.LayoutParams(dp(124),dp(100)));
         label(root,tr("Подключитесь к Wi-Fi Pult6. Если вход только по Wi-Fi, оставьте PIN пустым.","Join Pult6 Wi-Fi. Leave PIN empty for Wi-Fi-only builds."));
         secret=new EditText(this);secret.setSingleLine(true);secret.setHint("PIN");secret.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
         secret.setSaveEnabled(false);root.addView(secret);

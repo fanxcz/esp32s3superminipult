@@ -162,14 +162,10 @@ bool pult_native_authorized(httpd_req_t *req) {
 #endif
 }
 static esp_err_t artwork(httpd_req_t *req) {
-    extern const uint8_t _binary_board_webp_start[], _binary_board_webp_end[];
     extern const uint8_t _binary_icons_webp_start[], _binary_icons_webp_end[];
-    bool board = !strcmp(req->uri,"/board.webp");
-    const uint8_t *start = board ? _binary_board_webp_start : _binary_icons_webp_start;
-    const uint8_t *end = board ? _binary_board_webp_end : _binary_icons_webp_end;
     httpd_resp_set_type(req,"image/webp");
     httpd_resp_set_hdr(req,"Cache-Control","private, max-age=86400");
-    return httpd_resp_send(req,(const char*)start,end-start);
+    return httpd_resp_send(req,(const char*)_binary_icons_webp_start,_binary_icons_webp_end-_binary_icons_webp_start);
 }
 static esp_err_t root_get(httpd_req_t *req) {
     if (!pult_native_authorized(req)) {
@@ -421,10 +417,8 @@ static bool start_server(void) {
     const httpd_uri_t input = {.uri="/input", .method=HTTP_POST, .handler=input_post};
     const httpd_uri_t ticket = {.uri="/ws-ticket", .method=HTTP_POST, .handler=ws_ticket_post};
     const httpd_uri_t ws = {.uri="/ws", .method=HTTP_GET, .handler=ws_input, .is_websocket=true, .ws_pre_handshake_cb=ws_pre_handshake};
-    const httpd_uri_t board = {.uri="/board.webp", .method=HTTP_GET, .handler=artwork};
     const httpd_uri_t icons = {.uri="/icons.webp", .method=HTTP_GET, .handler=artwork};
-    if (httpd_register_uri_handler(server, &board) == ESP_OK &&
-        httpd_register_uri_handler(server, &icons) == ESP_OK &&
+    if (httpd_register_uri_handler(server, &icons) == ESP_OK &&
         httpd_register_uri_handler(server, &ticket) == ESP_OK &&
         httpd_register_uri_handler(server, &ws) == ESP_OK &&
         httpd_register_uri_handler(server, &root) == ESP_OK &&

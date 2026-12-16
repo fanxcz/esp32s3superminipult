@@ -2,7 +2,7 @@
 from pathlib import Path
 from PIL import Image, ImageEnhance
 
-root = Path(__file__).resolve().parents[1]
+root = Path(__file__).resolve().parents[2]
 src = root / "dist/art"
 pc = root / "companion/art"
 android = root / "apk/res/drawable-nodpi"
@@ -13,13 +13,6 @@ for folder in (pc, android):
 def resize(image, width):
     return image.resize((width, round(image.height*width/image.width)), Image.Resampling.LANCZOS)
 
-board = Image.open(src/"board.png").convert("RGBA")
-board = board.crop(board.getbbox())
-board = ImageEnhance.Contrast(board).enhance(1.09)
-board.save(root/"site/supermini.png", optimize=True)
-resize(board, 220).save(pc/"board.png")
-resize(board, 420).save(android/"supermini.png")
-resize(board, 280).save(web/"board.webp", quality=86)
 atlas = Image.open(src/"Pult-Paint.png").convert("RGBA")
 assert atlas.size == (576,384) and not atlas.getpixel((0,0))[3]
 atlas = ImageEnhance.Color(atlas).enhance(1.55)

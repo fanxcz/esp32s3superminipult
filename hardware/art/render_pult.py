@@ -1,5 +1,5 @@
 """Blender 5: product illustration, not an electrical drawing.
-blender -b --factory-startup -P hardware/render_pult.py
+blender -b --factory-startup -P hardware/art/render_pult.py
 """
 import math
 import os

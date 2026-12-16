@@ -40,9 +40,9 @@ For a standalone Windows executable, install PyInstaller and run
 `python -m PyInstaller --onefile --windowed --name Pult-PC --icon companion/art/pult.ico --add-data "companion/art:art" companion/pult_native.py`.
 
 The SuperMini illustration is a stylized model. From the repository root run
-`blender -b --factory-startup -P hardware/render_pult.py`, resize `dist/art/icons.png`
+`blender -b --factory-startup -P hardware/art/render_pult.py`, resize `dist/art/icons.png`
 in Paint to 75% (576 × 384, transparent PNG) as `dist/art/Pult-Paint.png`,
-then run `python hardware/export_art.py` with Pillow installed.
+then run `python hardware/art/export_art.py` with Pillow installed.
 
 ## Binary protocol 6
 
