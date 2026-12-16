@@ -56,9 +56,9 @@ class BusyError(OSError):
 
 class NativeClient:
     def __init__(self, pin, factory=http.client.HTTPConnection, persistent=False):
-        if not re.fullmatch(r"[0-9a-f]{32}", pin):
+        if pin != "" and not re.fullmatch(r"[0-9a-f]{32}", pin):
             raise ValueError("expected 32 lowercase hex characters from physical UART")
-        self._auth = "Basic " + base64.b64encode(("pult:" + pin).encode("ascii")).decode("ascii")
+        self._auth = "Basic " + base64.b64encode(("pult:" + pin).encode("ascii")).decode("ascii") if pin else None
         self._factory = factory
         self._persistent = persistent
         self._connection = None
@@ -72,8 +72,10 @@ class NativeClient:
         connection = self._connection or self._factory(HOST, 80, timeout=1.5)
         if self._persistent:
             self._connection = connection
-        headers = {"Authorization": self._auth, "X-Pult-Client": "native-v6",
+        headers = {"X-Pult-Client": "native-v6",
                    "Connection": "keep-alive" if self._persistent else "close"}
+        if self._auth:
+            headers["Authorization"] = self._auth
         try:
             if packet is None:
                 connection.request("GET", "/status", headers=headers)
@@ -101,6 +103,8 @@ class NativeClient:
                 connection.close()
 
     def ota_command(self, command, image=None, digest=None):
+        if not self._auth:
+            raise ValueError("OTA requires a PIN")
         if command not in ("stage", "activate", "abort", "confirm"):
             raise ValueError("invalid OTA command")
         if command == "stage":

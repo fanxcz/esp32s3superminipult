@@ -13,6 +13,10 @@
 
 ## Демо без платы
 
+Для [пульта на ПК через USB](firmware/native/README.md#windows-remote-over-usb)
+используйте сборку Storage. В [индивидуальной сборке](firmware/native/README.md#personal-storage-build)
+можно задать свой пароль Wi-Fi и включить вход без дополнительного PIN.
+
 Из корня репозитория запустите `node tests/test_panel_model.js` (Node 22+)
 и `python tests/test_native_v6.py` (Python 3.12). Первый тест проверяет
 переназначение кнопок и осей в браузере, второй — протокол настольного клиента.

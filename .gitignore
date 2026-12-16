@@ -39,6 +39,9 @@ __pycache__/
 *.partial
 
 /firmware/native/build*/
+private-login.txt
+private_login.h
+/firmware/native/dependencies.lock
 /firmware/native/dist/
 /firmware/native/backups/
 /firmware/native/sdkconfig

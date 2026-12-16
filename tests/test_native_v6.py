@@ -22,6 +22,30 @@ class Connection:
     def close(self):self.closed=True
 
 class NativeTests(unittest.TestCase):
+    def test_wifi_only(self):
+        connection=Connection("192.168.4.1",80,1.5)
+        client=NativeClient("",lambda *a,**kw:connection)
+        client.send(neutral())
+        self.assertNotIn("Authorization",connection.request_args[3])
+        self.assertEqual(connection.request_args[3]["X-Pult-Client"],"native-v6")
+        with self.assertRaises(ValueError):client.ota_command("activate")
+
+    def test_usb_ack_sequence(self):
+        from pult_native_usb import UsbClient
+        class FakeHid:
+            reports=[bytes.fromhex("045006ffffc800010010270000002700"),
+                     bytes.fromhex("0450060100c800010010270000002700")]
+            def send_feature_report(self,frame):
+                self.frame=frame
+                return len(frame)
+            def get_feature_report(self,report,size):
+                return self.reports.pop(0)
+        client=UsbClient()
+        client.device=FakeHid()
+        client.sequence=65535
+        client.send(neutral())
+        self.assertEqual(client.device.frame,b"\x04P\x06\x01\x00"+neutral()+bytes(3))
+        self.assertFalse(client.device.reports)
     def test_vectors(self):
         self.assertEqual(mouse(0,-127,127),bytes.fromhex("060100817f000000"))
         self.assertEqual(game(-127,127,0,1,0x1234),bytes.fromhex("0602817f00013412"))

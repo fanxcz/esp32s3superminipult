@@ -153,7 +153,14 @@ static esp_err_t status_reply(httpd_req_t *req, uint64_t code) {
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
     return httpd_resp_sendstr(req, message);
 }
-bool pult_native_authorized(httpd_req_t *req) { return trusted_host(req) && matches(req, "Authorization", auth); }
+bool pult_native_authorized(httpd_req_t *req) {
+#ifdef PULT_WIFI_ONLY
+    // Private WPA2 AP only. Writes still require the local origin or native header.
+    return trusted_host(req) && (!httpd_req_get_hdr_value_len(req, "Origin") || pult_native_trusted(req));
+#else
+    return trusted_host(req) && matches(req, "Authorization", auth);
+#endif
+}
 static esp_err_t root_get(httpd_req_t *req) {
     if (!pult_native_authorized(req)) {
         httpd_resp_set_status(req, "401 Unauthorized");
@@ -247,6 +254,54 @@ static uint64_t dispatch_input_locked(const uint8_t input[8]) {
     else ++rejected;
     return result;
 }
+#ifdef PULT_PC_CHANNEL
+// One pending USB packet. Never wait for HID delivery from a TinyUSB callback.
+static portMUX_TYPE pc_mux = portMUX_INITIALIZER_UNLOCKED;
+static hid_job_t pc_job;
+static uint16_t pc_pending, pc_ack, pc_result;
+static bool pc_ready;
+
+void npp_usb_feature_write(const uint8_t data[15]) {
+    uint16_t seq = data[2] | ((uint16_t)data[3] << 8);
+    if (data[0]!='P' || data[1]!=6 || !seq || data[4]!=6 || data[12] || data[13] || data[14]) return;
+    uint64_t deadline = now_ms() + 60;
+    portENTER_CRITICAL(&pc_mux);
+    if (pc_ready && !pc_pending && seq != pc_ack) {
+        memcpy(pc_job.bytes, data+4, 8);
+        pc_job.deadline_ms = deadline;
+        pc_pending = seq;
+    }
+    portEXIT_CRITICAL(&pc_mux);
+}
+
+void npp_usb_feature_read(uint8_t data[15]) {
+    data[0]='P'; data[1]=6;
+    portENTER_CRITICAL(&pc_mux);
+    memcpy(data+2, &pc_ack, 2);
+    memcpy(data+4, &pc_result, 2);
+    data[6] = pc_ready;
+    portEXIT_CRITICAL(&pc_mux);
+    uint32_t capacity = pult_native_storage_capacity(), available = pult_native_storage_free();
+    memcpy(data+7, &capacity, 4);
+    memcpy(data+11, &available, 4);
+}
+
+static void pc_service_locked(void) {
+    portENTER_CRITICAL(&pc_mux);
+    pc_ready = initialized;
+    uint16_t seq = pc_pending;
+    hid_job_t job = pc_job;
+    portEXIT_CRITICAL(&pc_mux);
+    if (!seq) return;
+    uint16_t code = initialized && now_ms() < job.deadline_ms ? dispatch_input_locked(job.bytes) : 409;
+    portENTER_CRITICAL(&pc_mux);
+    pc_ack = seq;
+    pc_result = code;
+    pc_pending = 0;
+    portEXIT_CRITICAL(&pc_mux);
+}
+#endif
+
 // Only the HTTP task submits network work. One outstanding request, no dynamic backlog.
 // 0 denotes ambiguous completion: close transport rather than return retryable 503.
 static uint64_t dispatch_input(const uint8_t input[8]) {
@@ -372,7 +427,7 @@ static void configure_power(void) {
 }
 void app_main(void) {
     configure_power();
-    char ssid[24], password[33], pin[33], credential[40];
+    char ssid[24], password[64], pin[33], credential[40];
     unsigned char encoded[60];
     size_t encoded_length = 0;
     uint8_t mac[6];
@@ -449,6 +504,9 @@ static void hid_worker(void *arg) {
                     if (pending[i] && ((pulsing[i] && stamp >= release_at[i]) ||
                         (!pulsing[i] && npp_fw_native_release_due(stamp - last[i])))) { neutral_report(i); break; }
             }
+            #ifdef PULT_PC_CHANNEL
+            pc_service_locked();
+            #endif
             #if PULT_ENABLE_BLE
             if (ble_started) {
                 uint8_t packet[128];

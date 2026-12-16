@@ -35,7 +35,7 @@ public final class NativeV6Activity extends Activity {
     private int buttons,dx,dy,wheel,generation;
     private long lastGame,lastHealth;
     private boolean active,ready,busy,gameDirty;
-    private String pin="";
+    private String pin;
     private TextView status;
     private EditText secret;
     private Trackpad pad;
@@ -62,7 +62,7 @@ public final class NativeV6Activity extends Activity {
         scroll.addView(root);setContentView(scroll);
         label(root,"Pult 6.0 · Native USB (dev)");
         button(row(root),tr("Режим 5.x / восстановление","Legacy 5.x / recovery"),()->startActivity(new android.content.Intent(this,MainActivity.class)));
-        label(root,tr("Подключитесь к Wi-Fi Pult6 и введите PIN с физического UART.","Join Pult6 Wi-Fi and enter the PIN from the physical UART."));
+        label(root,tr("Подключитесь к Wi-Fi Pult6. Если вход только по Wi-Fi, оставьте PIN пустым.","Join Pult6 Wi-Fi. Leave PIN empty for Wi-Fi-only builds."));
         secret=new EditText(this);secret.setSingleLine(true);secret.setHint("PIN");secret.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
         secret.setSaveEnabled(false);root.addView(secret);
         button(row(root),tr("Подключить","Connect"),this::connect);
@@ -135,11 +135,11 @@ public final class NativeV6Activity extends Activity {
     private void connect(){
         if(busy)return;
         String value=secret.getText().toString().trim();
-        if(!value.matches("[0-9a-f]{32}")){status.setText(tr("Нужен 32-символьный PIN","Enter the 32-character PIN"));return;}
+        if(!value.isEmpty()&&!value.matches("[0-9a-f]{32}")){status.setText(tr("Нужен 32-символьный PIN","Enter the 32-character PIN"));return;}
         clear();pin=value;secret.setText("");ready=false;generation++;request(null);
     }
     private void pump(){
-        if(busy||pin.isEmpty())return;
+        if(busy||pin==null)return;
         long now=SystemClock.uptimeMillis();
         if(!ready){if(now-lastHealth>=2500)request(null);return;}
         if(!queue.isEmpty()){request(queue.removeFirst());return;}
@@ -175,7 +175,7 @@ public final class NativeV6Activity extends Activity {
         HttpURLConnection conn=(HttpURLConnection)n.openConnection(new URL("http://192.168.4.1/"+(packet==null?"status":"input")));
         try{
             conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(700);conn.setReadTimeout(1000);
-            conn.setRequestProperty("Authorization","Basic "+android.util.Base64.encodeToString(("pult:"+key).getBytes(StandardCharsets.US_ASCII),android.util.Base64.NO_WRAP));
+            if(!key.isEmpty())conn.setRequestProperty("Authorization","Basic "+android.util.Base64.encodeToString(("pult:"+key).getBytes(StandardCharsets.US_ASCII),android.util.Base64.NO_WRAP));
             conn.setRequestProperty("X-Pult-Client","native-v6");
             if(packet!=null){
                 conn.setRequestMethod("POST");conn.setDoOutput(true);conn.setFixedLengthStreamingMode(packet.length);
@@ -214,7 +214,7 @@ public final class NativeV6Activity extends Activity {
     @Override protected void onPause(){
         active=false;ui.removeCallbacks(tick);clear();ready=false;generation++;busy=false;
         String key=pin;
-        if(!key.isEmpty())worker.execute(()->{try{exchange(key,NativeV6Packet.neutral());}catch(Exception ignored){}});
+        if(key!=null)worker.execute(()->{try{exchange(key,NativeV6Packet.neutral());}catch(Exception ignored){}});
         super.onPause();
     }
     @Override protected void onDestroy(){pin="";worker.shutdown();super.onDestroy();}

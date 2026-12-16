@@ -16,6 +16,21 @@ survive power cycles. Login is `pult`. The firmware contains these credentials:
 keep the build directory and its binaries private. Public builds use the
 per-boot UART setup above.
 
+To choose a password, edit the `Wi-Fi: ` line of `private-login.txt` (8–63
+printable ASCII characters) and rebuild. Set `-DPULT_WIFI_ONLY=ON` for
+private Storage if every device on your WPA2 network should have access to
+input and files without a second PIN. The web panel is at `http://192.168.4.1`;
+leave the PIN field empty in Android and desktop clients for this mode.
+
+## Windows remote over USB
+
+Storage exposes a vendor HID feature report in addition to the keyboard,
+mouse and gamepad. Run `python -m pip install hidapi` and
+`python companion/pult_native.py gui` from the repository root.
+The desktop app reads free space and sends controls without joining Wi-Fi.
+File transfers still use the web panel. For a standalone Windows executable,
+install PyInstaller and run `python -m PyInstaller --onefile --windowed --name Pult-PC companion/pult_native.py`.
+
 ## Binary protocol 6
 
 POST /input, application/octet-stream, exactly 8 bytes: version=6, opcode, six payload bytes.
