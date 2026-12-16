@@ -2,33 +2,48 @@
 <html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pult 6 Native</title><style>
 *{box-sizing:border-box}
-:root{color-scheme:dark;font:15px system-ui,sans-serif;background:#0b0f17;color:#edf2fa;--muted:#91a1b6;--panel:#151e2b;--border:#2b394b;--accent:#77e1c5}
-body{max-width:880px;margin:auto;padding:20px 16px 70px}
+:root{color-scheme:dark;font:15px system-ui,sans-serif;background:#101821;color:#e1ecf3;--bg:#101821;--ink:#e1ecf3;--muted:#93aab7;--panel:#182530;--surface:#21323e;--field:#0f1820;--border:#2e4350;--accent:#85dfc2;--focus:#284b52;--positive:#237f70;--danger:#5d333b;--danger-line:#b16b78;--pad-dot:#3b5a65}
+:root[data-theme=light]{color-scheme:light;background:#e8f0f2;color:#20353e;--bg:#e8f0f2;--ink:#20353e;--muted:#536d79;--panel:#f4f8fa;--surface:#dce8eb;--field:#fff;--border:#c1d4d8;--accent:#14786a;--focus:#cce8df;--positive:#167467;--danger:#f7d8da;--danger-line:#a4373b;--pad-dot:#a4c5c6}
+html{scroll-padding-top:18px}
+body{max-width:1160px;margin:auto;padding:28px 20px 70px;background:var(--bg);color:var(--ink)}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
-h1{font-size:clamp(23px,5vw,32px);letter-spacing:-.05em;margin:0}header p{margin:4px 0}
+header .actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+h1{font-size:clamp(25px,5vw,36px);letter-spacing:-.04em;margin:0;font-weight:720}header p{margin:4px 0}
 p,small{color:var(--muted);line-height:1.55}small{display:block;margin-top:8px}
-section{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:16px;margin:12px 0}
-section>strong{display:block;font-size:17px;margin-bottom:12px}
-#pad{height:clamp(180px,34vh,300px);display:grid;place-items:center;touch-action:none;background:radial-gradient(circle,#40516a 1px,transparent 1px) 0 0/19px 19px,#1c2838;border:1px solid #3c526a;border-radius:12px;user-select:none;color:#b8c6d6}
+section{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:18px;min-width:0;margin:12px 0}
+section>strong{display:block;font-size:17px;font-weight:680;letter-spacing:-.01em;margin-bottom:12px}
+#pad{height:clamp(180px,34vh,300px);display:grid;place-items:center;touch-action:none;background:radial-gradient(circle,var(--pad-dot) 1px,transparent 1px) 0 0/19px 19px,var(--field);border:1px solid var(--border);border-radius:12px;user-select:none;color:var(--muted)}
 nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-button,input,select,textarea{font:inherit}select,textarea{max-width:100%;background:#0e1621;color:inherit;border:1px solid var(--border);border-radius:8px;padding:8px}textarea{width:100%;min-height:130px}details{margin-top:12px}summary{cursor:pointer;color:var(--accent)}#mapping{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}#mapping label{justify-content:space-between}button{background:#233449;border:1px solid #425875;border-radius:10px;color:inherit;padding:12px;min-height:44px;min-width:64px;cursor:pointer;touch-action:manipulation}
-button:hover{border-color:var(--accent)}button:active{background:#42647b;transform:translateY(1px)}button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-input:not([type=range]){max-width:100%;background:#0e1621;color:inherit;border:1px solid var(--border);border-radius:10px;padding:10px}
-label{display:flex;align-items:center;gap:10px;margin:10px 0}input[type=range]{accent-color:var(--accent);flex:1}
+.quick{gap:7px;margin:15px 0 18px}
+.quick a{color:var(--ink);background:var(--surface);border:1px solid var(--border);padding:10px 13px;border-radius:10px;text-decoration:none}
+.quick a:hover{color:var(--accent);border-color:var(--accent)}
+button,input,select,textarea{font:inherit}
+select,textarea{max-width:100%;background:var(--field);color:inherit;border:1px solid var(--border);border-radius:9px;padding:9px}
+textarea{width:100%;min-height:130px;resize:vertical;font-family:ui-monospace,monospace;font-size:14px}
+details{margin-top:12px;border-top:1px solid var(--border);padding-top:10px}summary{cursor:pointer;color:var(--accent);font-weight:550;padding:5px 0}
+#mapping{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}#mapping label{justify-content:space-between}
+button{color:inherit;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 15px;cursor:pointer;min-height:42px}
+button:hover{border-color:var(--accent)}button:active{background:var(--focus);transform:translateY(1px)}button:disabled{opacity:.55;cursor:not-allowed}
+button:focus-visible,input:focus-visible,a:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#refreshHealth{background:var(--positive);color:#fff;border-color:transparent}
+input:not([type=range]){max-width:100%;background:var(--field);color:inherit;border:1px solid var(--border);border-radius:10px;padding:10px}
+label{display:flex;align-items:center;gap:10px;margin:10px 0;min-width:0}input[type=range]{accent-color:var(--accent);flex:1;min-width:0}
 output{display:block;color:var(--accent);min-height:1.5em;overflow-wrap:anywhere}
-.danger{background:#532d39;border-color:#a05164}#neutral{position:sticky;bottom:12px;width:100%;box-shadow:0 6px 24px #0008}
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
-.metric{padding:11px 12px;border:1px solid var(--border);border-radius:12px;background:#101926;min-width:0}
-.metric span{font-size:12px;color:var(--muted);display:block}.metric b{display:block;font-size:19px;margin:4px 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#status{padding:10px 14px;border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:10px;background:var(--panel);margin:0 0 14px}
+.danger{background:var(--danger);border-color:var(--danger-line)}#neutral{position:sticky;bottom:12px;width:100%;box-shadow:0 6px 24px #0005;font-weight:660;z-index:2;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+.metric{padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--panel);min-width:0}
+.metric span{font-size:12px;color:var(--muted);display:block}.metric b{display:block;font-size:20px;margin:5px 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 meter{width:100%;height:8px;display:block;margin-top:6px;accent-color:var(--accent)}
-.files{display:grid;gap:6px;margin-top:10px}.file-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:8px 0;border-bottom:1px solid var(--border)}
+.files{display:grid;gap:6px;margin-top:10px}.file-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0;padding:8px 0;border-bottom:1px solid var(--border)}
 a{color:var(--accent);overflow-wrap:anywhere}.file-row button{font-size:13px;padding:7px;min-height:36px}
 #buttons button{touch-action:none;flex:0 0 calc(25% - 6px);min-width:0}
 #keyboard{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}#keyboard button{min-width:40px;padding:8px}#macro,#otaHash{width:100%;margin:4px 0}
-@media(min-width:700px){main{display:grid;grid-template-columns:1fr 1fr;gap:12px}main section{margin:0}main section:first-child,main section:last-child{grid-column:1/-1}}
-@media(max-width:480px){body{padding:14px 12px 70px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.metric b{font-size:17px}}
+@media(min-width:740px){main{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}main section{margin:0}#ota{grid-column:1/-1}}
+@media(max-width:740px){body{padding:18px 12px 70px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.metric b{font-size:17px}section{padding:14px}}
+@media(max-width:380px){header{align-items:flex-start;flex-direction:column}.grid{gap:6px}.metric{padding:9px}.quick a{padding:8px 10px}}
 [hidden]{display:none!important}
-</style><header><div><h1>Pult 6 Native</h1><p>ESP32-S3 · Wi-Fi / USB HID</p></div><button id="refreshHealth">Статус</button></header>
+</style><header><div><h1>Pult 6 Native</h1><p>ESP32-S3 · Wi-Fi / USB HID</p></div><div class="actions"><button id="themeToggle" aria-label="Переключить тему">Светлая тема</button><button id="refreshHealth">Обновить статус</button></div></header>
 <output id="status" role="status" aria-live="polite">Подключение…</output>
 <div class="grid" aria-label="Телеметрия">
 <div class="metric"><span>USB-устройство</span><b id="usbMetric">—</b></div>
@@ -38,13 +53,13 @@ a{color:var(--accent);overflow-wrap:anywhere}.file-row button{font-size:13px;pad
 <div class="metric"><span>Flash · файлы</span><b id="fatMetric">—</b><meter id="fatMeter" min="0" max="1" value="0"></meter></div>
 <div class="metric"><span>PSRAM · RAM-диск</span><b id="ramMetric">—</b><meter id="ramMeter" min="0" max="1" value="0"></meter></div>
 <div class="metric"><span>Температура</span><b id="tempMetric">—</b></div>
-</div><main>
-<section><strong>Трекпад</strong><div id="pad" aria-label="Трекпад">Перемещайте палец</div>
+</div><nav class="quick" aria-label="Разделы"><a href="#pointerPanel">Мышь</a><a href="#keysPanel">Клавиатура</a><a href="#gamePanel">Геймпад</a><a href="#appPanel">Панели</a><a href="#macroPanel">Макросы</a><a id="flashLink" href="#storage" hidden>Flash</a><a id="ramLink" href="#ramStorage" hidden>RAM-диск</a><a id="otaLink" href="#ota" hidden>OTA</a></nav><main>
+<section id="pointerPanel"><strong>Трекпад</strong><div id="pad" aria-label="Трекпад">Перемещайте палец</div>
 <label>Чувствительность <input id="sensitivity" type="range" min="0.5" max="3" step="0.1" value="1"></label>
 <nav><button data-click="1">Левая</button><button data-click="2">Правая</button><button data-click="4">Средняя</button><button data-wheel="3">↑</button><button data-wheel="-3">↓</button></nav></section>
-<section><strong>Клавиатура / презентация</strong><nav><button data-key="80">←</button><button data-key="79">→</button><button data-key="40">Enter</button><button data-key="41">Esc</button><button data-key="62">F5</button><button data-key="44">Пробел</button></nav><label>Модификатор <select id="modifier"><option value="0">Нет</option><option value="2">Shift</option><option value="1">Ctrl</option><option value="4">Alt</option><option value="8">Win / Cmd</option></select></label><div id="keyboard"></div><small>Раскладку определяет компьютер.</small></section>
-<section><strong>Геймпад</strong><div id="axes"></div><nav id="buttons"></nav><button id="center">Обнулить стики</button><details><summary>Настройка геймпада</summary><label>Мёртвая зона <input id="deadzone" type="range" min="0" max="40" value="0"><output id="deadzoneValue">0</output></label><div id="invertAxes"></div><div id="mapping"></div><nav><button id="saveGame">Применить</button><button id="resetGame">По умолчанию</button></nav><small>Изменения применяются после освобождения всех кнопок.</small></details><small> Четыре оси, 16 кнопок. Состояние сбрасывается при потере связи.</small></section>
-<section><strong>Панели приложений</strong><label>Профиль <select id="appProfile"><option value="slides">PowerPoint</option><option value="blender">Blender</option><option value="obs">OBS (настройка)</option><option value="custom">Моя панель</option></select></label><nav id="profileButtons"></nav><details><summary>Редактор панели / импорт JSON</summary><p>До 12 команд. Каждая кнопка отправляет одно нажатие HID. Импорт ничего не выполняет.</p><textarea id="profileJson" maxlength="4096" spellcheck="false" aria-label="JSON панели"></textarea><nav><button id="saveProfile">Сохранить</button><button id="exportProfile">Экспорт</button><button id="resetProfile">Сбросить</button></nav><output id="profileStatus"></output></details><small>Горячие клавиши зависят от активного приложения и раскладки на ПК. Для OBS назначьте их вручную в настройках OBS.</small></section><section><strong>Макросы · последовательность клавиш</strong><p>HID-коды 4–115 через запятую, до 8 клавиш. Например: 62,79,79,41.</p><input id="macro" maxlength="40" value="62,79,41" aria-label="Последовательность HID"><nav><button id="runMacro">Выполнить</button><button id="cancelMacro">Отменить</button></nav></section><section id="storage" hidden><strong>Файлы на плате</strong><p>До 2 МиБ на файл при наличии места. Имена 8.3. Файлы сохраняются после отключения питания.</p><input type="file" id="uploadFile"><nav><button id="upload">Загрузить</button><button id="refreshFiles">Обновить</button></nav><div class="files" id="files"></div></section><section id="ramStorage" hidden><strong>Временный RAM-диск</strong><p>Файлы пропадут при выключении или перезагрузке. Имена 8.3.</p><input type="file" id="ramUploadFile"><nav><button id="ramUpload">Загрузить</button><button id="ramRefreshFiles">Обновить</button></nav><div class="files" id="ramFiles"></div></section><section id="ota" hidden><strong>Обновление прошивки OTA</strong><p>Только BIN приложения из проверенного OTA-релиза. Введите SHA-256 из доверенного источника. Загрузка не перезапускает плату.</p><input type="file" id="otaImage" accept=".bin"><input id="otaHash" maxlength="64" placeholder="SHA-256 (64 hex)" aria-label="SHA-256"><nav><button id="otaStage">Загрузить</button><button id="otaActivate">Активировать</button><button id="otaAbort">Отменить</button><button id="otaConfirm">Подтвердить загрузку</button></nav><output id="otaStatus"></output></section></main><button class="danger" id="neutral">Отпустить всё</button>
+<section id="keysPanel"><strong>Клавиатура / презентация</strong><nav><button data-key="80">←</button><button data-key="79">→</button><button data-key="40">Enter</button><button data-key="41">Esc</button><button data-key="62">F5</button><button data-key="44">Пробел</button></nav><label>Модификатор <select id="modifier"><option value="0">Нет</option><option value="2">Shift</option><option value="1">Ctrl</option><option value="4">Alt</option><option value="8">Win / Cmd</option></select></label><div id="keyboard"></div><small>Раскладку определяет компьютер.</small></section>
+<section id="gamePanel"><strong>Геймпад</strong><div id="axes"></div><nav id="buttons"></nav><button id="center">Обнулить стики</button><details><summary>Настройка геймпада</summary><label>Мёртвая зона <input id="deadzone" type="range" min="0" max="40" value="0"><output id="deadzoneValue">0</output></label><div id="invertAxes"></div><div id="mapping"></div><nav><button id="saveGame">Применить</button><button id="resetGame">По умолчанию</button></nav><small>Изменения применяются после освобождения всех кнопок.</small></details><small> Четыре оси, 16 кнопок. Состояние сбрасывается при потере связи.</small></section>
+<section id="appPanel"><strong>Панели приложений</strong><label>Профиль <select id="appProfile"><option value="slides">PowerPoint</option><option value="blender">Blender</option><option value="obs">OBS (настройка)</option><option value="custom">Моя панель</option></select></label><nav id="profileButtons"></nav><details><summary>Редактор панели / импорт JSON</summary><p>До 12 команд. Каждая кнопка отправляет одно нажатие HID. Импорт ничего не выполняет.</p><textarea id="profileJson" maxlength="4096" spellcheck="false" aria-label="JSON панели"></textarea><nav><button id="saveProfile">Сохранить</button><button id="exportProfile">Экспорт</button><button id="resetProfile">Сбросить</button></nav><output id="profileStatus"></output></details><small>Горячие клавиши зависят от активного приложения и раскладки на ПК. Для OBS назначьте их вручную в настройках OBS.</small></section><section id="macroPanel"><strong>Макросы · последовательность клавиш</strong><p>HID-коды 4–115 через запятую, до 8 клавиш. Например: 62,79,79,41.</p><input id="macro" maxlength="40" value="62,79,41" aria-label="Последовательность HID"><nav><button id="runMacro">Выполнить</button><button id="cancelMacro">Отменить</button></nav></section><section id="storage" hidden><strong>Файлы на плате</strong><p>До 2 МиБ на файл при наличии места. Имена 8.3. Файлы сохраняются после отключения питания.</p><input type="file" id="uploadFile"><nav><button id="upload">Загрузить</button><button id="refreshFiles">Обновить</button></nav><div class="files" id="files"></div></section><section id="ramStorage" hidden><strong>Временный RAM-диск</strong><p>Файлы пропадут при выключении или перезагрузке. Имена 8.3.</p><input type="file" id="ramUploadFile"><nav><button id="ramUpload">Загрузить</button><button id="ramRefreshFiles">Обновить</button></nav><div class="files" id="ramFiles"></div></section><section id="ota" hidden><strong>Обновление прошивки OTA</strong><p>Только BIN приложения из проверенного OTA-релиза. Введите SHA-256 из доверенного источника. Загрузка не перезапускает плату.</p><input type="file" id="otaImage" accept=".bin"><input id="otaHash" maxlength="64" placeholder="SHA-256 (64 hex)" aria-label="SHA-256"><nav><button id="otaStage">Загрузить</button><button id="otaActivate">Активировать</button><button id="otaAbort">Отменить</button><button id="otaConfirm">Подтвердить загрузку</button></nav><output id="otaStatus"></output></section></main><button class="danger" id="neutral">Отпустить всё</button>
 <script>
 // PULT_PROFILE_MODEL_BEGIN
 function validateProfile(input){
@@ -70,6 +85,10 @@ function mapGame(axes,buttons,config){
  return [...values.map(v=>v&255),encoded&255,encoded>>>8];
 }
 // PULT_PROFILE_MODEL_END
+const themeToggle=document.querySelector('#themeToggle');
+function setTheme(theme){document.documentElement.dataset.theme=theme;themeToggle.textContent=theme==='light'?'Тёмная тема':'Светлая тема';themeToggle.setAttribute('aria-pressed',String(theme==='light'))}
+try{setTheme(localStorage.getItem('pult-theme')==='light'?'light':'dark')}catch{setTheme('dark')}
+themeToggle.onclick=()=>{const theme=document.documentElement.dataset.theme==='light'?'dark':'light';setTheme(theme);try{localStorage.setItem('pult-theme',theme)}catch{}};
 const status=document.querySelector('#status'),pad=document.querySelector('#pad'),sensitivity=document.querySelector('#sensitivity');
 let maintenance=false,otaCapacity=0,busy=false, pointer=null,x=0,y=0,dx=0,dy=0,buttons=0,gameDirty=false,lastGame=0;
 const clamp=n=>Math.max(-127,Math.min(127,Math.trunc(n))),wire=n=>clamp(n)&255;
@@ -248,6 +267,7 @@ async function health(){
  try{const r=await fetch('/status',{cache:'no-store'});if(!r.ok)throw Error(await r.text());const s=await r.json();
   storage.hidden=!s.storage;otaCapacity=Number(s.ota_capacity||0);otaPanel.hidden=otaCapacity<=0;document.querySelector("#otaConfirm").disabled=!s.ota_pending_verify;
   ramCapacity=Number(s.ramdisk_capacity||0);ramUsed=Number(s.ramdisk_used||0);ramPanel.hidden=ramCapacity<=0;
+  document.querySelector("#flashLink").hidden=storage.hidden;document.querySelector("#ramLink").hidden=ramPanel.hidden;document.querySelector("#otaLink").hidden=otaPanel.hidden;
   fatFree=Number(s.fat_free||0);const fatCapacity=Number(s.fat_capacity||0);
   setText("usbMetric",s.usb?"Готово":"Не готово");
   setText("latencyMetric",s.accepted? (Number(s.input_mean_us||0)/1000).toFixed(2)+" мс":"—");
@@ -265,3 +285,4 @@ async function health(){
 document.querySelector("#refreshHealth").onclick=health;
 setInterval(health,2500);health();
 </script></html>
+

@@ -72,3 +72,8 @@ The second development release adds local browser profiles and a bounded JSON pa
 Gamepad configuration permits one-to-one remapping of 16 buttons, inversion of four axes and a 0–40 dead zone. Invalid or duplicate mappings are rejected. Neutral is requested before applying changes. A Node test exercises the same pure validation and transformation code embedded in the firmware page. UI/physical gamepad checks remain required.
 
 Release order: first publish **v6.0.0-dev.1 (Performance)**, then independently build and publish **v6.0.0-dev.2 (Custom Controls)**. Stage 2 must descend from the published Stage 1 tag. Both are prereleases, not a hardware-validated stable release.
+
+
+### Stage 2 visual refresh
+
+The native web interface uses the same teal dark/light color system as N++ Studio. Quick links navigate to mouse, keyboard, gamepad, application panels and macros; storage and OTA links only appear if available. The wider desktop layout and two-column mobile telemetry use existing measured values, not decorative metrics. The theme is stored only in the browser. Controls remain local, keyboard accessible, and under the existing bounded command and authentication policy. The bundled compressed interface does not use external images, libraries, fonts or CDN requests.
