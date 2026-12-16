@@ -46,10 +46,12 @@ class Performance(unittest.TestCase):
     def test_compressed_ui(self):
         from main.embed_page import build
         page = ROOT/"main/page.html"
-        raw = page.read_bytes()
+        raw = page.read_text(encoding="utf-8").encode("utf-8")
         with tempfile.TemporaryDirectory() as work:
             header = Path(work)/"page.h"
-            build(page, header)
+            windows_page = Path(work)/"page.html"
+            windows_page.write_bytes(raw.replace(b"\n", b"\r\n"))
+            build(windows_page, header)
             text = header.read_text()
             payload = bytes(map(int, re.findall(r"\d+", text.split("{",1)[1])))
             self.assertEqual(gzip.decompress(payload), raw)

@@ -7,7 +7,9 @@ import re
 import sys
 
 def build(source, target):
-    raw = Path(source).read_bytes()
+    # HTML parsers normalize line endings before hashing inline scripts/styles.
+    # Embed the same bytes on Windows and Linux so the browser accepts the CSP.
+    raw = Path(source).read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
     def digest(tag):
         parts = re.findall(rb"<"+tag+rb">([\s\S]*?)</"+tag+rb">", raw)
         if len(parts) != 1:
