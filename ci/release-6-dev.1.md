@@ -1,4 +1,4 @@
-# Pult 6.0.0-dev.1 — Native Edition
+# Pult 6.0.0-dev.1 — Stage 1: Performance and security
 
 **Development prerelease, not a stable update.** ESP32-S3 SuperMini, 4 MiB Flash, 2 MiB expected PSRAM. No physical-board validation is claimed. Keep the existing 4.x/5.x recovery releases.
 
@@ -26,3 +26,6 @@ These images use different partition tables from legacy Pult. Do not flash them 
 Publication requires main, all five native firmware matrix builds, host tests, exact-source artifact audit, Android/desktop/legacy/flasher checks, and the published N++ prerelease containing the pinned SDK. This still does not certify physical USB hardware, radio, rollback, or peripheral behavior. Remaining gates for stable v6.0.0 are tracked in ci/pult6-audit.md. No stable tag is implied.
 
 The release job waits for the published N++ development prerelease for up to 30 minutes after its own checks pass. If this prerequisite is still unavailable, rerun the failed release job once N++ is published; no unverified artifact is promoted.
+
+
+Stage 1 includes binary WebSocket with a single-use browser ticket, compressed UI, CPU scaling 80–240 MHz without light sleep, a dedicated HID worker, bounded input queue, volatile RAM/Flash copy and host F8 latency probe. Measure-Pult-Latency.bat is available in the release and desktop source bundle. Stage 2 (v6.0.0-dev.2) must descend from this published candidate and pass all checks again. Neither candidate is a stable firmware.

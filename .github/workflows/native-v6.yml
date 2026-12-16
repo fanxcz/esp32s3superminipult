@@ -153,9 +153,10 @@ jobs:
             test -s "release-files/pult-6-native-esp32s3-$profile-dev.zip"
           done
           (cd release-files && sha256sum --strict -c SHA256SUMS.txt)
-          cp Flash-Pult6-Storage.bat release-files/
-          zip -q release-files/Pult-6.0.0-dev-desktop-source.zip companion/pult_native.py companion/pult_native_ui.py companion/screen_share.py companion/screen-requirements.txt firmware/native/README.md
+          cp Flash-Pult6-Storage.bat Measure-Pult-Latency.bat release-files/
+          zip -q release-files/Pult-6.0.0-dev-desktop-source.zip companion/pult_native.py companion/pult_native_ui.py companion/pult_latency.py companion/screen_share.py companion/screen-requirements.txt Measure-Pult-Latency.bat firmware/native/README.md
           test -s release-files/Pult-Android-6.0.0-dev-unsigned.apk
-          (cd release-files && sha256sum Flash-Pult6-Storage.bat Pult-6.0.0-dev-desktop-source.zip Pult-Android-6.0.0-dev-unsigned.apk Pult-Flasher-windows.exe Pult-Flasher-linux Pult-Flasher-macos >> SHA256SUMS.txt && sha256sum --strict -c SHA256SUMS.txt)
+          (cd release-files && sha256sum Flash-Pult6-Storage.bat Measure-Pult-Latency.bat Pult-6.0.0-dev-desktop-source.zip Pult-Android-6.0.0-dev-unsigned.apk Pult-Flasher-windows.exe Pult-Flasher-linux Pult-Flasher-macos >> SHA256SUMS.txt && sha256sum --strict -c SHA256SUMS.txt)
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
           gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false --title 'Pult 6.0.0-dev.1 Native Edition' --notes-file ci/release-6-dev.1.md release-files/*
+
