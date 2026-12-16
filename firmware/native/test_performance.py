@@ -1,5 +1,9 @@
 """Static regression guards; actual USB/Wi-Fi timing requires a board."""
+import base64
 import csv
+import gzip
+import hashlib
+import tempfile
 from pathlib import Path
 import re
 import unittest
@@ -38,6 +42,36 @@ class Performance(unittest.TestCase):
             self.assertIn(key,ids)
         self.assertIn('setInterval(pump,8)',page)
         self.assertIn('fileManager("/ram"',page)
+
+    def test_compressed_ui(self):
+        from main.embed_page import build
+        page = ROOT/"main/page.html"
+        raw = page.read_bytes()
+        with tempfile.TemporaryDirectory() as work:
+            header = Path(work)/"page.h"
+            build(page, header)
+            text = header.read_text()
+            payload = bytes(map(int, re.findall(r"\d+", text.split("{",1)[1])))
+            self.assertEqual(gzip.decompress(payload), raw)
+            self.assertLess(len(payload), len(raw)*0.6)
+            for tag in (b"script", b"style"):
+                inline = re.search(rb"<"+tag+rb">([\s\S]*?)</"+tag+rb">",raw)[1]
+                self.assertIn(base64.b64encode(hashlib.sha256(inline).digest()).decode(), text)
+    def test_ws_security_contract(self):
+        hal = (ROOT/"main/hal.c").read_text()
+        config = (ROOT/"sdkconfig.defaults").read_text()
+        page = (ROOT/"main/page.html").read_text()
+        for value in ("CONFIG_HTTPD_WS_SUPPORT=y", "CONFIG_HTTPD_WS_PRE_HANDSHAKE_CB_SUPPORT=y"):
+            self.assertIn(value, config)
+        self.assertIn(".ws_pre_handshake_cb=ws_pre_handshake", hal)
+        self.assertIn("HttpOnly; SameSite=Strict; Max-Age=10", hal)
+        self.assertIn("ticket_expiry = 0", hal)
+        self.assertIn("frame.len != 8", hal)
+        self.assertIn("trusted_host(req)", hal)
+        self.assertIn("rate_count >= 250", hal)
+        self.assertIn("if(r.code===503)", page)
+        self.assertIn("Lost ACK", page)
+        self.assertIn("blob.size!==item.size", page)
 
 if __name__=="__main__":
     unittest.main()

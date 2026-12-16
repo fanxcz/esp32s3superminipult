@@ -31,3 +31,26 @@ The above polling and timing values are settings, not measured click latency. Th
 6. Verify the backup can be restored. Do not mark the candidate stable until the physical checks pass.
 
 Host tests: N++ protocol compiler and controller tests, RAM store C tests, layout/ZIP/backup checks, Python client regression tests and static timing/UI checks. CI builds each profile separately; no hardware certification is implied.
+
+## Secure Web transport update
+
+The browser now prefers an authenticated binary WebSocket (8-byte command / 2-byte little-endian result). HTTP remains compatible and is used when the socket is not open; an ambiguous command is never replayed. A same-origin authenticated POST issues an expiring single-use HttpOnly cookie. The server verifies Host, Origin and cookie before the upgrade; malformed/oversized frames are rejected. The input limiter permits 250 non-neutral attempts per fixed one-second window; neutral commands remain available. Gzip and a content security policy with exact inline-script/style hashes reduce the UI payload and restrict injected content. There is no TLS on the board: use only its private WPA2 access point; never expose or forward the HTTP port. An authenticated peer can still issue HID commands, so protect both credentials.
+
+The UI displays local handler time and transport round-trip time separately. Neither proves OS receipt. Copying a file between Flash and RAM is explicit, browser-mediated, bounded by 2 MiB and destination capacity, and leaves the source in place; duplicate names are rejected by the endpoints. RAM remains volatile. The keyboard sends standard physical HID usages and an optional one-shot modifier; the host layout determines characters.
+
+## Remaining work and gates
+
+| Items | Current scope |
+|---|---|
+| 1–2 | Dynamic frequency and coexistence tuning require measured hardware testing. |
+| 3 | Binary WebSocket browser path implemented; native clients retain compatible HTTP/BLE. |
+| 4–5 | Separate file worker, bounded movement aggregation and asynchronous HID releases; dedicated pinned HID/network tasks still pending. |
+| 6 | Handler timing and browser RTT implemented; OS-event timing not yet measured. |
+| 7–8 | Gzip, size optimization, independent feature profiles; CI must verify exact firmware size. |
+| 9–12 | Bounded buffers, expanded FAT, volatile PSRAM store, explicit disk copies; actual free capacity and endurance require hardware. |
+| 13–14 | Physical key grid, modifiers and virtual gamepad; full customizable layout and mapping not yet implemented. |
+| 15–18 | Panel editor, offline voice, motion and application profile library remain planned; no microphone permissions requested. |
+| 19–24 | Existing N++ SDK plus static ELF budget report; optimizer, runtime profiler, debugger and full IDF replacement remain separate engineering tasks. |
+| 25–30 | Studio has a static ELF report and existing build/flash and peripheral preview features; graphical designer, full package manager, live memory monitoring and docs generator remain planned. |
+
+Do not publish this candidate as a stable release before all five build profiles and physical tests pass. No automatic flash erase, remote execution, microphone capture, or unsolicited firmware activation is introduced by this update.

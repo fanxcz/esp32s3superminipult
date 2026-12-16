@@ -53,7 +53,11 @@ uint64_t npp_hal_sdk_ota_capacity(void);
 static temperature_sensor_handle_t temp_sensor;
 static uint64_t accepted, rejected, transport_errors, input_total_us, input_peak_us;
 
-extern const char page_html_start[] asm("_binary_page_html_start");
+#include "pult_page.h"
+static char ws_ticket[33];
+static uint64_t ticket_expiry, rate_start;
+static unsigned rate_count;
+static void random_hex(char *out, unsigned count);
 static uint8_t request[8];
 static char auth[64];
 static SemaphoreHandle_t lock;
@@ -110,7 +114,11 @@ static bool matches(httpd_req_t *req, const char *name, const char *expected) {
     for (size_t i = 0; i < length; ++i) diff |= (uint8_t)value[i] ^ (uint8_t)expected[i];
     return diff == 0;
 }
+static bool trusted_host(httpd_req_t *req) {
+    return matches(req, "Host", "192.168.4.1") || matches(req, "Host", "192.168.4.1:80");
+}
 bool pult_native_trusted(httpd_req_t *req) {
+    if (!trusted_host(req)) return false;
     if (httpd_req_get_hdr_value_len(req, "Origin"))
         return matches(req, "Origin", "http://192.168.4.1");
     return matches(req, "X-Pult-Client", "native-v6");
@@ -122,13 +130,14 @@ static esp_err_t status_reply(httpd_req_t *req, uint64_t code) {
         case 400: status = "400 Bad Request"; message = "Invalid v6 frame"; break;
         case 403: status = "403 Forbidden"; message = "Authentication or origin rejected"; break;
         case 409: status = "409 Conflict"; message = "Connect USB HID host"; break;
+        case 429: status = "429 Too Many Requests"; message = "Input rate limit"; break;
         case 503: status = "503 Service Unavailable"; message = "HID busy; retry"; break;
     }
     httpd_resp_set_status(req, status);
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
     return httpd_resp_sendstr(req, message);
 }
-bool pult_native_authorized(httpd_req_t *req) { return matches(req, "Authorization", auth); }
+bool pult_native_authorized(httpd_req_t *req) { return trusted_host(req) && matches(req, "Authorization", auth); }
 static esp_err_t root_get(httpd_req_t *req) {
     if (!pult_native_authorized(req)) {
         httpd_resp_set_status(req, "401 Unauthorized");
@@ -138,7 +147,11 @@ static esp_err_t root_get(httpd_req_t *req) {
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
     httpd_resp_set_hdr(req, "X-Content-Type-Options", "nosniff");
     httpd_resp_set_type(req, "text/html; charset=utf-8");
-    return httpd_resp_sendstr(req, page_html_start);
+    httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
+    httpd_resp_set_hdr(req, "Content-Security-Policy", PULT_PAGE_CSP);
+    httpd_resp_set_hdr(req, "X-Frame-Options", "DENY");
+    httpd_resp_set_hdr(req, "Referrer-Policy", "no-referrer");
+    return httpd_resp_send(req, (const char *)pult_page_gzip, sizeof(pult_page_gzip));
 }
 static esp_err_t status_get(httpd_req_t *req) {
     if (!pult_native_authorized(req)) return status_reply(req, 403);
@@ -191,6 +204,26 @@ static esp_err_t status_get(httpd_req_t *req) {
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
     return httpd_resp_sendstr(req, data);
 }
+static uint64_t dispatch_input(const uint8_t input[8]) {
+    uint64_t start = (uint64_t)esp_timer_get_time();
+    if (xSemaphoreTake(lock, pdMS_TO_TICKS(10)) != pdTRUE) return 503;
+    uint64_t ms = now_ms();
+    if (ms - rate_start >= 1000) { rate_start = ms; rate_count = 0; }
+    // Neutral reports bypass throttling, so release is always possible.
+    if (input[1] != 4 && rate_count >= 250) { ++rejected; xSemaphoreGive(lock); return 429; }
+    if (input[1] != 4) ++rate_count;
+    memcpy(request, input, sizeof(request));
+    uint64_t result = npp_fw_native_handle(true, true, sizeof(request),
+                                           initialized && npp_hal_sdk_usb_mounted());
+    if (result == 200) {
+        uint64_t elapsed = (uint64_t)esp_timer_get_time() - start;
+        ++accepted; input_total_us += elapsed; if (elapsed > input_peak_us) input_peak_us = elapsed;
+    }
+    else if (result == 503) ++transport_errors;
+    else ++rejected;
+    xSemaphoreGive(lock);
+    return result;
+}
 static esp_err_t input_post(httpd_req_t *req) {
     bool auth_ok = pult_native_authorized(req), origin_ok = pult_native_trusted(req);
     uint64_t admission = npp_fw_native_admission(auth_ok, origin_ok, req->content_len, true);
@@ -203,19 +236,7 @@ static esp_err_t input_post(httpd_req_t *req) {
         if (n <= 0) return ESP_FAIL;
         read += (size_t)n;
     }
-    uint64_t start = (uint64_t)esp_timer_get_time();
-    if (xSemaphoreTake(lock, pdMS_TO_TICKS(10)) != pdTRUE) return status_reply(req, 503);
-    memcpy(request, input, sizeof(request));
-    uint64_t result = npp_fw_native_handle(auth_ok, origin_ok, read,
-                                           initialized && npp_hal_sdk_usb_mounted());
-    if (result == 200) {
-        uint64_t elapsed = (uint64_t)esp_timer_get_time() - start;
-        ++accepted; input_total_us += elapsed; if (elapsed > input_peak_us) input_peak_us = elapsed;
-    }
-    else if (result == 503) ++transport_errors;
-    else ++rejected;
-    xSemaphoreGive(lock);
-    return status_reply(req, result);
+    return status_reply(req, dispatch_input(input));
 }
 static void random_hex(char *out, unsigned count) {
     const char digits[] = "0123456789abcdef";
@@ -226,6 +247,52 @@ static void random_hex(char *out, unsigned count) {
     }
     out[count*2] = 0;
 }
+// A short-lived, single-use browser ticket avoids credentials in URLs.
+static bool browser_origin(httpd_req_t *req) {
+    return trusted_host(req) && matches(req, "Origin", "http://192.168.4.1");
+}
+static esp_err_t ws_ticket_post(httpd_req_t *req) {
+    if (!browser_origin(req) || !pult_native_authorized(req) || req->content_len)
+        return status_reply(req, 403);
+    random_hex(ws_ticket, 16);
+    ticket_expiry = now_ms() + 10000;
+    char cookie[112];
+    snprintf(cookie, sizeof(cookie), "PultWS=%s; Path=/ws; HttpOnly; SameSite=Strict; Max-Age=10", ws_ticket);
+    httpd_resp_set_hdr(req, "Set-Cookie", cookie);
+    return status_reply(req, 200);
+}
+static esp_err_t ws_pre_handshake(httpd_req_t *req) {
+    if (!browser_origin(req) || !ticket_expiry || now_ms() >= ticket_expiry) return ESP_FAIL;
+    char cookie[192], expected[40];
+    if (httpd_req_get_hdr_value_str(req, "Cookie", cookie, sizeof(cookie)) != ESP_OK) return ESP_FAIL;
+    snprintf(expected, sizeof(expected), "PultWS=%s", ws_ticket);
+    bool valid = false;
+    char *save = NULL;
+    for (char *part = strtok_r(cookie, ";", &save); part; part = strtok_r(NULL, ";", &save)) {
+        while (*part == ' ') ++part;
+        if (strlen(part) != strlen(expected)) continue;
+        unsigned diff = 0;
+        for (size_t j=0; j<strlen(expected); ++j) diff |= (unsigned char)part[j] ^ (unsigned char)expected[j];
+        if (!diff) valid = true;
+    }
+    if (!valid) return ESP_FAIL;
+    ticket_expiry = 0;
+    memset(ws_ticket, 0, sizeof(ws_ticket));
+    return ESP_OK;
+}
+static esp_err_t ws_input(httpd_req_t *req) {
+    if (req->method == HTTP_GET) return ESP_OK;
+    httpd_ws_frame_t frame = {0};
+    if (httpd_ws_recv_frame(req, &frame, 0) != ESP_OK ||
+        frame.type != HTTPD_WS_TYPE_BINARY || !frame.final || frame.len != 8) return ESP_FAIL;
+    uint8_t input[8];
+    frame.payload = input;
+    if (httpd_ws_recv_frame(req, &frame, sizeof(input)) != ESP_OK) return ESP_FAIL;
+    uint64_t result = dispatch_input(input);
+    uint8_t reply[2] = {(uint8_t)result, (uint8_t)(result >> 8)};
+    httpd_ws_frame_t response = {.final=true, .type=HTTPD_WS_TYPE_BINARY, .payload=reply, .len=sizeof(reply)};
+    return httpd_ws_send_frame(req, &response);
+}
 static esp_err_t low_latency_socket(httpd_handle_t server, int fd) {
     (void)server;
     int enabled=1;
@@ -235,7 +302,7 @@ static esp_err_t low_latency_socket(httpd_handle_t server, int fd) {
 }
 static bool start_server(void) {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
-    config.max_uri_handlers = 16;
+    config.max_uri_handlers = 20;
     config.lru_purge_enable = true;
     config.open_fn = low_latency_socket;
     config.recv_wait_timeout = 3;
@@ -245,7 +312,11 @@ static bool start_server(void) {
     const httpd_uri_t root = {.uri="/", .method=HTTP_GET, .handler=root_get};
     const httpd_uri_t status = {.uri="/status", .method=HTTP_GET, .handler=status_get};
     const httpd_uri_t input = {.uri="/input", .method=HTTP_POST, .handler=input_post};
-    if (httpd_register_uri_handler(server, &root) == ESP_OK &&
+    const httpd_uri_t ticket = {.uri="/ws-ticket", .method=HTTP_POST, .handler=ws_ticket_post};
+    const httpd_uri_t ws = {.uri="/ws", .method=HTTP_GET, .handler=ws_input, .is_websocket=true, .ws_pre_handshake_cb=ws_pre_handshake};
+    if (httpd_register_uri_handler(server, &ticket) == ESP_OK &&
+        httpd_register_uri_handler(server, &ws) == ESP_OK &&
+        httpd_register_uri_handler(server, &root) == ESP_OK &&
         httpd_register_uri_handler(server, &status) == ESP_OK &&
         httpd_register_uri_handler(server, &input) == ESP_OK &&
         pult_native_storage_routes(server) && pult_native_ram_routes(server) && pult_native_ota_routes(server)) return true;

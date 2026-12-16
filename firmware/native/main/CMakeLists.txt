@@ -8,8 +8,17 @@ set(pult_requires npp_sdk npp_sdk_usb esp_http_server esp_timer esp_hw_support b
 if(PULT_ENABLE_BLE)
     list(APPEND pult_requires npp_sdk_ble)
 endif()
-idf_component_register(SRCS hal.c storage.c ota.c ramdisk.c ram_routes.c file_worker.c "${generated}" EMBED_TXTFILES page.html
+idf_component_register(SRCS hal.c storage.c ota.c ramdisk.c ram_routes.c file_worker.c "${generated}"
     PRIV_REQUIRES ${pult_requires})
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS page.html embed_page.py)
+execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/embed_page.py"
+    "${CMAKE_CURRENT_LIST_DIR}/page.html" "${CMAKE_CURRENT_BINARY_DIR}/pult_page.h"
+    RESULT_VARIABLE page_result)
+if(NOT page_result EQUAL 0)
+    message(FATAL_ERROR "Failed to compress Pult web UI")
+endif()
+target_include_directories(${COMPONENT_LIB} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 if(NPP_USB_READONLY_MSC)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE PULT_MSC=1)
 else()
