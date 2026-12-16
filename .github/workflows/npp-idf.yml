@@ -2,7 +2,7 @@ name: Pult native N++ ESP-IDF
 on:
   push:
   pull_request:
-    paths: ['firmware/npp-idf/**', '.github/workflows/npp-idf.yml']
+    paths: ['firmware/npp-idf/**', 'ci/host-tools.sh', '.github/workflows/npp-idf.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,7 +17,7 @@ jobs:
           repository: fanxcz/nplusplus
           ref: 26192c04b7c347cb737fe856511b15b9dba29730
           path: npp-source
-      - run: apt-get update && apt-get install -y cmake g++ ninja-build
+      - run: sh ci/host-tools.sh
       - run: |
           cmake -S npp-source -B npp-build -G Ninja -DNPP_USE_CLANG=OFF -DNPP_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release
           cmake --build npp-build --target npp --parallel 2

@@ -2,7 +2,7 @@ name: Pult 6 native USB candidate
 on:
   push:
   pull_request:
-    paths: ['firmware/native/**', 'ci/native_candidate.py', 'ci/main_release_gate.py', 'ci/android.sh', 'ci/native_android_manifest.py', 'ci/release-6-dev.2.md', 'ci/pult6-audit.md', 'apk/src/com/esp/pult/NativeV6*.java', 'tests/NativeV6Packets.java', 'companion/pult_native*.py', 'tests/test_native_v6.py', 'tests/test_latency.py', 'tests/test_panel_model.js', 'tests/panel_browser.py', 'companion/screen_share.py', 'tests/test_screen_share.py', '.github/workflows/native-v6.yml']
+    paths: ['firmware/native/**', 'ci/host-tools.sh', 'ci/native_candidate.py', 'ci/main_release_gate.py', 'ci/android.sh', 'ci/native_android_manifest.py', 'ci/release-6-dev.2.md', 'ci/pult6-audit.md', 'apk/src/com/esp/pult/NativeV6*.java', 'tests/NativeV6Packets.java', 'companion/pult_native*.py', 'tests/test_native_v6.py', 'tests/test_latency.py', 'tests/test_panel_model.js', 'tests/panel_browser.py', 'companion/screen_share.py', 'tests/test_screen_share.py', '.github/workflows/native-v6.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -57,7 +57,7 @@ jobs:
           repository: fanxcz/nplusplus
           ref: 4a7d39f61e187e55ec29f916c9086f0fe5f3c7ff
           path: npp-sdk
-      - run: apt-get update && apt-get install -y cmake g++ ninja-build
+      - run: sh ci/host-tools.sh
       - run: |
           cmake -S npp-compiler -B npp-build -G Ninja -DNPP_USE_CLANG=OFF -DNPP_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release
           cmake --build npp-build --target npp --parallel 2

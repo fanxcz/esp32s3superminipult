@@ -57,4 +57,3 @@ $arguments += @('flash-native',$firmware.Path,'--sha256',$firmware.SHA,'--erase-
 & $flasher.Path @arguments
 if ($LASTEXITCODE -ne 0) { throw 'Flash failed. If the device is still in BOOT, retry with a lower baud rate.' }
 Write-Host 'SUCCESS. Reconnect USB without BOOT. Use physical UART for setup credentials.' -ForegroundColor Green
-

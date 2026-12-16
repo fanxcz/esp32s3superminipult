@@ -37,4 +37,3 @@ for field in ('versionCode','versionName'):
 with zipfile.ZipFile(sys.argv[2]) as apk:
     assert apk.read('assets/esp32_hid.ino.bin')==(Path(sys.argv[1])/'esp32_hid.ino.bin').read_bytes()
 PY
-

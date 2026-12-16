@@ -18,4 +18,3 @@ for intent in old.findall("intent-filter"):
         new.append(intent)
 new.set(A+"exported", "true")
 root.write(Path(sys.argv[1]), encoding="utf-8", xml_declaration=True)
-
