@@ -24,6 +24,10 @@ int main(void) {
     assert(pult_ram_remove(&d,"B.BIN"));
     assert(d.used==10 && d.count==1);
     assert(pult_ram_remove(&d,"C") && d.used==0);
+    assert(!pult_ram_commit(&d,"123456789.BIN",1));
+    assert(d.count==0 && d.used==0);
+    assert(pult_ram_commit(&d,"12345678.BIN",1));
+    assert(pult_ram_find(&d,"12345678.bin")==0);
     assert(!pult_ram_name("A.") && !pult_ram_name(".A") && !pult_ram_name("A.B.C"));
     return 0;
 }

@@ -35,7 +35,7 @@ class Performance(unittest.TestCase):
         self.assertIn("npp_fw_native_pulse_ms()",emit)
         self.assertIn("xQueueReceive(hid_requests, &job, pdMS_TO_TICKS(2))",hal)
     def test_ui_routes(self):
-        page=(ROOT/"main/page.html").read_text()
+        page=(ROOT/"main/page.html").read_text(encoding="utf-8")
         ids=re.findall(r'\bid="([^"]+)"',page)
         self.assertEqual(len(ids),len(set(ids)))
         for key in re.findall(r'querySelector\(["\']#([^"\']+)["\']\)',page):
@@ -60,7 +60,7 @@ class Performance(unittest.TestCase):
     def test_ws_security_contract(self):
         hal = (ROOT/"main/hal.c").read_text()
         config = (ROOT/"sdkconfig.defaults").read_text()
-        page = (ROOT/"main/page.html").read_text()
+        page = (ROOT/"main/page.html").read_text(encoding="utf-8")
         for value in ("CONFIG_HTTPD_WS_SUPPORT=y", "CONFIG_HTTPD_WS_PRE_HANDSHAKE_CB_SUPPORT=y"):
             self.assertIn(value, config)
         self.assertIn(".ws_pre_handshake_cb=ws_pre_handshake", hal)

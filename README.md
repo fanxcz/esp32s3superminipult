@@ -11,6 +11,14 @@ A phone-controlled USB HID device for ESP32-S3 SuperMini, with N++ application l
 
 **Current source version: 6.0.0-dev.2.** Stage 2 is developed separately until the verified stage-1 prerelease is published; its own publication requires all checks again. Physical-board qualification and APK signing are pending. The legacy signed 4.1.0 release remains available for recovery.
 
+## Try it without hardware
+
+From the repository root, run `node tests/test_panel_model.js` (Node 22+) and
+`python tests/test_native_v6.py` (Python 3.12). The first tests the actual browser
+mapping code; the second checks desktop protocol behavior.
+[Follow one input through the stack](docs/architecture.md#one-input-from-browser-to-firmware)
+or [run the browser regression](tests/panel_browser.py).
+
 ## What Native 6 contains
 
 | Area | Implementation and scope |

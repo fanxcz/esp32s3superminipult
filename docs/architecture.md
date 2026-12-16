@@ -17,6 +17,31 @@ The optional BLE mailbox accepts a token plus the same eight-byte packet; its wr
 | Browser | [page.html](../firmware/native/main/page.html) |
 | Android and desktop | [apk](../apk), [companion](../companion) |
 
+## One input from browser to firmware
+
+An application panel maps Ctrl+A to `{ "label": "A", "code": 4, "mod": 1 }`.
+Saving that JSON only updates the browser. A click produces eight bytes:
+`06 03 01 04 00 00 00 00` (protocol, operation, modifier, key, padding).
+Trace `validateProfile` → `enqueue` → `send` in the page, then follow the
+packet through the protocol and adapter links above.
+
+An acknowledgement can be lost after the device acts. Replaying a key then
+risks a duplicate. The client retries explicit busy responses, clears pending
+input on ambiguous failure, and ignores stale replies after “Release all”.
+The device also expires held reports independently of the browser.
+
+Run the mobile-sized browser scenario with Python 3.12 from the repository root:
+
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+python tests/panel_browser.py
+```
+
+The test loads the embedded page, persists a profile, checks the exact frame,
+rejects a request and delays a reply across a release. All network I/O is
+mocked. USB enumeration, radio reliability and end-to-end latency need a board.
+
 ## Flash layouts
 
 The default USB and optional BLE variants use a single app. Storage uses a 2.5 MiB FAT partition and MSC a separate 1.75 MiB read-only FAT partition; OTA uses two 1.875 MiB app slots. Never mix them without verified backup. The MSC volume is deliberately immutable, avoiding concurrent host/HTTP writes.

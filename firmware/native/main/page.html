@@ -144,13 +144,14 @@ async function send(op,...values){
  try{
   for(let attempt=0;attempt<8;attempt++){
    if(token!==generation)return false;
-   const r=await transmit(data);
+    const r=await transmit(data);
+    if(token!==generation)return false;
    if(r.code===503){await delay(5);continue}
-   if(r.code!==200){status.textContent=r.message||('Команда отклонена: '+r.code);queue.length=0;dx=dy=0;clearGame();return false}
+    if(r.code!==200){rejectInput(r.message||('Команда отклонена: '+r.code));return false}
    status.textContent='Управление активно';return true
   }
-  status.textContent='USB занят; команда не принята';return false
- }catch{status.textContent='Связь потеряна';queue.length=0;dx=dy=0;clearGame();return false}
+  if(token===generation)rejectInput('USB занят; команда не принята');return false
+ }catch{if(token===generation)rejectInput('Связь потеряна');return false}
  finally{busy=false}
 }
 pad.onpointerdown=e=>{if(pointer!==null)return;pointer=e.pointerId;pad.setPointerCapture(pointer);x=e.clientX;y=e.clientY;dx=0;dy=0};
@@ -193,6 +194,11 @@ document.querySelector('#saveGame').onclick=()=>{try{const next=validateGame({de
 document.querySelector('#resetGame').onclick=()=>{neutral();gameConfig=defaultGame();writeLocal('pult-game-v1',gameConfig);fillGame()};
 fillGame();
 function clearGame(){axes.forEach(a=>a.value=0);buttons=0;gameDirty=true}
+function rejectInput(message){
+ // Reset locally. Marking the reset dirty would send forever on a failed link.
+ generation++;queue.length=0;dx=dy=0;clearGame();gameDirty=false;
+ status.textContent=message;
+}
 document.querySelector('#center').onclick=clearGame;
 function neutral(){generation++;clearGame();dx=dy=0;queue.length=0;queue.unshift([4]);void pump()}
 const macro=document.querySelector("#macro");

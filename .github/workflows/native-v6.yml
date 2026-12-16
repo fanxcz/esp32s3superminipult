@@ -2,7 +2,7 @@ name: Pult 6 native USB candidate
 on:
   push:
   pull_request:
-    paths: ['firmware/native/**', 'ci/native_candidate.py', 'ci/main_release_gate.py', 'ci/android.sh', 'ci/native_android_manifest.py', 'ci/release-6-dev.2.md', 'ci/pult6-audit.md', 'apk/src/com/esp/pult/NativeV6*.java', 'tests/NativeV6Packets.java', 'companion/pult_native*.py', 'tests/test_native_v6.py', 'tests/test_latency.py', 'tests/test_panel_model.js', 'companion/screen_share.py', 'tests/test_screen_share.py', '.github/workflows/native-v6.yml']
+    paths: ['firmware/native/**', 'ci/native_candidate.py', 'ci/main_release_gate.py', 'ci/android.sh', 'ci/native_android_manifest.py', 'ci/release-6-dev.2.md', 'ci/pult6-audit.md', 'apk/src/com/esp/pult/NativeV6*.java', 'tests/NativeV6Packets.java', 'companion/pult_native*.py', 'tests/test_native_v6.py', 'tests/test_latency.py', 'tests/test_panel_model.js', 'tests/panel_browser.py', 'companion/screen_share.py', 'tests/test_screen_share.py', '.github/workflows/native-v6.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,6 +27,9 @@ jobs:
         with:
           node-version: "22"
       - run: node tests/test_panel_model.js
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/panel_browser.py
       - run: python tests/test_screen_share.py
       - run: python firmware/native/test_native_bundle.py
       - run: cc -std=c11 -Wall -Wextra -Werror firmware/native/main/ramdisk.c firmware/native/test_ramdisk.c -o /tmp/pult-ram && /tmp/pult-ram

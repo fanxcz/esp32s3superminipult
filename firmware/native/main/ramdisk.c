@@ -36,8 +36,12 @@ uint8_t *pult_ram_reserve(pult_ramdisk *d, const char *name, size_t size) {
 }
 bool pult_ram_commit(pult_ramdisk *d, const char *name, size_t size) {
     if (!pult_ram_reserve(d,name,size)) return false;
-    pult_ram_file *f=&d->files[d->count++];
-    strcpy(f->name,name); f->offset=d->used; f->size=size; d->used+=size;
+    pult_ram_file *f=&d->files[d->count];
+    size_t length=strlen(name);
+    if (length>=sizeof(f->name)) return false;
+    memcpy(f->name,name,length+1);
+    f->offset=d->used; f->size=size; d->used+=size;
+    ++d->count;
     return true;
 }
 bool pult_ram_remove(pult_ramdisk *d, const char *name) {
