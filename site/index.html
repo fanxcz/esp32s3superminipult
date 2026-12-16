@@ -17,16 +17,22 @@ section{display:grid;grid-template-columns:62px 1fr 250px;gap:16px;padding:28px 
 .num{color:#ae3f1f;font-weight:bold;font-size:19px}h2{font-size:25px;line-height:1.18;margin:0 0 14px;letter-spacing:-.025em}
 aside{padding:0 14px;font-size:15px}aside a{display:block;padding:9px 0;border-bottom:1px solid #ced3ca}
 summary{font-weight:bold;cursor:pointer;padding:9px 0}label{display:block;color:#892f13;background:#ffe5d4;padding:12px;margin:12px 0}input{width:19px;height:19px;vertical-align:middle}
-footer{border:0;border-top:2px solid;justify-content:space-between;font-size:14px}button:disabled{opacity:.55}
+.native-hero{grid-template-columns:1fr minmax(240px,320px);gap:24px}.native-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}.native-stat{background:#e8eee8;padding:16px;border:1px solid #b5c5b9;border-radius:12px}.native-stat b{display:block;font:800 24px/1.1 system-ui;letter-spacing:-.05em}.native-stat span{display:block;font-size:13px;margin-top:8px}.native-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}footer{border:0;border-top:2px solid;justify-content:space-between;font-size:14px}button:disabled{opacity:.55}
 @media(max-width:730px){header,section{display:block;padding:24px 0}figure{display:flex;align-items:center;text-align:left;gap:14px;margin-top:16px;padding:0;border:0}img{margin:0;width:114px}aside{padding:0}.num{display:block;margin-bottom:8px}nav{gap:12px}nav strong{font-size:19px}nav a{font-size:14px}footer{flex-wrap:wrap}}
 </style>
 <main>
 <nav><strong>PULT 6 NATIVE</strong><a href="https://github.com/fanxcz/pultesp32s3">GitHub</a><button id="lang">Русский</button></nav>
-<header><div><small>ESP32-S3 SuperMini / N++ / ESP-IDF</small>
+<header class="native-hero"><div><small>ESP32-S3 SuperMini / N++ / ESP-IDF</small>
 <h1 data-ru="Pult 6 Native">Pult 6 Native</h1>
 <p data-ru="Новая ветка разработки: N++ обработка ввода, USB HID, Web, Android V6, отдельные FAT, OTA и MSC профили. Готовность выпуска определяется результатами CI; проверка платы и подпись APK ещё не завершены.">Current development line: N++ input policy, USB HID, Web, Android V6 and separate FAT, OTA and MSC profiles. Release publication depends on CI; board qualification and APK signing are pending.</p>
-<a class="primary" href="https://github.com/fanxcz/pultesp32s3/releases" data-ru="Проверить релизы">Check releases</a>
+<div class="native-actions"><a class="primary" href="https://github.com/fanxcz/pultesp32s3/releases" data-ru="Проверить релизы">Check releases</a><a href="https://github.com/fanxcz/pultesp32s3/blob/main/Flash-Pult6-Storage.bat" data-ru="BAT для Storage">Storage BAT</a></div>
 <p><a href="https://github.com/fanxcz/pultesp32s3/blob/main/docs/install-native.ru.md" data-ru="Установка Native 6">Native 6 installation</a> · <a href="https://github.com/fanxcz/pultesp32s3/actions" data-ru="Статус сборок">Build status</a></p>
+</div><div class="native-stats">
+<div class="native-stat"><b>2.5 MiB</b><span data-ru="Сырой FAT-раздел">Raw FAT partition</span></div>
+<div class="native-stat"><b>~2 MiB</b><span data-ru="Временный RAM-диск">Volatile RAM disk</span></div>
+<div class="native-stat"><b>1 ms</b><span data-ru="Запрос USB-опроса">USB polling request</span></div>
+<div class="native-stat"><b>8 ms</b><span data-ru="Интервал клиентов">Client scheduling</span></div>
+<small style="grid-column:1/-1" data-ru="Настройки и целевые объёмы, не результаты испытаний платы.">Configured intervals and capacity targets; not hardware benchmark results.</small>
 </div></header>
 <section style="display:block"><h2 data-ru="Совместимость: Pult 4.x">Compatibility: Pult 4.x</h2>
 <p data-ru="Все загрузки, QR-коды, редакторы панелей и веб-установщик ниже относятся только к старому протоколу. Веб-установщик записывает исторический образ 4.0, а не Native 6. Не смешивайте разметки Flash.">All downloads, QR codes, panel editors and the browser installer below use the legacy protocol. The browser installer flashes the historical 4.0 image, not Native 6. Do not mix Flash layouts.</p></section>

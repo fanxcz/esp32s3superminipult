@@ -4,11 +4,11 @@ endif()
 set(source "${CMAKE_CURRENT_LIST_DIR}/controller.npp")
 set(generated "${CMAKE_CURRENT_BINARY_DIR}/controller.c")
 file(GLOB sdk_modules "${NPP_IDF_SDK}/stdlib/*.npp")
-set(pult_requires npp_sdk npp_sdk_usb esp_http_server esp_timer esp_hw_support bootloader_support mbedtls heap freertos esp_driver_tsens spi_flash app_update)
+set(pult_requires npp_sdk npp_sdk_usb esp_http_server esp_timer esp_hw_support bootloader_support mbedtls heap freertos esp_driver_tsens spi_flash app_update fatfs lwip)
 if(PULT_ENABLE_BLE)
     list(APPEND pult_requires npp_sdk_ble)
 endif()
-idf_component_register(SRCS hal.c storage.c ota.c "${generated}" EMBED_TXTFILES page.html
+idf_component_register(SRCS hal.c storage.c ota.c ramdisk.c ram_routes.c file_worker.c "${generated}" EMBED_TXTFILES page.html
     PRIV_REQUIRES ${pult_requires})
 if(NPP_USB_READONLY_MSC)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE PULT_MSC=1)

@@ -43,6 +43,31 @@ class NativeTests(unittest.TestCase):
         self.assertTrue(headers["Authorization"].startswith("Basic "))
         self.assertTrue(all(c.closed for c in objects))
         with self.assertRaises(ValueError):client.send(b"bad")
+    def test_busy_retries_and_persistence(self):
+        class BusyConnection(Connection):
+            def __init__(self,*args,**kwargs):
+                super().__init__(*args,**kwargs);self.calls=0
+            def getresponse(self):
+                self.calls+=1
+                response=Response(b"ok")
+                response.status=503 if self.calls==1 else 200
+                return response
+        objects=[]
+        def factory(*args,**kwargs):
+            item=BusyConnection(*args,**kwargs);objects.append(item);return item
+        client=NativeClient("a"*32,factory,persistent=True)
+        client.send(click(1));client.send(key(0,4))
+        self.assertEqual(len(objects),1)
+        self.assertEqual(objects[0].calls,3)
+        client.close();self.assertTrue(objects[0].closed)
+    def test_no_retry_after_disconnect(self):
+        class Broken(Connection):
+            def getresponse(self):raise ConnectionResetError("ambiguous response")
+        calls=[]
+        def factory(*args,**kwargs):
+            calls.append(1);return Broken(*args,**kwargs)
+        with self.assertRaises(ConnectionResetError):NativeClient("a"*32,factory).send(click(1))
+        self.assertEqual(len(calls),1)
     def test_ota(self):
         connections=[]
         def factory(*args,**kwargs):

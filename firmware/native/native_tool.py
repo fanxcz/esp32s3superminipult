@@ -73,11 +73,11 @@ def validate_storage_profile(build, requested, ota=False, msc=False):
     elif any(subtype in slots for subtype in range(0x10, 0x20)) or ota_data is not None:
         raise ValueError("Dual-slot image requires --ota")
     if requested:
-        if found != (1, 0x81, 0x230000, 0x1c0000) or 0x230000 not in files:
+        if slots.get(0) != (0x10000, 0x160000) or found != (1, 0x81, 0x170000, 0x280000) or 0x170000 not in files:
             raise ValueError("storage profile requires the expected FAT partition and factory image")
-        image = (root / files[0x230000]).resolve()
+        image = (root / files[0x170000]).resolve()
         image.relative_to(root)
-        if not 0 < image.stat().st_size <= 0x1c0000:
+        if not 0 < image.stat().st_size <= 0x280000:
             raise ValueError("invalid factory FAT image")
     elif found is not None:
         raise ValueError("storage image requires --storage to label its factory partition correctly")

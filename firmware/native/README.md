@@ -30,7 +30,7 @@ Java, Python and firmware C tests use the same binary vectors. The desktop GUI a
 
 ## Optional BLE and packaging
 
-Default firmware enables quad PSRAM where detected and uses Wi-Fi/USB HID. Optional BLE build (separate build directory and sdkconfig):
+Default firmware enables quad PSRAM where detected and uses Wi-Fi/USB HID. Ordinary malloc stays internal; the dedicated RAM disk allocates explicitly from PSRAM, with a small allocator margin. It is not a permanent filesystem. Optional BLE build (separate build directory and sdkconfig):
 
     idf.py -B build-ble -D SDKCONFIG=sdkconfig.ble -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.ble" -D PULT_ENABLE_BLE=ON set-target esp32s3
     idf.py -B build-ble -D PULT_ENABLE_BLE=ON build
@@ -41,14 +41,20 @@ The GATT mailbox accepts the same 8-byte v6 packet after the raw 16-byte token (
 
 Diagnostics now return live chip model, revision, core count, detected flash/PSRAM, internal heap, uptime, optional internal temperature and processed-frame counters. Feature flags: 1 mouse, 2 keyboard, 4 gamepad, 8 BLE mailbox, 16 HTTP, 32 PSRAM, 64 temperature. The temperature is the chip's internal sensor, not ambient temperature. Web/Android/desktop clients include a bounded 1–8 key sequence macro editor; these are explicit user-triggered keyboard taps, not scripts or unattended jobs.
 
+## Volatile PSRAM files and latency
+
+The RAM disk is available on every profile if PSRAM allocation succeeds. The embedded UI and /status report its actual capacity and usage (not an assumed 2 MiB). Authenticated GET /ram/files, GET /ram/file?name=NAME.EXT, POST and DELETE /ram/file?name=NAME.EXT use the same ASCII 8.3 rules as FAT, without overwrite. Up to 64 files; deletion compacts the single buffer. A reset loses all files. There is no writable USB RAM disk.
+
+HID presses return once accepted, with a 12 ms independent release timer and 2 ms service interval. Host polling is requested at 1 ms through the pinned N++ SDK. An explicit 503 is retriable; an uncertain network failure must not replay a click. Reported input_mean_us/input_peak_us measure accepted handler work only, not host-visible input latency. See [performance.md](../../docs/performance.md).
+
 ## Optional FAT storage profile
 
-The default target does not have a FAT partition. The storage profile adds a distinct 1.75 MiB wear-levelled FAT partition, with a 2.125 MiB factory application slot, on the same 4 MiB chip. It is not compatible with old FULL/STORAGE offsets and must only be provisioned after a verified backup. No automatic formatting takes place at boot. Build a separate factory image with:
+The default target does not have a FAT partition. The storage profile adds a distinct 2.5 MiB wear-levelled FAT partition, with a 1.375 MiB factory application slot, on the same 4 MiB chip. It is not compatible with old FULL/STORAGE offsets and must only be provisioned after a verified backup. No automatic formatting takes place at boot. Build a separate factory image with:
 
     idf.py -B build-storage -D SDKCONFIG=sdkconfig.storage -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.storage" -D PULT_STORAGE_PROFILE=ON set-target esp32s3
     idf.py -B build-storage -D PULT_STORAGE_PROFILE=ON build
 
-Factory FAT image generation includes README.TXT. When the partition mounts, /status reports storage=true and the browser exposes a file manager. Authenticated GET /files and GET /file?name=NAME.EXT list/download; POST and DELETE require the same-origin or native-client check. Files are limited to ASCII 8.3 names, 640 KiB per upload, no overwrite, no subdirectories. The server serializes file operations; transfer speed and flash wear require board testing. This is HTTP file storage, not USB mass storage. Do not reuse the factory FAT image in an update that is intended to preserve files. The optional profile has no OTA slots.
+Factory FAT image generation includes README.TXT. When the partition mounts, /status reports storage=true and the browser exposes a file manager. Authenticated GET /files and GET /file?name=NAME.EXT list/download; POST and DELETE require the same-origin or native-client check. Files are limited to ASCII 8.3 names, 2 MiB per upload subject to actual free capacity, no overwrite, no subdirectories. A dedicated bounded async worker serializes files while the HTTP server handles HID. FAT uploads stream through one open file and are renamed only after completion. Transfer speed and flash wear require board testing. This is HTTP file storage, not USB mass storage. Do not reuse the factory FAT image in an update that is intended to preserve files. The optional profile has no OTA slots.
 
 CI builds USB, BLE, factory FAT, dual-slot OTA and read-only MSC profiles independently. The packager reads the partition table and refuses to label a FAT factory image as the default profile; its ZIP includes an explicit data-replacement warning. Run the file policy and package tests before distributing these images.
 

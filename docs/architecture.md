@@ -19,7 +19,7 @@ The optional BLE mailbox accepts a token plus the same eight-byte packet; its wr
 
 ## Flash layouts
 
-The default USB and optional BLE variants use a single app. Storage and MSC use separate 1.75 MiB FAT partitions; OTA uses two 1.875 MiB app slots. Never mix them without verified backup. The MSC volume is deliberately immutable, avoiding concurrent host/HTTP writes.
+The default USB and optional BLE variants use a single app. Storage uses a 2.5 MiB FAT partition and MSC a separate 1.75 MiB read-only FAT partition; OTA uses two 1.875 MiB app slots. Never mix them without verified backup. The MSC volume is deliberately immutable, avoiding concurrent host/HTTP writes.
 
 ## Trust boundaries
 
@@ -67,3 +67,5 @@ The board upload page uses HTTP with a Wi-Fi PIN. Use it on the local board netw
 ## ESP-IDF USB limitation
 
 The ESP-IDF implementation in `espidf/src/main.c` deliberately keeps native USB HID disabled while using USB Serial/JTAG for diagnostics. It is not a drop-in replacement for the Arduino firmware's combined USB HID/storage behavior. Hardware tests are required before enabling USB OTG and choosing a compatible console path.
+
+The native file worker serializes transfers off the HTTP HID dispatcher. A capability-only PSRAM allocation supplies a bounded volatile RAM disk, while the N++ controller enforces frame and file admission. A scheduled release timer separates press acceptance from release completion.

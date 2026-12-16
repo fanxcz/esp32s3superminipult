@@ -8,6 +8,7 @@ import http.client
 import json
 import re
 import sys
+import time
 
 HOST = "192.168.4.1"
 
@@ -49,16 +50,30 @@ def click(buttons):
     return frame(5, bounded(buttons, 1, 31), 0, 0, 0, 0, 0)
 
 
+class BusyError(OSError):
+    """Explicit server rejection: safe to retry; ambiguous network errors are not."""
+
+
 class NativeClient:
-    def __init__(self, pin, factory=http.client.HTTPConnection):
+    def __init__(self, pin, factory=http.client.HTTPConnection, persistent=False):
         if not re.fullmatch(r"[0-9a-f]{32}", pin):
             raise ValueError("expected 32 lowercase hex characters from physical UART")
         self._auth = "Basic " + base64.b64encode(("pult:" + pin).encode("ascii")).decode("ascii")
         self._factory = factory
+        self._persistent = persistent
+        self._connection = None
+
+    def close(self):
+        if self._connection is not None:
+            self._connection.close()
+            self._connection = None
 
     def _exchange(self, packet=None):
-        connection = self._factory(HOST, 80, timeout=1.5)
-        headers = {"Authorization": self._auth, "X-Pult-Client": "native-v6", "Connection": "close"}
+        connection = self._connection or self._factory(HOST, 80, timeout=1.5)
+        if self._persistent:
+            self._connection = connection
+        headers = {"Authorization": self._auth, "X-Pult-Client": "native-v6",
+                   "Connection": "keep-alive" if self._persistent else "close"}
         try:
             if packet is None:
                 connection.request("GET", "/status", headers=headers)
@@ -71,11 +86,19 @@ class NativeClient:
             body = response.read(1025)
             if len(body) > 1024:
                 raise ValueError("oversize response")
+            if response.status == 503 and packet is not None:
+                raise BusyError("Pult HID busy")
             if response.status != 200:
                 raise OSError(f"Pult HTTP {response.status}")
             return body
+        except BusyError:
+            raise
+        except Exception:
+            self.close()
+            raise
         finally:
-            connection.close()
+            if not self._persistent:
+                connection.close()
 
     def ota_command(self, command, image=None, digest=None):
         if command not in ("stage", "activate", "abort", "confirm"):
@@ -118,8 +141,15 @@ class NativeClient:
         return data
 
     def send(self, packet):
-        if self._exchange(packet) != b"ok":
-            raise ValueError("unexpected acknowledgement")
+        for attempt in range(8):
+            try:
+                if self._exchange(packet) != b"ok":
+                    raise ValueError("unexpected acknowledgement")
+                return
+            except BusyError:
+                if attempt == 7:
+                    raise
+                time.sleep(.005)
 
 
 def main():

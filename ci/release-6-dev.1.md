@@ -7,14 +7,15 @@
 - Independent Arduino-free ESP-IDF target using the N++ embedded C backend and pinned SDK. N++ handles packet validation, HID reports, capability flags and release policy. Hardware adapters remain C.
 - USB mouse, keyboard and four-axis / 16-button gamepad; authenticated WPA2 local web controller; release of held reports on timeout.
 - Experimental BLE mailbox; encrypted Just Works pairing plus a per-boot token. Android V6 presently uses Wi-Fi.
-- Dedicated writable HTTP FAT storage, read-only USB mass storage, and dual-slot OTA profiles. These are separate images, not simultaneous features.
+- Expanded 2.5 MiB raw HTTP FAT storage, dedicated volatile PSRAM file store, read-only USB mass storage, and dual-slot OTA profiles. These are separate images, not simultaneous features.
 - OTA staging with SHA-256 integrity verification, explicit activation, bootloader rollback and operator confirmation. SHA-256 alone is not a signature.
+- 1 ms requested USB polling, 12 ms scheduled press, 8 ms client scheduling, measured-on-board telemetry and an asynchronous file worker.
 - Android V6 development UI, desktop Tk client, web controls, bounded macros, chip/heap/PSRAM/temperature diagnostics and local screen viewer improvements in source.
 - Automated host codec tests and flash-map, digest and source-revision audit of the five firmware bundles.
 
 ## Assets
 
-Five firmware ZIPs (USB, BLE, storage, OTA, MSC), SHA256SUMS.txt, candidate.json, and the development desktop client source bundle. The exact-main Android build contributes an unsigned 6.0.0-dev.1 APK. It is not installable without signing; the legacy embedded recovery image is not the native firmware. Three exact-main Pult Flasher executables are attached (Windows, Linux and macOS); each accepts a validated native ZIP with a trusted SHA-256 and requires a double-read backup before writing. A signed APK and desktop client installers are not included.
+Five firmware ZIPs (USB, BLE, storage, OTA, MSC), SHA256SUMS.txt, candidate.json, and the development desktop client source bundle. The exact-main Android build contributes an unsigned 6.0.0-dev.1 APK. It is not installable without signing; the legacy embedded recovery image is not the native firmware. A clean-install Windows BAT verifies the published assets and requests high-speed USB flashing after double backup. Three exact-main Pult Flasher executables are attached (Windows, Linux and macOS); each accepts a validated native ZIP with a trusted SHA-256 and requires a double-read backup before writing. A signed APK and desktop client installers are not included.
 
 ## Important installation warnings
 

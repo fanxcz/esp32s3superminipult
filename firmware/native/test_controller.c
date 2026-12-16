@@ -4,6 +4,7 @@
 #include <string.h>
 uint64_t npp_fw_native_handle(bool, bool, uint64_t, bool);
 bool npp_fw_native_release_due(uint64_t);
+uint64_t npp_fw_native_pulse_ms(void);
 uint64_t npp_fw_native_capabilities(bool,bool,bool,bool);
 uint64_t npp_fw_native_file_allowed(bool,bool,bool,uint64_t);
 uint64_t npp_fw_native_ota_admit(bool,bool,uint64_t,uint64_t);
@@ -37,14 +38,15 @@ int main(void) {
     for(unsigned i=0;i<sizeof(bad)/sizeof(*bad);++i) assert(run(bad[i])==400);
     assert(calls==before);
     ok=false; assert(run(move)==503);
+    assert(npp_fw_native_pulse_ms()==12);
     assert(!npp_fw_native_release_due(699) && npp_fw_native_release_due(700));
     assert(npp_fw_native_capabilities(false,false,false,false)==16);
     assert(npp_fw_native_capabilities(true,true,true,true)==127);
     assert(npp_fw_native_file_allowed(false,true,true,1)==403);
     assert(npp_fw_native_file_allowed(true,false,true,1)==403);
     assert(npp_fw_native_file_allowed(true,true,false,1)==409);
-    assert(npp_fw_native_file_allowed(true,true,true,655360)==200);
-    assert(npp_fw_native_file_allowed(true,true,true,655361)==400);
+    assert(npp_fw_native_file_allowed(true,true,true,2097152)==200);
+    assert(npp_fw_native_file_allowed(true,true,true,2097153)==400);
     assert(npp_fw_native_ota_admit(false,true,100,1000)==403);
     assert(npp_fw_native_ota_admit(true,true,100,0)==409);
     assert(npp_fw_native_ota_admit(true,true,23,1000)==400);

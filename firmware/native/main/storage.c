@@ -5,7 +5,10 @@
 #include <string.h>
 #include <dirent.h>
 #include <sys/stat.h>
+#include <stdatomic.h>
+#include "esp_vfs_fat.h"
 #include "esp_http_server.h"
+#include "file_worker.h"
 
 bool npp_hal_sdk_fat_mount(void);
 int64_t npp_hal_sdk_fat_write(uint8_t *, uint64_t, uint64_t, uint8_t *, uint64_t);
@@ -16,11 +19,26 @@ bool pult_native_authorized(httpd_req_t *);
 bool pult_native_trusted(httpd_req_t *);
 
 static bool mounted;
+static atomic_uint fat_total, fat_free;
 static uint8_t buffer[4096];
 #define ROOT "/nppfat"
-#define FILE_LIMIT UINT64_C(655360)
+#define FILE_LIMIT UINT64_C(2097152)
+#define TEMP_PATH ROOT "/PULTTMP.$$$"
 
-bool pult_native_storage_start(void) { mounted = npp_hal_sdk_fat_mount(); return mounted; }
+static void refresh_capacity(void) {
+    uint64_t total=0, free_bytes=0;
+    if (mounted && esp_vfs_fat_info(ROOT,&total,&free_bytes)==ESP_OK) {
+        atomic_store(&fat_total,(unsigned)total);
+        atomic_store(&fat_free,(unsigned)free_bytes);
+    }
+}
+size_t pult_native_storage_capacity(void) { return atomic_load(&fat_total); }
+size_t pult_native_storage_free(void) { return atomic_load(&fat_free); }
+bool pult_native_storage_start(void) {
+    mounted = npp_hal_sdk_fat_mount();
+    if (mounted) { (void)remove(TEMP_PATH); refresh_capacity(); }
+    return mounted;
+}
 bool pult_native_storage_ready(void) { return mounted; }
 
 static bool valid_name(const char *name) {
@@ -103,16 +121,18 @@ static esp_err_t download(httpd_req_t *req) {
     httpd_resp_set_type(req, "application/octet-stream");
     httpd_resp_set_hdr(req, "Content-Disposition", disposition);
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
-    uint64_t offset = 0;
-    while (offset < (uint64_t)st.st_size) {
-        uint64_t left = (uint64_t)st.st_size - offset;
-        uint64_t length = left < sizeof(buffer) ? left : sizeof(buffer);
-        int64_t n = npp_hal_sdk_fat_read((uint8_t *)name, strlen(name), offset, buffer, length);
-        if (n <= 0 || (uint64_t)n > length) return ESP_FAIL;
-        if (httpd_resp_send_chunk(req, (const char *)buffer, (size_t)n) != ESP_OK) return ESP_FAIL;
-        offset += (uint64_t)n;
+    FILE *file=fopen(path,"rb");
+    if (!file) return fail(req,500);
+    esp_err_t result=ESP_OK;
+    uint64_t offset=0;
+    while (offset<(uint64_t)st.st_size) {
+        size_t length=(uint64_t)st.st_size-offset<sizeof(buffer)?(size_t)((uint64_t)st.st_size-offset):sizeof(buffer);
+        size_t n=fread(buffer,1,length,file);
+        if(n!=length || httpd_resp_send_chunk(req,(const char*)buffer,n)!=ESP_OK) {result=ESP_FAIL;break;}
+        offset+=n;
     }
-    return httpd_resp_send_chunk(req, NULL, 0);
+    if(fclose(file)!=0) result=ESP_FAIL;
+    return result==ESP_OK ? httpd_resp_send_chunk(req,NULL,0) : result;
 }
 
 static esp_err_t upload(httpd_req_t *req) {
@@ -123,17 +143,24 @@ static esp_err_t upload(httpd_req_t *req) {
     snprintf(path, sizeof(path), ROOT "/%s", name);
     struct stat st;
     if (!stat(path, &st)) return fail(req, 409); // Never silently overwrite.
-    uint64_t offset = 0;
-    while (offset < req->content_len) {
-        uint64_t left = req->content_len - offset;
-        size_t length = left < sizeof(buffer) ? (size_t)left : sizeof(buffer);
-        int n = httpd_req_recv(req, (char *)buffer, length);
-        if (n <= 0 || npp_hal_sdk_fat_write((uint8_t *)name, strlen(name), offset, buffer, (uint64_t)n) != n) {
-            (void)npp_hal_sdk_fat_remove((uint8_t *)name, strlen(name));
-            return ESP_FAIL;
-        }
-        offset += (uint64_t)n;
+    if(req->content_len>atomic_load(&fat_free)) return fail(req,409);
+    FILE *file=fopen(TEMP_PATH,"wb");
+    if(!file) return fail(req,500);
+    uint64_t offset=0;
+    bool ok=true;
+    while(offset<req->content_len) {
+        size_t length=req->content_len-offset<sizeof(buffer)?(size_t)(req->content_len-offset):sizeof(buffer);
+        int n=httpd_req_recv(req,(char*)buffer,length);
+        if(n<=0 || fwrite(buffer,1,(size_t)n,file)!=(size_t)n) {ok=false;break;}
+        offset+=(uint64_t)n;
     }
+    if(fclose(file)!=0)ok=false;
+    if(!ok || rename(TEMP_PATH,path)!=0) {
+        (void)remove(TEMP_PATH);
+        refresh_capacity();
+        return ESP_FAIL;
+    }
+    refresh_capacity();
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
     return httpd_resp_sendstr(req, "ok");
 }
@@ -144,15 +171,26 @@ static esp_err_t remove_file(httpd_req_t *req) {
     char name[13];
     if (req->content_len || !query_name(req, name)) return fail(req, 400);
     if (!npp_hal_sdk_fat_remove((uint8_t *)name, strlen(name))) return fail(req, 404);
+    refresh_capacity();
     return httpd_resp_sendstr(req, "ok");
 }
 
+static esp_err_t submit_file(httpd_req_t *req, pult_file_handler handler) {
+    if (!pult_native_authorized(req) || (req->method != HTTP_GET && !pult_native_trusted(req)))
+        return fail(req, 403);
+    return pult_native_file_submit(req, handler);
+}
+static esp_err_t async_list(httpd_req_t *r) { return submit_file(r, list_get); }
+static esp_err_t async_download(httpd_req_t *r) { return submit_file(r, download); }
+static esp_err_t async_upload(httpd_req_t *r) { return submit_file(r, upload); }
+static esp_err_t async_remove(httpd_req_t *r) { return submit_file(r, remove_file); }
+
 bool pult_native_storage_routes(httpd_handle_t server) {
     const httpd_uri_t routes[] = {
-        {.uri="/files", .method=HTTP_GET, .handler=list_get},
-        {.uri="/file", .method=HTTP_GET, .handler=download},
-        {.uri="/file", .method=HTTP_POST, .handler=upload},
-        {.uri="/file", .method=HTTP_DELETE, .handler=remove_file},
+        {.uri="/files", .method=HTTP_GET, .handler=async_list},
+        {.uri="/file", .method=HTTP_GET, .handler=async_download},
+        {.uri="/file", .method=HTTP_POST, .handler=async_upload},
+        {.uri="/file", .method=HTTP_DELETE, .handler=async_remove},
     };
     for (unsigned i=0;i<sizeof(routes)/sizeof(*routes);++i)
         if (httpd_register_uri_handler(server, &routes[i]) != ESP_OK) return false;

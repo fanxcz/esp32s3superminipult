@@ -1,34 +1,75 @@
 <!doctype html>
 <html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pult 6 Native</title><style>
-:root{color-scheme:dark;font:16px system-ui;background:#101722;color:#edf3ff}
-body{max-width:680px;margin:auto;padding:18px}h1{font-size:26px;margin:6px 0}
-p,small{color:#a7b8cc}section{background:#1b2635;border:1px solid #354459;border-radius:14px;padding:14px;margin:12px 0}
-#pad{height:180px;display:grid;place-items:center;touch-action:none;background:#27384b;border-radius:10px;user-select:none}
-nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}button{background:#314760;border:1px solid #526b87;border-radius:8px;color:inherit;padding:12px;min-width:76px;font:inherit}
-button:active{background:#4b6c8c}label{display:flex;align-items:center;gap:10px;margin:10px 0}input[type=range]{flex:1}
-output{display:block;color:#9be0ca;min-height:1.5em}.danger{background:#632d3b}
-</style><h1>Pult 6.0 · Native</h1><p>Wi-Fi → ESP32-S3 → USB HID. Экспериментальная сборка.</p>
-<output id="status">Подключение…</output>
+*{box-sizing:border-box}
+:root{color-scheme:dark;font:15px system-ui,sans-serif;background:#0b0f17;color:#edf2fa;--muted:#91a1b6;--panel:#151e2b;--border:#2b394b;--accent:#77e1c5}
+body{max-width:880px;margin:auto;padding:20px 16px 70px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+h1{font-size:clamp(23px,5vw,32px);letter-spacing:-.05em;margin:0}header p{margin:4px 0}
+p,small{color:var(--muted);line-height:1.55}small{display:block;margin-top:8px}
+section{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:16px;margin:12px 0}
+section>strong{display:block;font-size:17px;margin-bottom:12px}
+#pad{height:clamp(180px,34vh,300px);display:grid;place-items:center;touch-action:none;background:radial-gradient(circle,#40516a 1px,transparent 1px) 0 0/19px 19px,#1c2838;border:1px solid #3c526a;border-radius:12px;user-select:none;color:#b8c6d6}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button,input{font:inherit}button{background:#233449;border:1px solid #425875;border-radius:10px;color:inherit;padding:12px;min-height:44px;min-width:64px;cursor:pointer;touch-action:manipulation}
+button:hover{border-color:var(--accent)}button:active{background:#42647b;transform:translateY(1px)}button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+input:not([type=range]){max-width:100%;background:#0e1621;color:inherit;border:1px solid var(--border);border-radius:10px;padding:10px}
+label{display:flex;align-items:center;gap:10px;margin:10px 0}input[type=range]{accent-color:var(--accent);flex:1}
+output{display:block;color:var(--accent);min-height:1.5em;overflow-wrap:anywhere}
+.danger{background:#532d39;border-color:#a05164}#neutral{position:sticky;bottom:12px;width:100%;box-shadow:0 6px 24px #0008}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.metric{padding:11px 12px;border:1px solid var(--border);border-radius:12px;background:#101926;min-width:0}
+.metric span{font-size:12px;color:var(--muted);display:block}.metric b{display:block;font-size:19px;margin:4px 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+meter{width:100%;height:8px;display:block;margin-top:6px;accent-color:var(--accent)}
+.files{display:grid;gap:6px;margin-top:10px}.file-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:8px 0;border-bottom:1px solid var(--border)}
+a{color:var(--accent);overflow-wrap:anywhere}.file-row button{font-size:13px;padding:7px;min-height:36px}
+#buttons button{touch-action:none;flex:0 0 calc(25% - 6px);min-width:0}
+#macro,#otaHash{width:100%;margin:4px 0}
+@media(min-width:700px){main{display:grid;grid-template-columns:1fr 1fr;gap:12px}main section{margin:0}main section:first-child,main section:last-child{grid-column:1/-1}}
+@media(max-width:480px){body{padding:14px 12px 70px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.metric b{font-size:17px}}
+[hidden]{display:none!important}
+</style><header><div><h1>Pult 6 Native</h1><p>ESP32-S3 · Wi-Fi / USB HID</p></div><button id="refreshHealth">Статус</button></header>
+<output id="status" role="status" aria-live="polite">Подключение…</output>
+<div class="grid" aria-label="Телеметрия">
+<div class="metric"><span>USB-устройство</span><b id="usbMetric">—</b></div>
+<div class="metric"><span>Обработка команды</span><b id="latencyMetric">—</b><span>Внутри платы, не RTT</span></div>
+<div class="metric"><span>Свободная SRAM</span><b id="heapMetric">—</b></div>
+<div class="metric"><span>Flash · файлы</span><b id="fatMetric">—</b><meter id="fatMeter" min="0" max="1" value="0"></meter></div>
+<div class="metric"><span>PSRAM · RAM-диск</span><b id="ramMetric">—</b><meter id="ramMeter" min="0" max="1" value="0"></meter></div>
+<div class="metric"><span>Температура</span><b id="tempMetric">—</b></div>
+</div><main>
 <section><strong>Трекпад</strong><div id="pad" aria-label="Трекпад">Перемещайте палец</div>
 <label>Чувствительность <input id="sensitivity" type="range" min="0.5" max="3" step="0.1" value="1"></label>
 <nav><button data-click="1">Левая</button><button data-click="2">Правая</button><button data-click="4">Средняя</button><button data-wheel="3">↑</button><button data-wheel="-3">↓</button></nav></section>
 <section><strong>Клавиатура / презентация</strong><nav><button data-key="80">←</button><button data-key="79">→</button><button data-key="40">Enter</button><button data-key="41">Esc</button><button data-key="62">F5</button><button data-key="44">Пробел</button></nav></section>
 <section><strong>Геймпад</strong><div id="axes"></div><nav id="buttons"></nav><button id="center">Обнулить стики</button><small> Четыре оси, 16 кнопок. Состояние сбрасывается при потере связи.</small></section>
-<section><strong>Макросы · последовательность клавиш</strong><p>HID-коды 4–115 через запятую, до 8 клавиш. Например: 62,79,79,41.</p><input id="macro" maxlength="40" value="62,79,41" aria-label="Последовательность HID"><nav><button id="runMacro">Выполнить</button><button id="cancelMacro">Отменить</button></nav></section><section id="storage" hidden><strong>Файлы на плате</strong><p>До 640 КиБ на файл. Имена в формате 8.3. Перезапись запрещена.</p><input type="file" id="uploadFile"><nav><button id="upload">Загрузить</button><button id="refreshFiles">Обновить</button></nav><div id="files"></div></section><section id="ota" hidden><strong>Обновление прошивки OTA</strong><p>Только BIN приложения из проверенного OTA-релиза. Введите SHA-256 из доверенного источника. Загрузка не перезапускает плату.</p><input type="file" id="otaImage" accept=".bin"><input id="otaHash" maxlength="64" placeholder="SHA-256 (64 hex)" aria-label="SHA-256"><nav><button id="otaStage">Загрузить</button><button id="otaActivate">Активировать</button><button id="otaAbort">Отменить</button><button id="otaConfirm">Подтвердить загрузку</button></nav><output id="otaStatus"></output></section><button class="danger" id="neutral">Отпустить всё</button>
+<section><strong>Макросы · последовательность клавиш</strong><p>HID-коды 4–115 через запятую, до 8 клавиш. Например: 62,79,79,41.</p><input id="macro" maxlength="40" value="62,79,41" aria-label="Последовательность HID"><nav><button id="runMacro">Выполнить</button><button id="cancelMacro">Отменить</button></nav></section><section id="storage" hidden><strong>Файлы на плате</strong><p>До 2 МиБ на файл при наличии места. Имена 8.3. Файлы сохраняются после отключения питания.</p><input type="file" id="uploadFile"><nav><button id="upload">Загрузить</button><button id="refreshFiles">Обновить</button></nav><div class="files" id="files"></div></section><section id="ramStorage" hidden><strong>Временный RAM-диск</strong><p>Файлы пропадут при выключении или перезагрузке. Имена 8.3.</p><input type="file" id="ramUploadFile"><nav><button id="ramUpload">Загрузить</button><button id="ramRefreshFiles">Обновить</button></nav><div class="files" id="ramFiles"></div></section><section id="ota" hidden><strong>Обновление прошивки OTA</strong><p>Только BIN приложения из проверенного OTA-релиза. Введите SHA-256 из доверенного источника. Загрузка не перезапускает плату.</p><input type="file" id="otaImage" accept=".bin"><input id="otaHash" maxlength="64" placeholder="SHA-256 (64 hex)" aria-label="SHA-256"><nav><button id="otaStage">Загрузить</button><button id="otaActivate">Активировать</button><button id="otaAbort">Отменить</button><button id="otaConfirm">Подтвердить загрузку</button></nav><output id="otaStatus"></output></section></main><button class="danger" id="neutral">Отпустить всё</button>
 <script>
 const status=document.querySelector('#status'),pad=document.querySelector('#pad'),sensitivity=document.querySelector('#sensitivity');
 let maintenance=false,otaCapacity=0,busy=false, pointer=null,x=0,y=0,dx=0,dy=0,buttons=0,gameDirty=false,lastGame=0;
 const clamp=n=>Math.max(-127,Math.min(127,Math.trunc(n))),wire=n=>clamp(n)&255;
-const queue=[];const enqueue=(op,...args)=>{if(queue.length<8)queue.push([op,...args])};
+const queue=[];let generation=0,ramCapacity=0,ramUsed=0,fatFree=0,healthBusy=false;
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const enqueue=(op,...args)=>{if(queue.length>=32){status.textContent="Очередь заполнена";return}queue.push([op,...args]);void pump()};
+
 async function send(op,...values){
  const data=new Uint8Array(8);data[0]=6;data[1]=op;data.set(values,2);
- busy=true;try{const r=await fetch('/input',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:data,cache:'no-store'});status.textContent=r.ok?'USB HID · подключено':await r.text();if(!r.ok){queue.length=0;dx=dy=0;clearGame()}return r.ok}
- catch{status.textContent='Связь потеряна';queue.length=0;dx=dy=0;clearGame();return false}finally{busy=false}
+ const token=generation;busy=true;
+ try{
+  for(let attempt=0;attempt<8;attempt++){
+   if(token!==generation)return false;
+   const r=await fetch('/input',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:data,cache:'no-store'});
+   if(r.status===503){await r.text();await delay(5);continue}
+   if(!r.ok){status.textContent=await r.text();queue.length=0;dx=dy=0;clearGame();return false}
+   await r.text();status.textContent='Управление активно';return true
+  }
+  status.textContent='USB занят; команда не принята';return false
+ }catch{status.textContent='Связь потеряна';queue.length=0;dx=dy=0;clearGame();return false}
+ finally{busy=false}
 }
 pad.onpointerdown=e=>{if(pointer!==null)return;pointer=e.pointerId;pad.setPointerCapture(pointer);x=e.clientX;y=e.clientY;dx=0;dy=0};
-pad.onpointermove=e=>{if(e.pointerId===pointer){dx+=(e.clientX-x)*Number(sensitivity.value);dy+=(e.clientY-y)*Number(sensitivity.value);x=e.clientX;y=e.clientY}};
-pad.onlostpointercapture=()=>{pointer=null;dx=0;dy=0};
+pad.onpointermove=e=>{if(e.pointerId===pointer){dx+=(e.clientX-x)*Number(sensitivity.value);dy+=(e.clientY-y)*Number(sensitivity.value);x=e.clientX;y=e.clientY;void pump()}};
+pad.onlostpointercapture=()=>{pointer=null;void pump()};
 for(const b of document.querySelectorAll('[data-click]'))b.onclick=()=>enqueue(5,Number(b.dataset.click));
 for(const b of document.querySelectorAll('[data-wheel]'))b.onclick=()=>enqueue(1,0,0,0,wire(Number(b.dataset.wheel)),0,0);
 for(const b of document.querySelectorAll('[data-key]'))b.onclick=()=>enqueue(3,0,Number(b.dataset.key));
@@ -36,25 +77,42 @@ const axes=['X','Y','RX','RY'].map(name=>{const label=document.createElement('la
 for(let i=0;i<16;i++){const b=document.createElement('button');b.textContent='B'+(i+1);b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);buttons|=1<<i;gameDirty=true};b.onlostpointercapture=()=>{buttons&=~(1<<i);gameDirty=true};document.querySelector('#buttons').append(b)}
 function clearGame(){axes.forEach(a=>a.value=0);buttons=0;gameDirty=true}
 document.querySelector('#center').onclick=clearGame;
-function neutral(){clearGame();dx=dy=0;queue.length=0;queue.unshift([4])}
+function neutral(){generation++;clearGame();dx=dy=0;queue.length=0;queue.unshift([4]);void pump()}
 const macro=document.querySelector("#macro");
 document.querySelector("#runMacro").onclick=()=>{const parts=macro.value.split(",").map(s=>s.trim());if(parts.length<1||parts.length>8||parts.some(s=>!/^\d{1,3}$/.test(s)||Number(s)<4||Number(s)>115)){status.textContent="Неверный макрос";return}if(busy||queue.length){status.textContent="Дождитесь окончания команд";return}for(const code of parts)enqueue(3,0,Number(code))};
 document.querySelector("#cancelMacro").onclick=neutral;
 document.querySelector('#neutral').onclick=neutral;document.addEventListener('visibilitychange',()=>{if(document.hidden)neutral()});
-setInterval(async()=>{if(busy||maintenance)return;if(queue.length){await send(...queue.shift());return}
+async function pump(){if(busy||maintenance)return;if(queue.length){await send(...queue.shift());return}
  const active=buttons||axes.some(a=>Number(a.value));
  if(gameDirty||(active&&Date.now()-lastGame>=120)){gameDirty=false;lastGame=Date.now();await send(2,...axes.map(a=>wire(Number(a.value))),buttons&255,buttons>>>8);return}
  const mx=clamp(dx),my=clamp(dy);if(mx||my){dx-=mx;dy-=my;await send(1,0,wire(mx),wire(my),0,0,0)}
-},35);
+}
+setInterval(pump,8);
 const storage=document.querySelector("#storage"),files=document.querySelector("#files");
 const validName=name=>/^[A-Za-z0-9_-]{1,8}(\.[A-Za-z0-9_-]{1,3})?$/.test(name);
-async function refreshFiles(){try{const res=await fetch("/files",{cache:"no-store"});if(!res.ok)throw Error(await res.text());const entries=await res.json();files.replaceChildren();for(const item of entries){if(!validName(item.name))continue;const line=document.createElement("p"),link=document.createElement("a"),remove=document.createElement("button");link.href="/file?name="+item.name;link.textContent=item.name+" · "+item.size+" B";remove.textContent="Удалить";remove.onclick=async()=>{if(confirm("Удалить "+item.name+"?")){try{const r=await fetch("/file?name="+item.name,{method:"DELETE"});if(!r.ok)throw Error(await r.text());await refreshFiles()}catch(e){status.textContent=e.message}}};line.append(link," ",remove);files.append(line)}}catch(e){status.textContent=e.message}}
-document.querySelector("#refreshFiles").onclick=refreshFiles;
-document.querySelector("#upload").onclick=async()=>{const file=document.querySelector("#uploadFile").files[0];if(!file||!validName(file.name)||file.size<1||file.size>655360){status.textContent="Нужен файл 8.3 размером 1–655360 байт";return}try{const r=await fetch("/file?name="+file.name,{method:"POST",body:file,headers:{"Content-Type":"application/octet-stream"}});if(!r.ok)throw Error(await r.text());await refreshFiles()}catch(e){status.textContent=e.message}};
+const ramPanel=document.querySelector("#ramStorage");
+const formatBytes=n=>n>=1048576?(n/1048576).toFixed(2)+" МиБ":Math.round(n/1024)+" КиБ";
+function fileManager(prefix,listId,inputId,uploadId,refreshId,capacity){
+ const list=document.getElementById(listId),uploadButton=document.getElementById(uploadId),refreshButton=document.getElementById(refreshId);
+ async function refresh(){try{
+  const res=await fetch(prefix+"/files",{cache:"no-store"});if(!res.ok)throw Error(await res.text());const entries=await res.json();list.replaceChildren();
+  if(!entries.length){list.textContent="Нет файлов";return}
+  for(const item of entries){if(!validName(item.name))continue;const line=document.createElement("p"),link=document.createElement("a"),remove=document.createElement("button");line.className="file-row";link.href=prefix+"/file?name="+item.name;link.textContent=item.name+" · "+item.size+" Б";remove.textContent="Удалить";
+   remove.onclick=async()=>{if(confirm("Удалить "+item.name+"?")){try{const r=await fetch(prefix+"/file?name="+item.name,{method:"DELETE"});if(!r.ok)throw Error(await r.text());await delay(50);await refresh();await health()}catch(e){status.textContent=e.message}}};line.append(link,remove);list.append(line)}
+ }catch(e){status.textContent=e.message}}
+ refreshButton.onclick=refresh;
+ uploadButton.onclick=async()=>{const file=document.getElementById(inputId).files[0];
+  if(!file||!validName(file.name)||file.size<1||file.size>Math.min(2097152,capacity())){status.textContent="Нужен файл 8.3, помещающийся на диск";return}
+  uploadButton.disabled=true;try{const r=await fetch(prefix+"/file?name="+file.name,{method:"POST",body:file,headers:{"Content-Type":"application/octet-stream"}});if(!r.ok)throw Error(await r.text());await delay(50);await refresh();await health()}catch(e){status.textContent=e.message}finally{uploadButton.disabled=false}
+ };
+ return refresh
+}
+const refreshFat=fileManager("","files","uploadFile","upload","refreshFiles",()=>fatFree);
+const refreshRam=fileManager("/ram","ramFiles","ramUploadFile","ramUpload","ramRefreshFiles",()=>ramCapacity-ramUsed);
 const otaPanel=document.querySelector("#ota"),otaStatus=document.querySelector("#otaStatus");
 async function otaAction(path,body,headers){
  if(busy||maintenance)return;
- maintenance=true;neutral();
+ maintenance=true;neutral();queue.length=0;
  try{
   // Release held reports before a long flash transfer.
   await send(4);
@@ -72,6 +130,24 @@ document.querySelector("#otaStage").onclick=()=>{
 document.querySelector("#otaActivate").onclick=()=>{if(confirm("Активировать проверенный образ для следующего запуска?"))otaAction("/ota/activate","",{})};
 document.querySelector("#otaAbort").onclick=()=>otaAction("/ota/abort","",{});
 document.querySelector("#otaConfirm").onclick=()=>{if(confirm("Вы проверили USB, Wi-Fi и управление новой прошивки?"))otaAction("/ota/confirm","",{})};
-async function health(){if(busy||maintenance)return;try{const r=await fetch('/status',{cache:'no-store'});if(r.ok){const s=await r.json();storage.hidden=!s.storage;otaCapacity=Number(s.ota_capacity||0);otaPanel.hidden=otaCapacity<=0;document.querySelector("#otaConfirm").disabled=!s.ota_pending_verify;status.textContent='Pult '+s.version+' · USB '+(s.usb?'готов':'не готов')+' · RAM '+Math.round(s.free_heap/1024)+' КиБ · PSRAM '+Math.round(s.psram_total/1024)+' КиБ'+(s.temperature_milli_c===null?'':' · '+(s.temperature_milli_c/1000).toFixed(1)+' °C')}}catch{status.textContent='Связь потеряна'}}
+const setText=(id,text)=>document.getElementById(id).textContent=text;
+function meter(id,used,total){const m=document.getElementById(id);m.max=Math.max(1,total);m.value=Math.min(m.max,Math.max(0,used))}
+async function health(){
+ if(busy||maintenance||healthBusy)return;healthBusy=true;
+ try{const r=await fetch('/status',{cache:'no-store'});if(!r.ok)throw Error(await r.text());const s=await r.json();
+  storage.hidden=!s.storage;otaCapacity=Number(s.ota_capacity||0);otaPanel.hidden=otaCapacity<=0;document.querySelector("#otaConfirm").disabled=!s.ota_pending_verify;
+  ramCapacity=Number(s.ramdisk_capacity||0);ramUsed=Number(s.ramdisk_used||0);ramPanel.hidden=ramCapacity<=0;
+  fatFree=Number(s.fat_free||0);const fatCapacity=Number(s.fat_capacity||0);
+  setText("usbMetric",s.usb?"Готово":"Не готово");
+  setText("latencyMetric",s.accepted? (Number(s.input_mean_us||0)/1000).toFixed(2)+" мс":"—");
+  setText("heapMetric",formatBytes(s.free_heap));
+  setText("fatMetric",s.storage?formatBytes(fatFree)+" свободно":"Недоступно");
+  setText("ramMetric",ramCapacity?formatBytes(ramCapacity-ramUsed)+" свободно":"Недоступен");
+  setText("tempMetric",s.temperature_milli_c===null?"—":(s.temperature_milli_c/1000).toFixed(1)+" °C");
+  meter("fatMeter",fatCapacity-fatFree,fatCapacity);meter("ramMeter",ramUsed,ramCapacity);
+  status.textContent="Pult "+s.version+" · "+(s.usb?"USB готов":"подключи USB");
+ }catch{status.textContent="Связь потеряна"}finally{healthBusy=false}
+}
+document.querySelector("#refreshHealth").onclick=health;
 setInterval(health,2500);health();
 </script></html>

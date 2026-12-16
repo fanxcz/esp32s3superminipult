@@ -73,9 +73,12 @@ def validate(path, profile, expected, source):
             raise ValueError(f"{path}: unexpected ZIP member")
         if profile == "ota" and 0xd000 not in offsets:
             raise ValueError(f"{path}: missing OTA metadata")
-        if profile in ("storage", "msc") and 0x230000 not in offsets:
+        if (profile == "storage" and 0x170000 not in offsets) or (profile == "msc" and 0x230000 not in offsets):
             raise ValueError(f"{path}: missing factory volume")
-    return {"profile": profile, "file": path.name, "size": path.stat().st_size,
+        app_bytes = len(archive.read("pult_native.bin"))
+        if profile == "storage" and app_bytes > 0x160000:
+            raise ValueError(f"{path}: storage application exceeds its size budget")
+    return {"profile": profile, "file": path.name, "size": path.stat().st_size, "app_bytes": app_bytes,
             "sha256": digest(path.read_bytes()), "layout": PROFILES[profile]}
 
 

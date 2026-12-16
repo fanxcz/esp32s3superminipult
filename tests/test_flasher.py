@@ -54,6 +54,29 @@ class FlasherTest(unittest.TestCase):
                 with self.assertRaises(RuntimeError):write_native_bundle("COM3",path,digest,Path(directory))
                 backup.assert_not_called()
 
+    def test_clean_native_storage(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app=bytearray(24);app[0]=0xe9;app[3]=0x20;app[12]=9
+            table=b"".join(struct.pack("<HBBII16sI",0x50aa,k,t,o,n,label,0)
+                           for k,t,o,n,label in [(0,0,0x10000,0x160000,b"factory"),(1,0x81,0x170000,0x280000,b"nppfat")])
+            images={0:("bootloader/bootloader.bin",bytes(app)),0x8000:("partition_table/partition-table.bin",table),
+                    0x10000:("pult_native.bin",bytes(app)),0x170000:("nppfat.bin",b"fat")}
+            manifest={"kind":"experimental-idf-multi-image","chip":"esp32s3","flash_size":4194304,
+                      "layout":"idf-native-fat-factory","requires_full_backup":True,
+                      "candidate":{"board":"esp32s3","flash_bytes":4194304,"protocol":6,"version":"6.0.0-dev.1"},
+                      "files":[{"file":n,"offset":o,"size":len(b),"sha256":hashlib.sha256(b).hexdigest()} for o,(n,b) in images.items()]}
+            path=Path(directory)/"native.zip"
+            with zipfile.ZipFile(path,"w") as archive:
+                for n,b in images.values():archive.writestr(n,b)
+                archive.writestr("native-manifest.json",json.dumps(manifest))
+                archive.writestr("flasher_args.json",json.dumps({"extra_esptool_args":{"chip":"esp32s3"},"flash_files":{hex(o):n for o,(n,_) in images.items()}}))
+                archive.writestr("README.txt","development")
+            digest=hashlib.sha256(path.read_bytes()).hexdigest()
+            with patch("pult_flasher.inspect",return_value=self.device), patch("pult_flasher.save_backup",return_value="backup") as backup, patch("builtins.input",return_value="FLASH"), patch("pult_flasher.esptool",return_value="OK") as tool:
+                write_native_bundle("COM3",path,digest,Path(directory),erase_all=True)
+                backup.assert_called_once()
+                self.assertIn("--erase-all",tool.call_args.args)
+                self.assertIn("0x170000",tool.call_args.args)
     def test_device(self):
         self.assertEqual(self.device["chip"], "esp32s3")
         self.assertEqual(self.device["flash_size"], 4194304)

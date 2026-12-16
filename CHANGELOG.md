@@ -2,6 +2,11 @@
 
 ## 6.0.0-dev.1 — development candidate
 
+- Performance pass: 1 ms USB polling request, non-blocking 12 ms press/release, 8 ms client scheduling, explicit busy retries and desktop keep-alive.
+- 2.5 MiB raw FAT Storage partition, PSRAM-only volatile file store, serialized asynchronous files, live disk capacity and input handler timing.
+- Windows clean-install BAT, checked native bundles and explicit hardware-validation gate.
+
+
 - Arduino-free Native ESP32-S3 firmware with N++ packet and HID policy.
 - Five independently built USB, BLE, FAT, OTA and read-only MSC profiles.
 - V6 Android screen, local Web controller and cross-platform Python client.

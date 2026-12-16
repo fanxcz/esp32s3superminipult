@@ -19,9 +19,9 @@ A phone-controlled USB HID device for ESP32-S3 SuperMini, with N++ application l
 | Firmware | N++ protocol validation and report policies, generated C, ESP-IDF 5.5.2 adapters; no Arduino in this target |
 | Connection | Private WPA2 access point, authenticated local HTTP, optional experimental BLE mailbox |
 | Clients | Embedded Web interface, Android V6 Wi-Fi screen, Python/Tk desktop client |
-| Storage | Separate HTTP FAT or read-only USB MSC profile |
+| Storage | 2.5 MiB HTTP FAT partition in Storage profile; dedicated volatile PSRAM disk on all profiles when available; separate read-only USB MSC |
 | Updates | Dual-slot OTA with SHA-256 integrity, explicit activation and confirmation |
-| Diagnostics | Flash, PSRAM, heap, chip revision, uptime and optional internal temperature |
+| Diagnostics | Live Flash and RAM disk usage, input processing timing, heap, chip revision, uptime and internal temperature |
 | Installation | Native ZIP validation, double-read backup, board identity checks and cross-platform flasher builds |
 
 The firmware profiles are alternatives, not simultaneous features. Android uses Wi-Fi for Native V6; the BLE mailbox is not integrated into that client. Screen sharing is a separate, user-started desktop server. This is not a full remote desktop, writable Native MSC or fully independent hardware SDK.
@@ -32,11 +32,22 @@ The firmware profiles are alternatives, not simultaneous features. Android uses 
 |---|---|
 | USB | Default HID + Web controller |
 | BLE | HID + experimental BLE mailbox |
-| Storage | Writable HTTP FAT, 1.75 MiB |
+| Storage | Writable HTTP FAT, 2.5 MiB raw partition (filesystem overhead applies) |
 | OTA | Two 1.875 MiB application slots |
 | MSC | Read-only USB FAT image, 1.75 MiB |
 
 Target: ESP32-S3, 4 MiB Flash, 2 MiB expected PSRAM. See the [native guide](firmware/native/README.md) for per-profile build options. Changing layouts may destroy files. Always make and verify a full backup first.
+
+## Performance-focused candidate
+
+- USB HID descriptor requests 1 ms polling instead of 5 ms; browser/Android/desktop input schedules at 8 ms instead of 35 ms.
+- The N++ policy schedules a 12 ms press with a separate release service; the 700 ms held-state safety timeout remains.
+- File transfer runs in a bounded worker, streaming FAT once per file and PSRAM directly without staging an extra file in internal RAM.
+- The Storage profile reserves 1.375 MiB for application growth and 2.5 MiB for FAT (raw); PSRAM uses explicit allocation and gets a dedicated volatile file store.
+- [Windows clean-install BAT](Flash-Pult6-Storage.bat) downloads only the published candidate, validates SHA-256, performs two matching backup reads, and offers high-speed flashing.
+- [Performance and validation](docs/performance.md): design targets, previous measured binary size, CI budget, board-test procedure.
+
+The timings above are configured intervals, **not measured end-to-end click latency**. RAM disk data disappears at reboot or power loss.
 
 ## Install and connect
 

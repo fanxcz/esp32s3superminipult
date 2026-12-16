@@ -11,6 +11,8 @@ import zipfile
 from native_bundle import load_bundle
 from datetime import datetime, timezone
 
+TRANSFER_BAUD = 115200
+
 SUPPORTED = {"esp32", "esp32s2", "esp32s3", "esp32c3", "esp32c6"}
 
 
@@ -23,7 +25,10 @@ def esptool(port, *arguments):
     command = [sys.executable]
     if not getattr(sys, "frozen", False):
         command.append(str(Path(__file__).resolve()))
-    command.extend(("_esptool", "--port", port, "--baud", "115200", *arguments))
+    baud = TRANSFER_BAUD if any(a in ("read-flash", "write-flash") for a in arguments) else 115200
+    command.extend(("_esptool", "--port", port, "--baud", str(baud), *arguments))
+    if baud != 115200 or "read-flash" in arguments or "write-flash" in arguments:
+        print(f"ESP32 transfer at {baud} baud; please wait...", flush=True)
     result = subprocess.run(command, capture_output=True, text=True,
                             errors="replace", timeout=900)
     if result.returncode:
@@ -141,13 +146,15 @@ def write_firmware(port, manifest, directory, restore):
         print(output)
 
 
-def write_native_bundle(port, path, expected, directory):
+def write_native_bundle(port, path, expected, directory, erase_all=False):
     manifest, files = load_bundle(path, expected)
     device = inspect(port)
     if device["chip"] != "esp32s3" or device["flash_size"] != 4194304:
         raise ValueError("This bundle requires ESP32-S3 with 4 MiB Flash")
     print("Target:", device["chip"], device["mac"], manifest["layout"])
     print("Experimental native image. This replaces the partition table and may overwrite files.")
+    if erase_all:
+        print("Full flash erase requested: all old files and settings will be removed.")
     if input("Type FLASH to continue: ") != "FLASH":
         raise RuntimeError("Cancelled")
     backup = save_backup(port, directory, device)
@@ -160,7 +167,8 @@ def write_native_bundle(port, path, expected, directory):
             staged = Path(work) / f"{offset:08x}.bin"
             staged.write_bytes(image)
             args.extend((hex(offset), str(staged)))
-        print(esptool(port, "--chip", device["chip"], "write-flash", *args))
+        options = ["--erase-all"] if erase_all else []
+        print(esptool(port, "--chip", device["chip"], "write-flash", *options, *args))
 
 
 def menu():
@@ -185,12 +193,14 @@ def menu():
 
 
 def main():
+    global TRANSFER_BAUD
     if len(sys.argv) > 1 and sys.argv[1] == "_esptool":
         import esptool as tool
         tool.main(sys.argv[2:])
         return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", help="Serial port, e.g. COM3")
+    parser.add_argument("--baud", type=int, choices=[115200, 460800, 921600], default=115200, help="Transfer speed; chip identification remains at 115200")
     parser.add_argument("--backups", type=Path, default=Path.home() / "PultBackups")
     sub = parser.add_subparsers(dest="action", required=True)
     for name in ("list", "inspect", "backup"):
@@ -200,11 +210,13 @@ def main():
     native = sub.add_parser("flash-native")
     native.add_argument("archive", type=Path)
     native.add_argument("--sha256", required=True)
+    native.add_argument("--erase-all", action="store_true", help="After verified double backup, erase all flash before writing")
     try:
         arguments = menu() if len(sys.argv) == 1 else sys.argv[1:]
         if arguments is None:
             return
         args = parser.parse_args(arguments)
+        TRANSFER_BAUD = args.baud
         if args.action == "list":
             for port in ports():
                 print(f"{port.device}: {port.description}")
@@ -215,7 +227,7 @@ def main():
         elif args.action == "backup":
             print(save_backup(port, args.backups, inspect(port)))
         elif args.action == "flash-native":
-            write_native_bundle(port, args.archive, args.sha256, args.backups)
+            write_native_bundle(port, args.archive, args.sha256, args.backups, args.erase_all)
         else:
             write_firmware(port, args.manifest, args.backups, args.action == "restore")
     except (OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile, RuntimeError, subprocess.SubprocessError) as error:

@@ -86,7 +86,11 @@ def load_bundle(path, expected):
                 raise ValueError("Incorrect OTA layout")
         elif layout in ("idf-native-fat-factory", "idf-native-msc-readonly"):
             label = "nppfat" if layout == "idf-native-fat-factory" else "nppdisk"
-            if partitions.get(label) != (0x230000,0x1c0000,1,0x81) or 0x230000 not in files:
+            geometry = partitions.get(label)
+            allowed = {(0x230000,0x1c0000,1,0x81)}
+            if label == "nppfat":
+                allowed.add((0x170000,0x280000,1,0x81))
+            if geometry not in allowed or geometry[0] not in files:
                 raise ValueError("Incorrect storage layout")
         for offset, (_, image) in files.items():
             if offset == 0:

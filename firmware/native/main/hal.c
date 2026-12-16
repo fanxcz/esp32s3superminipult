@@ -12,6 +12,8 @@
 #include "esp_timer.h"
 #include "esp_http_server.h"
 #include "esp_heap_caps.h"
+#include "lwip/sockets.h"
+#include "lwip/tcp.h"
 #include "mbedtls/base64.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -33,52 +35,64 @@ bool npp_hal_sdk_usb_report(uint64_t, uint64_t);
 uint64_t npp_fw_native_admission(bool, bool, uint64_t, bool);
 uint64_t npp_fw_native_handle(bool, bool, uint64_t, bool);
 bool npp_fw_native_release_due(uint64_t);
+uint64_t npp_fw_native_pulse_ms(void);
 uint64_t npp_fw_native_capabilities(bool, bool, bool, bool);
 bool pult_native_storage_start(void);
 bool pult_native_storage_ready(void);
+size_t pult_native_storage_capacity(void);
+size_t pult_native_storage_free(void);
 bool pult_native_storage_routes(httpd_handle_t);
+bool pult_native_ram_start(void);
+bool pult_native_ram_routes(httpd_handle_t);
+size_t pult_native_ram_capacity(void);
+size_t pult_native_ram_used(void);
+bool pult_native_file_worker_start(void);
 bool pult_native_ota_routes(httpd_handle_t);
 bool pult_native_ota_pending_verify(void);
 uint64_t npp_hal_sdk_ota_capacity(void);
 static temperature_sensor_handle_t temp_sensor;
-static uint64_t accepted, rejected, transport_errors;
+static uint64_t accepted, rejected, transport_errors, input_total_us, input_peak_us;
 
 extern const char page_html_start[] asm("_binary_page_html_start");
 static uint8_t request[8];
 static char auth[64];
 static SemaphoreHandle_t lock;
-static bool initialized, pending[4];
-static uint64_t last[4];
+static bool initialized, pending[4], pulsing[4];
+static uint64_t last[4], release_at[4];
 
 static uint64_t now_ms(void) { return (uint64_t)esp_timer_get_time() / 1000; }
 static bool send_report(uint64_t report, uint64_t payload) {
-    // At most 100 ms of endpoint backpressure; never spin indefinitely.
-    for (unsigned i = 0; i < 20; ++i) {
+    // Endpoint retries are bounded; the caller can retry an unaccepted report.
+    for (unsigned i = 0; i < 3; ++i) {
         if (npp_hal_sdk_usb_report(report, payload)) return true;
-        vTaskDelay(pdMS_TO_TICKS(5));
+        if (i < 2) vTaskDelay(pdMS_TO_TICKS(1));
     }
     return false;
 }
 static bool neutral_report(unsigned report) {
-    if (!send_report(report, 0)) { pending[report] = true; return false; }
-    pending[report] = false;
+    if (!send_report(report, 0)) { pending[report] = true; pulsing[report] = true; release_at[report] = 0; return false; }
+    pending[report] = false; pulsing[report] = false;
     return true;
 }
 bool npp_hal_native_neutral(void) {
-    bool all = true;
-    for (unsigned i = 1; i <= 3; ++i) if (!neutral_report(i)) all = false;
-    return all;
+    if (!initialized || !npp_hal_sdk_usb_mounted()) return false;
+    // Schedule all neutral reports; completion is serviced without blocking HTTP.
+    for (unsigned i=1;i<=3;++i) {
+        pending[i]=true; pulsing[i]=true; release_at[i]=0;
+    }
+    return true;
 }
 uint64_t npp_hal_native_byte(uint64_t index) {
     return index < sizeof(request) ? request[index] : 256;
 }
 bool npp_hal_native_emit(uint64_t report, uint64_t payload, bool pulse) {
-    if (report < 1 || report > 3 || !initialized || !send_report(report, payload)) return false;
+    if (report < 1 || report > 3 || !initialized || pulsing[report] || !send_report(report, payload)) return false;
     pending[report] = true;
     last[report] = now_ms();
     if (pulse) {
-        vTaskDelay(pdMS_TO_TICKS(35));
-        if (!neutral_report((unsigned)report)) { last[report] = 0; return false; }
+        // Return immediately after the press; the 2 ms service loop releases it.
+        pulsing[report] = true;
+        release_at[report] = last[report] + npp_fw_native_pulse_ms();
     } else if (report == 2 && !(payload & 31)) {
         // Relative motion is not a held state.
         pending[report] = false;
@@ -129,10 +143,11 @@ static esp_err_t root_get(httpd_req_t *req) {
 static esp_err_t status_get(httpd_req_t *req) {
     if (!pult_native_authorized(req)) return status_reply(req, 403);
     bool ready = false;
-    uint64_t ok_count = 0, bad_count = 0, errors = 0;
+    uint64_t ok_count = 0, bad_count = 0, errors = 0, mean_us = 0, peak_us = 0;
     if (xSemaphoreTake(lock, pdMS_TO_TICKS(150)) == pdTRUE) {
         ready = initialized && npp_hal_sdk_usb_mounted();
         ok_count = accepted; bad_count = rejected; errors = transport_errors;
+        mean_us = accepted ? input_total_us / accepted : 0; peak_us = input_peak_us;
         xSemaphoreGive(lock);
     }
     bool ble = false;
@@ -154,12 +169,12 @@ static esp_err_t status_get(httpd_req_t *req) {
 #if PULT_MSC
     disk_bytes = npp_hal_sdk_msc_bytes();
 #endif
-    char data[768];
+    char data[960];
     snprintf(data, sizeof(data),
              "{\"version\":\"6.0.0-dev.1\",\"protocol\":6,\"usb\":%s,\"ble\":%s,"
              "\"usb_disk_bytes\":%llu,\"ota_capacity\":%llu,\"ota_pending_verify\":%s,\"storage\":%s,\"features\":%llu,\"chip_model\":%d,\"cores\":%d,\"revision\":%d,"
              "\"flash_bytes\":%lu,\"uptime_ms\":%llu,\"free_heap\":%lu,\"psram_free\":%lu,"
-             "\"psram_total\":%lu,\"temperature_milli_c\":%s,"
+             "\"fat_capacity\":%lu,\"fat_free\":%lu,\"psram_total\":%lu,\"ramdisk_capacity\":%lu,\"ramdisk_used\":%lu,\"input_mean_us\":%llu,\"input_peak_us\":%llu,\"temperature_milli_c\":%s,"
              "\"accepted\":%llu,\"rejected\":%llu,\"transport_errors\":%llu,\"hardware_validated\":false}",
              ready ? "true" : "false", ble ? "true" : "false",
              (unsigned long long)disk_bytes, (unsigned long long)npp_hal_sdk_ota_capacity(), pult_native_ota_pending_verify() ? "true" : "false",
@@ -168,8 +183,10 @@ static esp_err_t status_get(httpd_req_t *req) {
              (int)chip.model, (int)chip.cores, (int)chip.revision, (unsigned long)flash,
              (unsigned long long)now_ms(),
              (unsigned long)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
-             (unsigned long)heap_caps_get_free_size(MALLOC_CAP_SPIRAM), (unsigned long)psram,
-             temperature, (unsigned long long)ok_count, (unsigned long long)bad_count, (unsigned long long)errors);
+             (unsigned long)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
+             (unsigned long)pult_native_storage_capacity(), (unsigned long)pult_native_storage_free(), (unsigned long)psram,
+             (unsigned long)pult_native_ram_capacity(), (unsigned long)pult_native_ram_used(),
+             (unsigned long long)mean_us, (unsigned long long)peak_us, temperature, (unsigned long long)ok_count, (unsigned long long)bad_count, (unsigned long long)errors);
     httpd_resp_set_type(req, "application/json");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
     return httpd_resp_sendstr(req, data);
@@ -186,11 +203,15 @@ static esp_err_t input_post(httpd_req_t *req) {
         if (n <= 0) return ESP_FAIL;
         read += (size_t)n;
     }
-    if (xSemaphoreTake(lock, pdMS_TO_TICKS(250)) != pdTRUE) return status_reply(req, 503);
+    uint64_t start = (uint64_t)esp_timer_get_time();
+    if (xSemaphoreTake(lock, pdMS_TO_TICKS(10)) != pdTRUE) return status_reply(req, 503);
     memcpy(request, input, sizeof(request));
     uint64_t result = npp_fw_native_handle(auth_ok, origin_ok, read,
-                                           initialized && npp_hal_sdk_usb_ready());
-    if (result == 200) ++accepted;
+                                           initialized && npp_hal_sdk_usb_mounted());
+    if (result == 200) {
+        uint64_t elapsed = (uint64_t)esp_timer_get_time() - start;
+        ++accepted; input_total_us += elapsed; if (elapsed > input_peak_us) input_peak_us = elapsed;
+    }
     else if (result == 503) ++transport_errors;
     else ++rejected;
     xSemaphoreGive(lock);
@@ -205,9 +226,18 @@ static void random_hex(char *out, unsigned count) {
     }
     out[count*2] = 0;
 }
+static esp_err_t low_latency_socket(httpd_handle_t server, int fd) {
+    (void)server;
+    int enabled=1;
+    // Small HID replies should not wait for Nagle coalescing on a TCP connection.
+    (void)setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &enabled, sizeof(enabled));
+    return ESP_OK;
+}
 static bool start_server(void) {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
-    config.max_uri_handlers = 11;
+    config.max_uri_handlers = 16;
+    config.lru_purge_enable = true;
+    config.open_fn = low_latency_socket;
     config.recv_wait_timeout = 3;
     config.send_wait_timeout = 3;
     httpd_handle_t server = NULL;
@@ -218,7 +248,7 @@ static bool start_server(void) {
     if (httpd_register_uri_handler(server, &root) == ESP_OK &&
         httpd_register_uri_handler(server, &status) == ESP_OK &&
         httpd_register_uri_handler(server, &input) == ESP_OK &&
-        pult_native_storage_routes(server) && pult_native_ota_routes(server)) return true;
+        pult_native_storage_routes(server) && pult_native_ram_routes(server) && pult_native_ota_routes(server)) return true;
     httpd_stop(server); return false;
 }
 void app_main(void) {
@@ -241,7 +271,10 @@ void app_main(void) {
     lock = xSemaphoreCreateMutex();
     if (!lock || !npp_hal_sdk_usb_start() ||
         !npp_hal_sdk_wifi_ap_start((uint8_t *)ssid, strlen(ssid), (uint8_t *)password, strlen(password), 1)) return;
-    (void)pult_native_storage_start();
+    if (pult_native_file_worker_start()) {
+        (void)pult_native_storage_start();
+        (void)pult_native_ram_start();
+    }
     #if PULT_ENABLE_BLE
     uint8_t token[16];
     for (unsigned i = 0; i < 16; ++i) {
@@ -259,23 +292,27 @@ void app_main(void) {
             temperature_sensor_uninstall(temp_sensor); temp_sensor = NULL;
         }
     }
+    for (unsigned i=1;i<=3;++i) pending[i]=true;
     if (!start_server()) return;
     // Physical UART only. USB-OTG uses the shared internal PHY.
     printf("PULT6_SETUP Wi-Fi=%s password=%s login=pult pin=%s address=http://192.168.4.1/\n",
            ssid, password, pin);
     for (;;) {
-        if (xSemaphoreTake(lock, pdMS_TO_TICKS(20)) == pdTRUE) {
+        if (xSemaphoreTake(lock, pdMS_TO_TICKS(2)) == pdTRUE) {
             if (!npp_hal_sdk_usb_mounted()) {
                 initialized = false;
-                for (unsigned i = 1; i <= 3; ++i) pending[i] = true;
+                for (unsigned i = 1; i <= 3; ++i) { pending[i] = true; pulsing[i] = false; }
             } else if (!npp_hal_sdk_usb_ready()) {
                 // Endpoint backpressure is not a disconnect.
             } else if (!initialized) {
-                initialized = npp_hal_native_neutral();
+                // Initialize report IDs one by one; a busy endpoint cannot restart the sequence.
+                for (unsigned i=1;i<=3;++i) if (pending[i]) { neutral_report(i); break; }
+                initialized=!pending[1]&&!pending[2]&&!pending[3];
             } else {
                 uint64_t stamp = now_ms();
                 for (unsigned i = 1; i <= 3; ++i)
-                    if (pending[i] && npp_fw_native_release_due(stamp - last[i])) neutral_report(i);
+                    if (pending[i] && ((pulsing[i] && stamp >= release_at[i]) ||
+                        (!pulsing[i] && npp_fw_native_release_due(stamp - last[i])))) { neutral_report(i); break; }
             }
             #if PULT_ENABLE_BLE
             if (ble_started) {
@@ -283,8 +320,12 @@ void app_main(void) {
                 int64_t length = npp_hal_sdk_ble_take(packet, sizeof(packet));
                 if (length == (int64_t)sizeof(request) && initialized && npp_hal_sdk_usb_ready()) {
                     memcpy(request, packet, sizeof(request));
+                    uint64_t start = (uint64_t)esp_timer_get_time();
                     uint64_t result = npp_fw_native_handle(true, true, sizeof(request), true);
-                    if (result == 200) ++accepted;
+                    if (result == 200) {
+                        uint64_t elapsed = (uint64_t)esp_timer_get_time() - start;
+                        ++accepted; input_total_us += elapsed; if (elapsed > input_peak_us) input_peak_us = elapsed;
+                    }
                     else if (result == 503) ++transport_errors;
                     else ++rejected;
                 }
@@ -292,6 +333,6 @@ void app_main(void) {
             #endif
             xSemaphoreGive(lock);
         }
-        vTaskDelay(pdMS_TO_TICKS(20));
+        vTaskDelay(pdMS_TO_TICKS(2));
     }
 }

@@ -43,7 +43,7 @@ public final class NativeV6Activity extends Activity {
         public void run(){
             if(!active)return;
             pump();
-            ui.postDelayed(this,35);
+            ui.postDelayed(this,8);
         }
     };
     private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
@@ -163,7 +163,14 @@ public final class NativeV6Activity extends Activity {
         }
         throw new IOException("Join Pult6 Wi-Fi");
     }
+    private static final class HidBusy extends IOException { HidBusy(){super("HID busy");} }
     private String exchange(String key,byte[] packet)throws Exception{
+        for(int attempt=0;;attempt++){
+            try{return exchangeOnce(key,packet);}
+            catch(HidBusy busy){if(packet==null||attempt>=7)throw busy;Thread.sleep(5);}
+        }
+    }
+    private String exchangeOnce(String key,byte[] packet)throws Exception{
         Network n=wifi();
         HttpURLConnection conn=(HttpURLConnection)n.openConnection(new URL("http://192.168.4.1/"+(packet==null?"status":"input")));
         try{
@@ -176,6 +183,7 @@ public final class NativeV6Activity extends Activity {
                 try(java.io.OutputStream out=conn.getOutputStream()){out.write(packet);}
             }
             int code=conn.getResponseCode();
+            if(code==503&&packet!=null)throw new HidBusy();
             if(code!=200)throw new IOException("HTTP "+code);
             try(InputStream in=conn.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
                 byte[] buffer=new byte[256];int length;

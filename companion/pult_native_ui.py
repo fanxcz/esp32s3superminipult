@@ -69,7 +69,7 @@ class Remote(tk.Tk):
         ttk.Button(panel,text="Release all",command=self.release).pack(fill="x",pady=8)
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.bind("<FocusOut>", self.focus_out)
-        self.after(35,self.tick)
+        self.after(8,self.tick)
 
     def row(self,parent,items):
         r=ttk.Frame(parent);r.pack(fill="x",pady=3)
@@ -78,8 +78,9 @@ class Remote(tk.Tk):
 
     def connect(self):
         if self.busy:return
-        try: client=NativeClient(self.secret.get().strip())
+        try: client=NativeClient(self.secret.get().strip(),persistent=True)
         except ValueError as e:self.status.set(str(e));return
+        if self.client:self.client.close()
         self.secret.set("");self.epoch+=1;self.client=client;self.ready=False;self.clear();self.dispatch(None)
 
     def run_macro(self):
@@ -117,7 +118,7 @@ class Remote(tk.Tk):
         self.last=(event.x,event.y)
 
     def offer(self,packet):
-        if self.ready and len(self.pending)<8:self.pending.append(packet)
+        if self.ready and len(self.pending)<32:self.pending.append(packet)
 
     def dispatch(self,packet):
         if self.busy or not self.client:return
@@ -148,7 +149,9 @@ class Remote(tk.Tk):
         if self.closing:
             if not self.busy:
                 if self.pending:self.dispatch(self.pending.pop(0))
-                else:self.destroy();return
+                else:
+                    if self.client:self.client.close()
+                    self.destroy();return
         elif not self.busy and self.client:
             now=time.monotonic()
             if self.pending:self.dispatch(self.pending.pop(0))
@@ -161,7 +164,7 @@ class Remote(tk.Tk):
                     self.dx-=x;self.dy-=y;self.dispatch(mouse(0,x,y))
                 elif now-self.last_status>2.5:self.dispatch(None)
             elif now-self.last_status>2.5:self.dispatch(None)
-        self.after(35,self.tick)
+        self.after(8,self.tick)
 
     def close(self):
         if self.closing:return
