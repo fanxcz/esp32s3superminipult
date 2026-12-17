@@ -9,7 +9,9 @@ A phone-controlled USB HID device for ESP32-S3 SuperMini, with N++ application l
 
 [Releases](https://github.com/fanxcz/pultesp32s3/releases) · [Native setup](firmware/native/README.md) · [Installation (Russian)](docs/install-native.ru.md) · [Architecture](docs/architecture.md) · [N++ compiler](https://github.com/fanxcz/nplusplus)
 
-**Current source version: 6.0.0-dev.2.** Stage 2 is developed separately until the verified stage-1 prerelease is published; its own publication requires all checks again. Physical-board qualification and APK signing are pending. The legacy signed 4.1.0 release remains available for recovery.
+**[Download Native 6 controllers](https://github.com/fanxcz/pultesp32s3/releases/tag/clients-6.0.0-dev.2)** · [Android APK](https://github.com/fanxcz/pultesp32s3/releases/download/clients-6.0.0-dev.2/Pult-Android.apk) · [Windows x64](https://github.com/fanxcz/pultesp32s3/releases/download/clients-6.0.0-dev.2/Pult-PC.exe) · [Linux / macOS](https://github.com/fanxcz/pultesp32s3/releases/download/clients-6.0.0-dev.2/Pult-Desktop.zip)
+
+On iPhone or iPad, join the board's Wi-Fi and open http://192.168.4.1/. Version 6.0.0-dev.2 is a development preview. The legacy signed 4.1.0 release remains available for recovery.
 
 ## Try it without hardware
 

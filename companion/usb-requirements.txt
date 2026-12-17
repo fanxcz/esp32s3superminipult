@@ -1,0 +1,2 @@
+hidapi==0.16.0
+pyserial==3.5

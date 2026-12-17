@@ -9,7 +9,9 @@
 
 [Релизы](https://github.com/fanxcz/pultesp32s3/releases) · [Установка и прошивка](docs/install-native.ru.md) · [Архитектура](docs/architecture.md) · [N++ и SDK](https://github.com/fanxcz/nplusplus)
 
-**Текущая версия исходников — 6.0.0-dev.2.** Второй этап разрабатывается отдельно до публикации проверенного первого этапа; затем все проверки выполняются заново. Испытания на физической плате и подписание нового APK не завершены. Подписанный выпуск 4.1.0 сохранён для совместимости и восстановления.
+**[Скачать пульты Native 6](https://github.com/fanxcz/pultesp32s3/releases/tag/clients-6.0.0-dev.2)** · [Android APK](https://github.com/fanxcz/pultesp32s3/releases/download/clients-6.0.0-dev.2/Pult-Android.apk) · [Windows x64](https://github.com/fanxcz/pultesp32s3/releases/download/clients-6.0.0-dev.2/Pult-PC.exe) · [Linux / macOS](https://github.com/fanxcz/pultesp32s3/releases/download/clients-6.0.0-dev.2/Pult-Desktop.zip) · [Инструкция](companion/START.ru.md)
+
+Для iPhone и iPad откройте http://192.168.4.1/ в сети платы. Версия 6.0.0-dev.2 — предварительная. Выпуск 4.1.0 сохранён для совместимости и восстановления.
 
 ## Демо без платы
 
