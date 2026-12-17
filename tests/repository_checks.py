@@ -20,9 +20,15 @@ class RepositoryChecks(unittest.TestCase):
         self.assertEqual(info["versionName"], info["firmware"])
         self.assertEqual(info["versionName"], manifest.attrib[ns + "versionName"])
         self.assertEqual(str(info["versionCode"]), manifest.attrib[ns + "versionCode"])
+        import tomllib
+        native = ROOT / "firmware/native"
+        metadata = tomllib.loads((native/"pult.toml").read_text())
+        self.assertEqual(metadata["protocol"], 6)
+        self.assertEqual(metadata["version"], info["firmware"])
+        self.assertIn(r'\"version\":\"' + info["firmware"] + r'\",\"protocol\":6', (native/"main/hal.c").read_text(encoding="utf8"))
         source = (ROOT / "firmware/esp32_hid/esp32_hid.ino").read_text(encoding="utf-8")
-        self.assertIn("FW=" + info["firmware"], source)
-        self.assertIn('USB.productName("Pult ESP32 ' + info["firmware"] + '")', source)
+        self.assertIn("FW=5.0.0", source)
+        self.assertIn('USB.productName("Pult ESP32 5.0.0")', source)
         app = (ROOT / "apk/src/com/esp/pult/MainActivity.java").read_text(encoding="utf-8")
         self.assertNotIn("fanxcz/esp32s3superminipult", app)
 

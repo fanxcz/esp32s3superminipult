@@ -117,7 +117,7 @@ function Build-Apk {
     $base = Join-Path $stage 'base.apk'
     $aligned = Join-Path $stage 'aligned.apk'
     $signed = Join-Path $stage 'signed.apk'
-    $output = Join-Path $dist 'Pult-Android-5.0.0.apk'
+    $output = Join-Path $dist 'Pult-Android-6.0.0-dev.2.apk'
     $keystore = Join-Path $root 'signing\debug.jks'
     if (-not (Test-Path -LiteralPath $keystore)) {
         $signing = Join-Path $tools 'development-signing'
@@ -181,7 +181,7 @@ function Install-App {
         }
     }
     Invoke-Tool $adb @('-s', $targets[0], 'install', '-r', $Apk)
-    Invoke-Tool $adb @('-s', $targets[0], 'shell', 'am', 'start', '-W', '-n', 'com.esp.pult/.MainActivity')
+    Invoke-Tool $adb @('-s', $targets[0], 'shell', 'am', 'start', '-W', '-n', 'com.esp.pult/.NativeV6Activity')
 }
 
 function Build-Firmware {

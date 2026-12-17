@@ -172,7 +172,7 @@ def write_native_bundle(port, path, expected, directory, erase_all=False):
 
 
 def menu():
-    print("Pult Flasher")
+    print("Pult 6 Native · Flasher")
     for port in ports():
         print(f"  {port.device}: {port.description}")
     port = input("Serial port (Enter for automatic selection): ").strip()

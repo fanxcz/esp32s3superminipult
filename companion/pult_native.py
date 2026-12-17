@@ -42,6 +42,12 @@ def key(modifiers, usage):
     return frame(3, bounded(modifiers, 0, 255), bounded(usage, 4, 115), 0, 0, 0, 0)
 
 
+def media(usage):
+    if usage not in (111,112,181,182,183,205,226,233,234):
+        raise ValueError("Unsupported consumer control")
+    return frame(6,usage,0,0,0,0,0)
+
+
 def neutral():
     return frame(4, 0, 0, 0, 0, 0, 0)
 

@@ -8,7 +8,8 @@ Development prerelease, not a stable release. Stage 1 (v6.0.0-dev.1) must alread
 - Strict bounded JSON import/edit and export; one explicit key press per button. No code execution, remote fetch during import, background actions, stored credentials or automatic macro execution.
 - Per-axis inversion, configurable dead zone and a unique permutation of all 16 gamepad buttons. Changes release held reports before applying. Settings are browser-local and optional; no PSRAM or Flash space reserved for configuration.
 - CPU DFS 80–240 MHz and separate HID service inherited from Stage 1. Host latency probe and its Windows BAT included in the desktop source ZIP.
-- Android candidate uses version code 61 and version name 6.0.0-dev.2; its interfaces remain compatible with protocol 6. The unsigned APK needs signing before installation.
+- USB Consumer Control: volume, mute, transport and display brightness on supported hosts. Android adds precision, acceleration and multi-touch shortcuts.
+- Android build 62 uses Native 6 for the launcher, widget and Quick Settings. [Signed controllers](https://github.com/fanxcz/pultesp32s3/releases/tag/pult-6-controllers) · The CI APK below is unsigned.
 - Clean-install Storage BAT pins v6.0.0-dev.2 and checks the published digest before any erase, with verified backup required by the flasher.
 
 ## Limitations

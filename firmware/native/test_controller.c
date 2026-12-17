@@ -31,6 +31,10 @@ int main(void) {
     assert(run(key)==200 && report==1 && payload==UINT64_C(0x40002) && pulse);
     const uint8_t click[] = {6,5,1,0,0,0,0,0};
     assert(run(click)==200 && report==2 && payload==1 && pulse);
+    const uint8_t volume[] = {6,6,233,0,0,0,0,0};
+    assert(run(volume)==200 && report==4 && payload==233 && pulse);
+    const uint8_t unknown[] = {6,6,255,0,0,0,0,0};
+    assert(run(unknown)==400);
     const uint8_t neutral[] = {6,4,0,0,0,0,0,0};
     assert(run(neutral)==200 && report==0);
     uint8_t bad[][8] = {{5,1,0,0,0,0,0,0},{6,0,0,0,0,0,0,0},{6,1,32,0,0,0,0,0},{6,1,0,128,0,0,0,0},{6,1,0,0,0,0,0,1},{6,2,128,0,0,0,0,0},{6,3,0,3,0,0,0,0},{6,3,0,4,1,0,0,0},{6,4,1,0,0,0,0,0},{6,5,0,0,0,0,0,0}};

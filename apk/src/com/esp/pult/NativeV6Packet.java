@@ -27,5 +27,13 @@ final class NativeV6Packet {
         return packet(3,range(modifiers,0,255),range(usage,4,115),0,0,0,0);
     }
     static byte[] neutral(){return packet(4,0,0,0,0,0,0);}
+    static byte[] media(int usage){
+        switch(usage){
+            case 111: case 112: case 181: case 182: case 183:
+            case 205: case 226: case 233: case 234:
+                return packet(6,usage,0,0,0,0,0);
+            default: throw new IllegalArgumentException("consumer usage");
+        }
+    }
     static byte[] click(int buttons){return packet(5,range(buttons,1,31),0,0,0,0,0);}
 }

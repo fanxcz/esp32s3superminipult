@@ -147,7 +147,7 @@ public final class MainActivity extends Activity {
         root.setBackgroundColor(BG);
         root.setPadding(dp(13), dp(6), dp(13), dp(4));
         LinearLayout header = row();
-        TextView title = label(Lang.t("Пульт  5.0.0","Pult  5.0.0"), 23, TEXT);
+        TextView title = label(Lang.t("Пульт 6 · Архив","Pult 6 · Legacy"), 23, TEXT);
         title.setTypeface(null, Typeface.BOLD);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         header.addView(button("V6",ACCENT,()->startActivity(new Intent(this,NativeV6Activity.class))),new LinearLayout.LayoutParams(dp(52),dp(48)));
@@ -1105,7 +1105,7 @@ public final class MainActivity extends Activity {
                 if(pings>0)return;
                 pings=10;totalPing=0;worst=0;send(new Command("ping"),false);
             }),4);
-            add(c,button(Lang.t("Сохранить отчёт без текста команд","Save report without command text"),TEXT,()->export(Lang.t("Пульт 5.0.0 · ","Pult 5.0.0 · ")+channel+"\n"+diag+"\n"+latestStats+"\n"+live.getText()+"\n"+String.join("\n",events),false)),4);
+            add(c,button(Lang.t("Сохранить отчёт без текста команд","Save report without command text"),TEXT,()->export(Lang.t("Пульт 6 · Архив · ","Pult 6 · Legacy · ")+channel+"\n"+diag+"\n"+latestStats+"\n"+live.getText()+"\n"+String.join("\n",events),false)),4);
             LinearLayout logs=section(Lang.t("События сеанса","Session events"));
             logEvents=label(String.join("\n",events),12,MUTED);
             logEvents.setTextIsSelectable(true);add(logs,logEvents,4);
@@ -1422,7 +1422,7 @@ public final class MainActivity extends Activity {
         LinearLayout quick=section(Lang.t("Быстрый старт","Quick start"));
         add(quick,button(Lang.t("Найти плату","Find board"),ACCENT,this::discover),3);
         add(quick,button(Lang.t("Обучение","Walkthrough"),TEXT,()->guide(0)),4);
-        LinearLayout updates=section("Pult 5.0.0 · GitHub");
+        LinearLayout updates=section("Pult 6 · GitHub");
         add(updates,button(Lang.t("Проверить обновления","Check for updates"),ACCENT,()->checkUpdate(true)),3);
         setting(updates,Lang.t("Проверять раз в день","Check daily"),"autoUpdate",true,v->{});
         LinearLayout files=section(Lang.t("Копия настроек","Settings backup"));

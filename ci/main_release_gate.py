@@ -47,7 +47,7 @@ def main():
     pin = metadata["compiler_commit"]
     if pin != metadata["sdk_commit"]:
         raise SystemExit("Compiler and SDK must use the same release revision")
-    compiler = "fanxcz/nplusplus"
+    compiler = "fanxcz/npp"
     # N++ and Pult are built by separate repositories. Their jobs can finish
     # in either order. Wait for the prerequisite only, without bypassing CI.
     deadline = time.monotonic() + 1800

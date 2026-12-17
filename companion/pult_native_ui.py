@@ -6,14 +6,14 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
 from pathlib import Path
 import pult_files
-from pult_native import NativeClient, mouse, game, key, click, neutral
+from pult_native import NativeClient, mouse, game, key, click, neutral, media
 from pult_native_usb import UsbClient
 
 
 class Remote(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("Pult 6 · fanxcz")
+        self.title("Pult 6 Native · fanxcz")
         self.geometry("820x720")
         self.minsize(690,630)
         art=Path(__file__).with_name("art")
@@ -62,7 +62,7 @@ class Remote(tk.Tk):
         panel = ttk.Frame(self, padding=16)
         panel.pack(fill="both", expand=True)
         title=ttk.Frame(panel);title.pack(fill="x",pady=(0,8))
-        ttk.Label(title, text="  Pult 6", image=self.images["pult"],compound="left",font=("Segoe UI", 22, "bold")).pack(side="left")
+        ttk.Label(title, text="  Pult 6 Native", image=self.images["pult"],compound="left",font=("Segoe UI", 22, "bold")).pack(side="left")
         ttk.Label(title,text="ESP32-S3   /   STORAGE",foreground="#75dfbf").pack(side="right")
         top = ttk.Frame(panel); top.pack(fill="x")
         ttk.Button(top, text="По USB", style="Mint.TButton",command=self.connect).pack(side="left")
@@ -75,6 +75,22 @@ class Remote(tk.Tk):
         control,gamepad,storage=[ttk.Frame(book,padding=12) for _ in range(3)]
         for tab,name,icon in [(control,"Управление","mouse"),(gamepad,"Геймпад","game"),(storage,"Хранилище","folder")]:
             book.add(tab,text="  "+name,image=self.images[icon],compound="left")
+        shortcuts=ttk.Frame(book,padding=14)
+        book.add(shortcuts,text="Медиа и ПК")
+        for title,rows in [
+            ("Звук и видео",[
+                [("Тише",media(234)),("Без звука",media(226)),("Громче",media(233))],
+                [("Назад",media(182)),("Пуск / пауза",media(205)),("Вперёд",media(181)),("Стоп",media(183))],
+                [("Яркость −",media(112)),("Яркость +",media(111))]]),
+            ("Окна · Windows",[
+                [("Смена окна",key(4,43)),("Рабочий стол",key(8,7)),("Обзор",key(8,43))],
+                [("Диспетчер задач",key(3,41)),("Снимок",key(0,70)),("Проводник",key(8,8))]]),
+            ("Редактирование",[
+                [("Копировать",key(1,6)),("Вставить",key(1,25)),("Отменить",key(1,29)),("Сохранить",key(1,22))]])
+        ]:
+            ttk.Label(shortcuts,text=title,foreground="#87e9d1",font=("Segoe UI",12,"bold")).pack(anchor="w",pady=4)
+            for items in rows:self.row(shortcuts,items)
+        ttk.Label(shortcuts,text="Для мультимедиа нужна прошивка Native с Consumer Control.").pack(anchor="w",pady=6)
         self.book,self.storage=book,storage
         ttk.Label(storage,textvariable=self.disk,font=("Segoe UI",13,"bold")).pack(anchor="w",pady=12)
         ttk.Progressbar(storage,variable=self.usage,maximum=100).pack(fill="x")

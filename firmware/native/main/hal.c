@@ -74,8 +74,8 @@ static esp_pm_lock_handle_t cpu_lock;
 static bool dfs_enabled;
 static uint64_t queue_timeouts;
 static void hid_worker(void *arg);
-static bool initialized, pending[4], pulsing[4];
-static uint64_t last[4], release_at[4];
+static bool initialized, pending[5], pulsing[5];
+static uint64_t last[5], release_at[5];
 
 static uint64_t now_ms(void) { return (uint64_t)esp_timer_get_time() / 1000; }
 static bool send_report(uint64_t report, uint64_t payload) {
@@ -83,7 +83,8 @@ static bool send_report(uint64_t report, uint64_t payload) {
     bool boosted = cpu_lock && esp_pm_lock_acquire(cpu_lock) == ESP_OK;
     bool sent = false;
     for (unsigned i = 0; i < 3; ++i) {
-        if (npp_hal_sdk_usb_report(report, payload)) { sent = true; break; }
+        // Feature report 4 is reserved for PC control.
+        if (npp_hal_sdk_usb_report(report == 4 ? 5 : report, payload)) { sent = true; break; }
         if (i < 2) vTaskDelay(pdMS_TO_TICKS(1));
     }
     if (boosted) (void)esp_pm_lock_release(cpu_lock);
@@ -97,7 +98,7 @@ static bool neutral_report(unsigned report) {
 bool npp_hal_native_neutral(void) {
     if (!initialized || !npp_hal_sdk_usb_mounted()) return false;
     // Schedule all neutral reports; completion is serviced without blocking HTTP.
-    for (unsigned i=1;i<=3;++i) {
+    for (unsigned i=1;i<=4;++i) {
         pending[i]=true; pulsing[i]=true; release_at[i]=0;
     }
     return true;
@@ -106,7 +107,7 @@ uint64_t npp_hal_native_byte(uint64_t index) {
     return index < sizeof(request) ? request[index] : 256;
 }
 bool npp_hal_native_emit(uint64_t report, uint64_t payload, bool pulse) {
-    if (report < 1 || report > 3 || !initialized || pulsing[report] || !send_report(report, payload)) return false;
+    if (report < 1 || report > 4 || !initialized || pulsing[report] || !send_report(report, payload)) return false;
     pending[report] = true;
     last[report] = now_ms();
     if (pulse) {
@@ -480,7 +481,7 @@ void app_main(void) {
             temperature_sensor_uninstall(temp_sensor); temp_sensor = NULL;
         }
     }
-    for (unsigned i=1;i<=3;++i) pending[i]=true;
+    for (unsigned i=1;i<=4;++i) pending[i]=true;
     hid_requests = xQueueCreate(1, sizeof(hid_job_t));
     hid_replies = xQueueCreate(1, sizeof(uint64_t));
     if (!hid_requests || !hid_replies) return;
@@ -499,16 +500,16 @@ static void hid_worker(void *arg) {
         if (xSemaphoreTake(lock, pdMS_TO_TICKS(2)) == pdTRUE) {
             if (!npp_hal_sdk_usb_mounted()) {
                 initialized = false;
-                for (unsigned i = 1; i <= 3; ++i) { pending[i] = true; pulsing[i] = false; }
+                for (unsigned i = 1; i <= 4; ++i) { pending[i] = true; pulsing[i] = false; }
             } else if (!npp_hal_sdk_usb_ready()) {
                 // Endpoint backpressure is not a disconnect.
             } else if (!initialized) {
                 // Initialize report IDs one by one; a busy endpoint cannot restart the sequence.
-                for (unsigned i=1;i<=3;++i) if (pending[i]) { neutral_report(i); break; }
-                initialized=!pending[1]&&!pending[2]&&!pending[3];
+                for (unsigned i=1;i<=4;++i) if (pending[i]) { neutral_report(i); break; }
+                initialized=!pending[1]&&!pending[2]&&!pending[3]&&!pending[4];
             } else {
                 uint64_t stamp = now_ms();
-                for (unsigned i = 1; i <= 3; ++i)
+                for (unsigned i = 1; i <= 4; ++i)
                     if (pending[i] && ((pulsing[i] && stamp >= release_at[i]) ||
                         (!pulsing[i] && npp_fw_native_release_due(stamp - last[i])))) { neutral_report(i); break; }
             }

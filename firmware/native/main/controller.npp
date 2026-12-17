@@ -47,6 +47,20 @@ fn native_handle(authenticated: bool, trusted_origin: bool, length: u64, ready: 
         return 400
     }
     let mut sent: bool = false
+    if opcode == 6 {
+        if b != 0 || c != 0 || d != 0 || e != 0 || f != 0 {
+            return 400
+        }
+        // Consumer page: brightness, transport, mute and volume.
+        if a != 111 && a != 112 && a != 181 && a != 182 && a != 183 && a != 205 && a != 226 && a != 233 && a != 234 {
+            return 400
+        }
+        sent = npp_hal_native_emit(4, a, true)
+        if !sent {
+            return 503
+        }
+        return 200
+    }
     if opcode == 1 {
         let x_ok: bool = native_axis_ok(b)
         let y_ok: bool = native_axis_ok(c)

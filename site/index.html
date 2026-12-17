@@ -25,13 +25,19 @@ a,small,.num{color:#7fe3cc}button,.primary{background:#80edd4;color:#0c2332;bord
 .native-hero{grid-template-columns:1fr 1fr}.native-stat{background:#152538;border-color:#31465a;border-radius:18px}
 .native-stat b{color:#b4b6ff}
 .native-actions{margin-top:24px}.native-stats{margin-top:20px}
-</style><link rel="icon" href="pult.png">
+summary{cursor:pointer;color:#afbdd1;padding:20px 0;border-top:1px solid #304058}.native-actions{display:flex;flex-wrap:wrap;gap:14px;align-items:center}@media(max-width:760px){.native-hero{grid-template-columns:1fr}}</style><link rel="icon" href="pult.png">
 <main>
 <nav><strong>PULT 6 NATIVE</strong><a href="https://github.com/fanxcz/pultesp32s3">GitHub</a><button id="lang">Русский</button></nav>
 <header class="native-hero"><div><small>ESP32-S3 SuperMini / N++ / ESP-IDF</small>
 <h1 data-ru="Pult 6 Native">Pult 6 Native</h1>
-<p data-ru="Новая ветка разработки: N++ обработка ввода, USB HID, Web, Android V6, отдельные FAT, OTA и MSC профили. Готовность выпуска определяется результатами CI; проверка платы и подпись APK ещё не завершены.">Current development line: N++ input policy, USB HID, Web, Android V6 and separate FAT, OTA and MSC profiles. Release publication depends on CI; board qualification and APK signing are pending.</p>
-<div class="native-actions"><a class="primary" href="https://github.com/fanxcz/pultesp32s3/releases" data-ru="Проверить релизы">Check releases</a><a href="https://github.com/fanxcz/pultesp32s3/blob/main/Flash-Pult6-Storage.bat" data-ru="BAT для Storage">Storage BAT</a></div>
+<p data-ru="Превратите телефон в трекпад, клавиатуру или геймпад. Управляйте компьютером через ESP32-S3 по Wi-Fi или подключите настольный пульт по USB.">Use your phone as a trackpad, keyboard or gamepad over Wi-Fi, or control the ESP32-S3 directly over USB from your desktop.</p>
+<div class="native-actions">
+<a class="primary" href="https://github.com/fanxcz/pultesp32s3/releases/download/pult-6-controllers/Pult-Android.apk">Android · APK</a>
+<a class="primary" href="https://github.com/fanxcz/pultesp32s3/releases/download/pult-6-controllers/Pult-PC.exe">Windows · EXE</a>
+<a href="https://github.com/fanxcz/pultesp32s3/releases/download/pult-6-controllers/Pult-Desktop.zip">Linux / macOS · Python</a>
+<a href="http://192.168.4.1/" data-ru="Открыть в сети Pult6 →">Open on Pult6 Wi-Fi →</a>
+</div>
+<p><a href="https://github.com/fanxcz/pultesp32s3/releases" data-ru="Прошивки и инструменты">Firmware and tools</a> · 6.0.0-dev.2</p>
 <p><a href="https://github.com/fanxcz/pultesp32s3/blob/main/docs/install-native.ru.md" data-ru="Установка Native 6">Native 6 installation</a> · <a href="https://github.com/fanxcz/pultesp32s3/actions" data-ru="Статус сборок">Build status</a></p>
 </div><div class="native-stats">
 <div class="native-stat"><b>2.5 MiB</b><span data-ru="Сырой FAT-раздел">Raw FAT partition</span></div>
@@ -40,7 +46,7 @@ a,small,.num{color:#7fe3cc}button,.primary{background:#80edd4;color:#0c2332;bord
 <div class="native-stat"><b>8 ms</b><span data-ru="Интервал клиентов">Client scheduling</span></div>
 <small style="grid-column:1/-1" data-ru="Настройки и целевые объёмы, не результаты испытаний платы.">Configured intervals and capacity targets; not hardware benchmark results.</small>
 </div></header>
-<section style="display:block"><h2 data-ru="Совместимость: Pult 4.x">Compatibility: Pult 4.x</h2>
+<details><summary data-ru="Архив и восстановление старых плат">Legacy devices and recovery</summary><section style="display:block"><h2 data-ru="Совместимость: Pult 4.x">Compatibility: Pult 4.x</h2>
 <p data-ru="Все загрузки, QR-коды, редакторы панелей и веб-установщик ниже относятся только к старому протоколу. Веб-установщик записывает исторический образ 4.0, а не Native 6. Не смешивайте разметки Flash.">All downloads, QR codes, panel editors and the browser installer below use the legacy protocol. The browser installer flashes the historical 4.0 image, not Native 6. Do not mix Flash layouts.</p></section>
 <header><div><small>Legacy Pult 4.1 / Android 8+</small>
 <h2 data-ru="Пульт 4.1 для компьютера">Pult 4.1 PC remote</h2>
@@ -63,7 +69,7 @@ a,small,.num{color:#7fe3cc}button,.primary{background:#80edd4;color:#0c2332;bord
 <label><input type="checkbox" id="ack"> <span data-ru="Я понимаю, что это образ Pult 4.0, а не Native 6, и данные Flash могут быть удалены.">I understand that this is a Pult 4.0 image, not Native 6, and Flash data may be erased.</span></label>
 <div id="install"></div><p id="msg" role="status"></p></details></div>
 <aside><a id="guide" data-ru="Инструкция и резервная копия">Guide and backup</a><a href="https://github.com/fanxcz/pultesp32s3/releases/tag/v4.1.0" data-ru="Файлы для Windows">Windows downloads</a></aside></section>
-<footer><span>fanxcz / Pult 6 Native · Legacy recovery</span><a href="https://github.com/fanxcz/pultesp32s3/issues" data-ru="Сообщить об ошибке">Report an issue</a></footer>
+</details><footer><span>fanxcz / Pult 6 Native</span><a href="https://github.com/fanxcz/pultesp32s3/issues" data-ru="Сообщить об ошибке">Report an issue</a></footer>
 </main>
 <script>
 const $=id=>document.getElementById(id),items=[...document.querySelectorAll('[data-ru]')];items.forEach(el=>el.dataset.en=el.textContent);
@@ -75,7 +81,7 @@ function refresh(){
  if(!navigator.serial||!isSecureContext||failed){$('msg').textContent=ru?'Веб-установщик недоступен. Используйте установщик из инструкции.':'Web installer unavailable. Use the installer in the setup guide.';return}
  if(!$('ack').checked)return;
  const widget=document.createElement('esp-web-install-button'),b=document.createElement('button');
- widget.setAttribute('manifest','manifest.json');b.slot='activate';b.disabled=true;b.textContent=ru?'Выбрать порт USB':'Choose USB port';widget.append(b);$('install').append(widget);
+ widget.setAttribute('manifest','legacy.json');b.slot='activate';b.disabled=true;b.textContent=ru?'Выбрать порт USB':'Choose USB port';widget.append(b);$('install').append(widget);
  import('https://cdn.jsdelivr.net/npm/esp-web-tools@10.1.1/dist/web/install-button.js').then(()=>b.disabled=false).catch(()=>{failed=true;refresh()});
 }
 $('lang').onclick=()=>{ru=!ru;refresh()};$('ack').onchange=refresh;refresh()

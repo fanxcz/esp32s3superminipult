@@ -45,4 +45,4 @@ npp emit-embedded-c firmware/portable/policy.npp > /tmp/pult-portable-policy.c
 cp /tmp/pult-portable-policy.c firmware/portable/policy.c
 ```
 
-The embedded C backend is in the [N++ repository](https://github.com/fanxcz/nplusplus). The [standalone firmware demo](https://github.com/fanxcz/nplusplus/tree/main/examples/esp32) provides an ESP-IDF example for the same chip families.
+The embedded C backend is in the [N++ repository](https://github.com/fanxcz/npp). The [standalone firmware demo](https://github.com/fanxcz/npp/tree/main/examples/esp32) provides an ESP-IDF example for the same chip families.

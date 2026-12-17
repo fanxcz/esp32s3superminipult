@@ -114,4 +114,6 @@ The MSC profile exposes an immutable, separately generated raw FAT image (1.75 M
 
 The native CI workflow collects all five profile bundles into a development candidate only after matrix and client tests pass. See [release gate](../../ci/pult6-audit.md). The main-only publication job may publish a prerelease after the required checks and N++ prerequisite succeed; it never creates a stable tag.
 
-The Android CI additionally creates a distinct unsigned `Pult-Android-6.0.0-dev-unsigned.apk` with version code 61 and NativeV6Activity as the launcher. The original source manifest and legacy recovery APK retain version 5.0.0. The v6 APK's explicitly labeled legacy recovery screen still uses the bundled old firmware; the new native firmware ZIP is distributed separately. Release signing credentials and full Android hardware validation are still required.
+Android build 62 opens NativeV6Activity from the launcher, Quick Settings and the widget. Use the signed `Pult-Android.apk` from the controller release. The CI artifact is unsigned. Only the legacy recovery screen uses the bundled Arduino image. Native firmware is distributed separately.
+
+Opcode 6 sends a short USB Consumer Control press on report ID 5. Byte 2 accepts brightness up/down (111/112), next/previous/stop (181/182/183), play/pause (205), mute (226) or volume up/down (233/234). Bytes 3–7 must be zero. Older firmware rejects the command.

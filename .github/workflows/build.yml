@@ -31,12 +31,7 @@ jobs:
       - run: bash tests/run.sh
         env:
           PULT_TEST_FIRMWARE: dist/full/arduino
-      - run: bash ci/android.sh
       - run: PULT_NATIVE_CANDIDATE=1 bash ci/android.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Pult-Android-5.0.0-unsigned
-          path: dist/Pult-Android-5.0.0-unsigned.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Pult-Android-6.0.0-dev-unsigned

@@ -7,11 +7,11 @@
 [![Прошивка Native](https://github.com/fanxcz/pultesp32s3/actions/workflows/native-v6.yml/badge.svg?branch=main)](https://github.com/fanxcz/pultesp32s3/actions/workflows/native-v6.yml)
 [![Android](https://github.com/fanxcz/pultesp32s3/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/fanxcz/pultesp32s3/actions/workflows/build.yml)
 
-[Релизы](https://github.com/fanxcz/pultesp32s3/releases) · [Установка и прошивка](docs/install-native.ru.md) · [Архитектура](docs/architecture.md) · [N++ и SDK](https://github.com/fanxcz/nplusplus)
+[Релизы](https://github.com/fanxcz/pultesp32s3/releases) · [Установка и прошивка](docs/install-native.ru.md) · [Архитектура](docs/architecture.md) · [N++ и SDK](https://github.com/fanxcz/npp)
 
-**[Скачать пульты Native 6](https://github.com/fanxcz/pultesp32s3/releases/tag/clients-6.0.0-dev.2)** · [Android APK](https://github.com/fanxcz/pultesp32s3/releases/download/clients-6.0.0-dev.2/Pult-Android.apk) · [Windows x64](https://github.com/fanxcz/pultesp32s3/releases/download/clients-6.0.0-dev.2/Pult-PC.exe) · [Linux / macOS](https://github.com/fanxcz/pultesp32s3/releases/download/clients-6.0.0-dev.2/Pult-Desktop.zip) · [Инструкция](companion/START.ru.md)
+**[Скачать пульты Native 6](https://github.com/fanxcz/pultesp32s3/releases/tag/pult-6-controllers)** · [Android APK](https://github.com/fanxcz/pultesp32s3/releases/download/pult-6-controllers/Pult-Android.apk) · [Windows x64](https://github.com/fanxcz/pultesp32s3/releases/download/pult-6-controllers/Pult-PC.exe) · [Linux / macOS](https://github.com/fanxcz/pultesp32s3/releases/download/pult-6-controllers/Pult-Desktop.zip) · [Инструкция](companion/START.ru.md)
 
-Для iPhone и iPad откройте http://192.168.4.1/ в сети платы. Версия 6.0.0-dev.2 — предварительная. Выпуск 4.1.0 сохранён для совместимости и восстановления.
+Для iPhone и iPad откройте http://192.168.4.1/ в сети платы. Версия 6.0.0-dev.2 — предварительная.
 
 ## Демо без платы
 
@@ -66,7 +66,7 @@ BLE Native пока не подключён к Android V6. Трансляция 
 2. Подключите плату в ROM download mode и запустите [Pult Flasher](tools/flasher/README.md). Укажите настоящий COM-порт, ZIP нужного профиля и доверенный SHA-256. Запись требует подтверждения.
 3. После запуска получите временные имя Wi-Fi, пароль и PIN в физической UART-консоли 3,3 В. USB Serial/JTAG может быть недоступен одновременно с HID.
 4. Подключитесь к закрытой сети платы, откройте http://192.168.4.1/ и войдите как pult с полученным PIN. Не открывайте локальный HTTP в интернет.
-5. Desktop: `python companion/pult_native.py gui` из корня проекта с Python/Tk. APK Native 6 пока без подписи; его нельзя выдавать за готовое обновление подписанного приложения.
+5. Desktop: `python companion/pult_native.py gui` из корня проекта с Python/Tk. Для установки используйте подписанный `Pult-Android.apk` из комплекта пультов. Сборка CI без подписи.
 
 ## Исходники и тесты
 

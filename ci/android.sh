@@ -9,7 +9,7 @@ mkdir -p "$tmp"/{classes,gen,dex,assets} dist
 firmware=${PULT_TEST_FIRMWARE:-dist/full/arduino}
 cp "$firmware/esp32_hid.ino.bin" "$tmp/assets/"
 manifest=apk/AndroidManifest.xml
-apk=dist/Pult-Android-5.0.0-unsigned.apk
+apk=dist/Pult-Android-6.0.0-dev-unsigned.apk
 if [[ "${PULT_NATIVE_CANDIDATE:-0}" == 1 ]]; then
   manifest="$tmp/AndroidManifest.xml"
   apk=dist/Pult-Android-6.0.0-dev-unsigned.apk
@@ -24,7 +24,7 @@ jar uf "$tmp/base.apk" -C "$tmp/dex" classes.dex
 zipalign -f 4 "$tmp/base.apk" "$apk"
 aapt2 dump badging "$apk" > "$tmp/badging.txt"
 if [[ "${PULT_NATIVE_CANDIDATE:-0}" == 1 ]]; then
-  grep -F "versionCode='61'" "$tmp/badging.txt"
+  grep -F "versionCode='62'" "$tmp/badging.txt"
   grep -F "versionName='6.0.0-dev.2'" "$tmp/badging.txt"
 fi
 python3 - "$firmware" "$apk" <<'PY'

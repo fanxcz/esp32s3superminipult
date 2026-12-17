@@ -102,11 +102,37 @@ public final class NativeV6Activity extends Activity {
         pad=new Trackpad(this,new Trackpad.Gestures(){
             public void move(int x,int y){if(ready){dx=bounded(dx+x);dy=bounded(dy+y);}}
             public void scroll(int steps){if(ready)wheel=bounded(wheel+steps);}
-            public void key(String ignored){}
-            public void extra(String ignored){}
+            public void key(String combination){
+                switch(combination){
+                    case "CTRL+=":offer(NativeV6Packet.key(1,46));break;
+                    case "CTRL+-":offer(NativeV6Packet.key(1,45));break;
+                    case "ALT+TAB":offer(NativeV6Packet.key(4,43));break;
+                    case "WIN+D":offer(NativeV6Packet.key(8,7));break;
+                    case "WIN+L":offer(NativeV6Packet.key(8,15));break;
+                    case "CTRL+SHIFT+ESC":offer(NativeV6Packet.key(3,41));break;
+                    case "WIN+TAB":offer(NativeV6Packet.key(8,43));break;
+                }
+            }
+            public void extra(String raw){
+                if(raw.startsWith("pan "))offer(NativeV6Packet.mouse(0,0,0,0,axis(Integer.parseInt(raw.substring(4)))));
+            }
             public void click(String which){offer(NativeV6Packet.click("r".equalsIgnoreCase(which)?2:1));}
         });
         pad.setShortcuts(false);root.addView(pad,new LinearLayout.LayoutParams(-1,dp(200)));
+        LinearLayout modes=row(root);
+        android.widget.CheckBox precision=new android.widget.CheckBox(this);
+        precision.setText(tr("Точность","Precision"));precision.setTextColor(0xff80ebd1);
+        precision.setOnCheckedChangeListener((v,on)->pad.precise=on);
+        modes.addView(precision);
+        android.widget.CheckBox accel=new android.widget.CheckBox(this);
+        accel.setText(tr("Ускорение","Acceleration"));accel.setTextColor(0xff80ebd1);
+        accel.setOnCheckedChangeListener((v,on)->pad.acceleration=on);
+        modes.addView(accel);
+        android.widget.CheckBox gestures=new android.widget.CheckBox(this);
+        gestures.setText(tr("Жесты · масштаб, окна, блокировка","Gestures · zoom, windows, lock"));
+        gestures.setTextColor(0xff80ebd1);
+        gestures.setOnCheckedChangeListener((v,on)->{pad.advanced=on;pad.setShortcuts(on);});
+        root.addView(gestures);
         label(root,tr("Чувствительность","Sensitivity"));
         SeekBar speed=new SeekBar(this);speed.setMax(25);speed.setProgress(9);root.addView(speed);
         speed.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
@@ -117,7 +143,24 @@ public final class NativeV6Activity extends Activity {
         LinearLayout mouse=row(root);button(mouse,tr("Левая","Left"),()->offer(NativeV6Packet.click(1)));
         button(mouse,tr("Правая","Right"),()->offer(NativeV6Packet.click(2)));
         button(mouse,tr("Средняя","Middle"),()->offer(NativeV6Packet.click(4)));
+        label(root,tr("Медиа · требуется прошивка с Consumer Control","Media · requires Consumer Control firmware"));
+        LinearLayout sound=row(root),transport=row(root),display=row(root);
+        button(sound,"−",()->offer(NativeV6Packet.media(234)));
+        button(sound,tr("Без звука","Mute"),()->offer(NativeV6Packet.media(226)));
+        button(sound,"+",()->offer(NativeV6Packet.media(233)));
+        button(transport,"⏮",()->offer(NativeV6Packet.media(182)));
+        button(transport,"▶ / Ⅱ",()->offer(NativeV6Packet.media(205)));
+        button(transport,"⏭",()->offer(NativeV6Packet.media(181)));
+        button(transport,"■",()->offer(NativeV6Packet.media(183)));
+        button(display,tr("Яркость −","Dim"),()->offer(NativeV6Packet.media(112)));
+        button(display,tr("Яркость +","Brighten"),()->offer(NativeV6Packet.media(111)));
         label(root,tr("Презентация / клавиатура","Presentation / keyboard"));
+        LinearLayout windows=row(root),edit=row(root);
+        button(windows,"Alt+Tab",()->offer(NativeV6Packet.key(4,43)));
+        button(windows,"Win+D",()->offer(NativeV6Packet.key(8,7)));
+        button(windows,"PrtSc",()->offer(NativeV6Packet.key(0,70)));
+        for(int code:new int[]{6,25,29,22})
+            button(edit,"Ctrl+"+(char)('A'+code-4),()->offer(NativeV6Packet.key(1,code)));
         LinearLayout keys=row(root);
         button(keys,"←",()->offer(NativeV6Packet.key(0,80)));
         button(keys,"→",()->offer(NativeV6Packet.key(0,79)));

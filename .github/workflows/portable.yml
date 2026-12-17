@@ -51,7 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          repository: fanxcz/nplusplus
+          repository: fanxcz/npp
           ref: 26192c04b7c347cb737fe856511b15b9dba29730
           path: npp-source
       - run: |

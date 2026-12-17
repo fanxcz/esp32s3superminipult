@@ -11,6 +11,8 @@ public final class NativeV6Packets {
         same(NativeV6Packet.key(2,4),6,3,2,4,0,0,0,0);
         same(NativeV6Packet.neutral(),6,4,0,0,0,0,0,0);
         same(NativeV6Packet.click(1),6,5,1,0,0,0,0,0);
+        same(NativeV6Packet.media(233),6,6,233,0,0,0,0,0);
+        try{NativeV6Packet.media(255);throw new AssertionError("invalid usage accepted");}catch(IllegalArgumentException expected){}
         try{NativeV6Packet.mouse(0,-128,0,0,0);throw new AssertionError("bad axis accepted");}catch(IllegalArgumentException expected){}
         try{NativeV6Packet.game(0,0,0,0,65536);throw new AssertionError("bad buttons accepted");}catch(IllegalArgumentException expected){}
     }

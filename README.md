@@ -7,11 +7,11 @@ A phone-controlled USB HID device for ESP32-S3 SuperMini, with N++ application l
 [![Native firmware](https://github.com/fanxcz/pultesp32s3/actions/workflows/native-v6.yml/badge.svg?branch=main)](https://github.com/fanxcz/pultesp32s3/actions/workflows/native-v6.yml)
 [![Android](https://github.com/fanxcz/pultesp32s3/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/fanxcz/pultesp32s3/actions/workflows/build.yml)
 
-[Releases](https://github.com/fanxcz/pultesp32s3/releases) · [Native setup](firmware/native/README.md) · [Installation (Russian)](docs/install-native.ru.md) · [Architecture](docs/architecture.md) · [N++ compiler](https://github.com/fanxcz/nplusplus)
+[Releases](https://github.com/fanxcz/pultesp32s3/releases) · [Native setup](firmware/native/README.md) · [Installation (Russian)](docs/install-native.ru.md) · [Architecture](docs/architecture.md) · [N++ compiler](https://github.com/fanxcz/npp)
 
-**[Download Native 6 controllers](https://github.com/fanxcz/pultesp32s3/releases/tag/clients-6.0.0-dev.2)** · [Android APK](https://github.com/fanxcz/pultesp32s3/releases/download/clients-6.0.0-dev.2/Pult-Android.apk) · [Windows x64](https://github.com/fanxcz/pultesp32s3/releases/download/clients-6.0.0-dev.2/Pult-PC.exe) · [Linux / macOS](https://github.com/fanxcz/pultesp32s3/releases/download/clients-6.0.0-dev.2/Pult-Desktop.zip)
+**[Download Native 6 controllers](https://github.com/fanxcz/pultesp32s3/releases/tag/pult-6-controllers)** · [Android APK](https://github.com/fanxcz/pultesp32s3/releases/download/pult-6-controllers/Pult-Android.apk) · [Windows x64](https://github.com/fanxcz/pultesp32s3/releases/download/pult-6-controllers/Pult-PC.exe) · [Linux / macOS](https://github.com/fanxcz/pultesp32s3/releases/download/pult-6-controllers/Pult-Desktop.zip)
 
-On iPhone or iPad, join the board's Wi-Fi and open http://192.168.4.1/. Version 6.0.0-dev.2 is a development preview. The legacy signed 4.1.0 release remains available for recovery.
+On iPhone or iPad, join the board's Wi-Fi and open http://192.168.4.1/. Version 6.0.0-dev.2 is a development preview.
 
 ## Try it without hardware
 
@@ -65,7 +65,7 @@ The timings above are configured intervals, **not measured end-to-end click late
 2. Connect the board in ROM download mode and use the [Pult Flasher](tools/flasher/README.md) with the actual serial port and trusted ZIP digest. The flasher requires explicit confirmation before writing.
 3. After boot, retrieve the generated WPA2 credentials and PIN through physical 3.3 V UART. USB OTG and USB Serial/JTAG share the internal PHY.
 4. Join the board's private Wi-Fi and open http://192.168.4.1/ with login pult and the generated PIN. Do not expose local HTTP to the internet.
-5. The desktop client can also be started from the checkout with Python/Tk: `python companion/pult_native.py gui`. Native Android artifacts are unsigned until a release signing process is completed.
+5. The desktop client can also be started from the checkout with Python/Tk: `python companion/pult_native.py gui`. Install the signed `Pult-Android.apk` from the controller kit. CI artifacts are unsigned.
 
 ## Source and verification
 
