@@ -55,8 +55,18 @@ h1:before{width:44px;height:44px;background-size:132px 88px}
 section,.metric{border-radius:18px;box-shadow:0 6px 16px #02071112}
 button,.quick a{transition:background .16s,border-color .16s}
 @media(max-width:680px){header{display:grid;padding:12px;gap:6px}header .actions{justify-content:start}h1:before{width:30px;height:30px;background-size:90px 60px}header button{padding:9px;font-size:13px}}
+#appPanel details>label{flex-wrap:wrap}#draftTitle,#importPanel{min-width:0;flex:1 1 200px}
+#editRows input[type=checkbox]{width:auto}#editRows label{display:inline-flex;align-items:center;gap:4px;margin:4px}#editRows input{max-width:145px}
+#profileButtons,#draftGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+#draftGrid button,#profileButtons button{overflow-wrap:anywhere;min-height:54px}
+#draftGrid button{border:1px dashed var(--accent);touch-action:none;cursor:grab}
+#draftGrid .target{background:var(--positive);color:white}
+.wideKey{grid-column:span 2}
+#editRows fieldset{min-width:0;margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:14px}
+#editRows legend,#profileStatus{color:var(--accent)}
+#editRows label{flex-wrap:wrap}#editRows button{margin:4px 4px 0 0}
 </style><header><div><h1>Pult 6 Native</h1><p>ESP32-S3 · Wi-Fi / USB HID</p></div><div class="actions"><button id="themeToggle" aria-label="Переключить тему">Светлая тема</button><button id="refreshHealth">Обновить статус</button></div></header>
-<output id="status" role="status" aria-live="polite">Подключение…</output>
+<section hidden id="demo"><strong>Демо · команды не отправляются</strong><p>Последний пакет HID: <code id="packet">—</code></p></section><output id="status" role="status" aria-live="polite">Подключение…</output>
 <div class="grid" aria-label="Телеметрия">
 <div class="metric"><span>USB-устройство</span><b id="usbMetric">—</b></div>
 <div class="metric"><span>Обработка команды</span><b id="latencyMetric">—</b><span>Внутри платы, не RTT</span></div><div class="metric"><span>Канал · RTT</span><b id="rttMetric">—</b><span>Не подтверждение ОС</span></div>
@@ -75,18 +85,29 @@ button,.quick a{transition:background .16s,border-color .16s}
 <details><summary>Редактирование</summary><nav id="editKeys"></nav></details></section>
 <section id="keysPanel"><strong>Клавиатура / презентация</strong><nav><button data-key="80">←</button><button data-key="79">→</button><button data-key="40">Enter</button><button data-key="41">Esc</button><button data-key="62">F5</button><button data-key="44">Пробел</button></nav><label>Модификатор <select id="modifier"><option value="0">Нет</option><option value="2">Shift</option><option value="1">Ctrl</option><option value="4">Alt</option><option value="8">Win / Cmd</option></select></label><div id="keyboard"></div><small>Раскладку определяет компьютер.</small></section>
 <section id="gamePanel"><strong>Геймпад</strong><div id="axes"></div><nav id="buttons"></nav><button id="center">Обнулить стики</button><details><summary>Настройка геймпада</summary><label>Мёртвая зона <input id="deadzone" type="range" min="0" max="40" value="0"><output id="deadzoneValue">0</output></label><div id="invertAxes"></div><div id="mapping"></div><nav><button id="saveGame">Применить</button><button id="resetGame">По умолчанию</button></nav><small>Изменения применяются после освобождения всех кнопок.</small></details><small> Четыре оси, 16 кнопок. Состояние сбрасывается при потере связи.</small></section>
-<section id="appPanel"><strong>Панели приложений</strong><label>Профиль <select id="appProfile"><option value="slides">PowerPoint</option><option value="blender">Blender</option><option value="obs">OBS (настройка)</option><option value="custom">Моя панель</option></select></label><nav id="profileButtons"></nav><details><summary>Редактор панели / импорт JSON</summary><p>До 12 команд. Каждая кнопка отправляет одно нажатие HID. Импорт ничего не выполняет.</p><textarea id="profileJson" maxlength="4096" spellcheck="false" aria-label="JSON панели"></textarea><nav><button id="saveProfile">Сохранить</button><button id="exportProfile">Экспорт</button><button id="resetProfile">Сбросить</button></nav><output id="profileStatus"></output></details><small>Горячие клавиши зависят от активного приложения и раскладки на ПК. Для OBS назначьте их вручную в настройках OBS.</small></section><section id="macroPanel"><strong>Макросы · последовательность клавиш</strong><p>HID-коды 4–115 через запятую, до 8 клавиш. Например: 62,79,79,41.</p><input id="macro" maxlength="40" value="62,79,41" aria-label="Последовательность HID"><nav><button id="runMacro">Выполнить</button><button id="cancelMacro">Отменить</button></nav></section><section id="storage" hidden><strong>Файлы на плате</strong><p>До 2 МиБ на файл при наличии места. Имена 8.3. Файлы сохраняются после отключения питания.</p><input type="file" id="uploadFile"><nav><button id="upload">Загрузить</button><button id="refreshFiles">Обновить</button></nav><div class="files" id="files"></div></section><section id="ramStorage" hidden><strong>Временный RAM-диск</strong><p>Файлы пропадут при выключении или перезагрузке. Имена 8.3.</p><input type="file" id="ramUploadFile"><nav><button id="ramUpload">Загрузить</button><button id="ramRefreshFiles">Обновить</button></nav><div class="files" id="ramFiles"></div></section><section id="ota" hidden><strong>Обновление прошивки OTA</strong><p>Только BIN приложения из проверенного OTA-релиза. Введите SHA-256 из доверенного источника. Загрузка не перезапускает плату.</p><input type="file" id="otaImage" accept=".bin"><input id="otaHash" maxlength="64" placeholder="SHA-256 (64 hex)" aria-label="SHA-256"><nav><button id="otaStage">Загрузить</button><button id="otaActivate">Активировать</button><button id="otaAbort">Отменить</button><button id="otaConfirm">Подтвердить загрузку</button></nav><output id="otaStatus"></output></section></main><button class="danger" id="neutral">Отпустить всё</button>
+<section id="appPanel"><strong>Панели приложений</strong><label>Профиль <select id="appProfile"><option value="slides">PowerPoint</option><option value="blender">Blender</option><option value="obs">OBS (настройка)</option><option value="vscode">VS Code</option><option value="youtube">YouTube</option><option value="studio">Studio + Media</option><option value="custom">Моя панель</option></select></label><nav id="profileButtons"></nav><details><summary>Редактор панели / импорт JSON</summary><p>До 12 команд. Каждая кнопка отправляет одно нажатие HID. Импорт ничего не выполняет.</p><label>Название <input id="draftTitle" maxlength="32"></label>
+<label>Открыть файл <input type="file" accept=".json,application/json" id="importPanel"></label>
+<nav><button id="undoPanel">Отменить</button><button id="redoPanel">Повторить</button></nav>
+<small>Макет · перетащите кнопку на другое место или используйте стрелки ниже. Команды здесь не отправляются.</small>
+<div id="draftGrid"></div><output id="draftHint" aria-live="polite"></output>
+<div id="editRows"></div><button id="addKey">+ Кнопка</button><button id="addMedia">+ Медиа</button><p>JSON панели</p><textarea id="profileJson" maxlength="4096" spellcheck="false" aria-label="JSON панели"></textarea><nav><button id="saveProfile">Сохранить</button><button id="exportProfile">Экспорт</button><button id="resetProfile">Сбросить</button></nav><output id="profileStatus"></output></details><small>Горячие клавиши зависят от активного приложения и раскладки на ПК. Для OBS назначьте их вручную в настройках OBS.</small></section><section id="macroPanel"><strong>Макросы · последовательность клавиш</strong><p>HID-коды 4–115 через запятую, до 8 клавиш. Например: 62,79,79,41.</p><input id="macro" maxlength="40" value="62,79,41" aria-label="Последовательность HID"><nav><button id="runMacro">Выполнить</button><button id="cancelMacro">Отменить</button></nav></section><section id="storage" hidden><strong>Файлы на плате</strong><p>До 2 МиБ на файл при наличии места. Имена 8.3. Файлы сохраняются после отключения питания.</p><input type="file" id="uploadFile"><nav><button id="upload">Загрузить</button><button id="refreshFiles">Обновить</button></nav><div class="files" id="files"></div></section><section id="ramStorage" hidden><strong>Временный RAM-диск</strong><p>Файлы пропадут при выключении или перезагрузке. Имена 8.3.</p><input type="file" id="ramUploadFile"><nav><button id="ramUpload">Загрузить</button><button id="ramRefreshFiles">Обновить</button></nav><div class="files" id="ramFiles"></div></section><section id="ota" hidden><strong>Обновление прошивки OTA</strong><p>Только BIN приложения из проверенного OTA-релиза. Введите SHA-256 из доверенного источника. Загрузка не перезапускает плату.</p><input type="file" id="otaImage" accept=".bin"><input id="otaHash" maxlength="64" placeholder="SHA-256 (64 hex)" aria-label="SHA-256"><nav><button id="otaStage">Загрузить</button><button id="otaActivate">Активировать</button><button id="otaAbort">Отменить</button><button id="otaConfirm">Подтвердить загрузку</button></nav><output id="otaStatus"></output></section></main><button class="danger" id="neutral">Отпустить всё</button>
 <script>
 // PULT_PROFILE_MODEL_BEGIN
+const mediaTypes={111:'Яркость +',112:'Яркость −',181:'Далее',182:'Назад',183:'Стоп',205:'Пуск / пауза',226:'Без звука',233:'Громче',234:'Тише'};
 function validateProfile(input){
- if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).sort().join(',')!=='buttons,name')throw Error('Неверная структура панели');
- const goodText=(text,n)=>typeof text==='string'&&text.trim().length>0&&text.length<=n&&!/[\u0000-\u001f\u007f]/.test(text);
+ const fields=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
+ const v2=input?.version===2;
+ if(!fields(input,v2?['buttons','name','version']:['buttons','name']))throw Error('Неверная структура панели');
+ const goodText=(text,n)=>typeof text==='string'&&text.trim().length>0&&text.length<=n&&!/[\u0000-\u001f\u007f\ud800-\udfff]/u.test(text);
  if(!goodText(input.name,32)||!Array.isArray(input.buttons)||input.buttons.length>12)throw Error('Некорректное имя или число кнопок');
  const buttons=input.buttons.map(b=>{
-  if(!b||typeof b!=='object'||Array.isArray(b)||Object.keys(b).sort().join(',')!=='code,label,mod'||!goodText(b.label,24)||!Number.isInteger(b.code)||b.code<4||b.code>115||!Number.isInteger(b.mod)||b.mod<0||b.mod>15)throw Error('Некорректная команда HID');
-  return {label:b.label,code:b.code,mod:b.mod}
+  const keys=['code','label','mod'];if(v2)keys.push('type','wide');
+  if(!fields(b,keys)||!goodText(b.label,24)||!Number.isInteger(b.code)||!Number.isInteger(b.mod)||b.mod<0||b.mod>15||
+    (v2&&(typeof b.wide!=='boolean'||!['key','media'].includes(b.type)))||
+    (b.type==='media'?!Object.hasOwn(mediaTypes,b.code)||b.mod!==0:b.code<4||b.code>115))throw Error('Некорректная команда HID');
+  return {...b};
  });
- return {name:input.name,buttons};
+ return v2?{version:2,name:input.name,buttons}:{name:input.name,buttons};
 }
 const defaultGame=()=>({deadzone:0,invert:[false,false,false,false],map:Array.from({length:16},(_,i)=>i)});
 function validateGame(v){
@@ -136,7 +157,12 @@ async function openControl(){
   });
  }catch{}finally{wsOpening=false}
 }
+const offlineDemo=location.protocol==='file:';
 async function transmit(data){
+ if(offlineDemo){
+  document.querySelector('#packet').textContent=Array.from(data,n=>n.toString(16).padStart(2,'0')).join(' ');
+  return {code:200};
+ }
  const start=performance.now();let code,message='',channel='HTTP';
  if(ws&&ws.readyState===WebSocket.OPEN){
   const socket=ws;channel='WS';
@@ -164,7 +190,7 @@ async function send(op,...values){
     if(token!==generation)return false;
    if(r.code===503){await delay(5);continue}
     if(r.code!==200){rejectInput(r.message||('Команда отклонена: '+r.code));return false}
-   status.textContent='Управление активно';return true
+   status.textContent=offlineDemo?'Демо без платы':'Управление активно';return true
   }
   if(token===generation)rejectInput('USB занят; команда не принята');return false
  }catch{if(token===generation)rejectInput('Связь потеряна');return false}
@@ -193,8 +219,21 @@ for(const [name,code] of keyRows){const b=document.createElement('button');b.tex
 const axes=['X','Y','RX','RY'].map(name=>{const label=document.createElement('label'),input=document.createElement('input');input.type='range';input.min=-127;input.max=127;input.value=0;input.setAttribute('aria-label',name);input.oninput=()=>gameDirty=true;input.onpointerup=input.onpointercancel=()=>{input.value=0;gameDirty=true};label.append(name,input);document.querySelector('#axes').append(label);return input});
 for(let i=0;i<16;i++){const b=document.createElement('button');b.textContent='B'+(i+1);b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);buttons|=1<<i;gameDirty=true};b.onlostpointercapture=()=>{buttons&=~(1<<i);gameDirty=true};document.querySelector('#buttons').append(b)}
 const presets={
+ studio:{
+  "version": 2,
+  "name": "Studio + Media",
+  "buttons": [
+    {"label":"Сохранить", "type":"key", "code":22, "mod":1, "wide":false},
+    {"label":"Найти", "type":"key", "code":9, "mod":1, "wide":false},
+    {"label":"Пуск / пауза", "type":"media", "code":205, "mod":0, "wide":true},
+    {"label":"Тише", "type":"media", "code":234, "mod":0, "wide":false},
+    {"label":"Громче", "type":"media", "code":233, "mod":0, "wide":false}
+  ]
+},
  slides:{name:'PowerPoint',buttons:[{label:'Начать',code:62,mod:0},{label:'Далее',code:79,mod:0},{label:'Назад',code:80,mod:0},{label:'Выход',code:41,mod:0}]},
  blender:{name:'Blender',buttons:[{label:'Перемещение',code:10,mod:0},{label:'Вращение',code:21,mod:0},{label:'Масштаб',code:22,mod:0},{label:'Отменить',code:29,mod:1}]},
+ vscode:{name:'VS Code Windows',buttons:[{label:'Палитра',code:19,mod:3},{label:'Найти',code:9,mod:1},{label:'Сохранить',code:22,mod:1}]},
+ youtube:{name:'YouTube',buttons:[{label:'Пауза',code:14,mod:0},{label:'−10 с',code:13,mod:0},{label:'+10 с',code:15,mod:0},{label:'Звук',code:16,mod:0}]},
  obs:{name:'OBS',buttons:[]},
  custom:{name:'Моя панель',buttons:[{label:'Моя клавиша',code:65,mod:0}]}
 };
@@ -202,10 +241,92 @@ const readLocal=(key,fallback,validate)=>{try{const raw=localStorage.getItem(key
 const writeLocal=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}};
 const panelSelect=document.querySelector('#appProfile'),panelJson=document.querySelector('#profileJson'),panelNotice=document.querySelector('#profileStatus');
 function selectedPanel(){return readLocal('pult-panel-'+panelSelect.value,presets[panelSelect.value],validateProfile)}
+const fieldById=id=>document.getElementById(id);
+const draftTitle=fieldById('draftTitle'),undoPanel=fieldById('undoPanel'),redoPanel=fieldById('redoPanel');
+let snapshots=[],cursor=0;
+function remember(){
+ if(snapshots[cursor]!==panelJson.value){
+  snapshots=snapshots.slice(0,cursor+1);snapshots.push(panelJson.value);
+  if(snapshots.length>40)snapshots.shift();cursor=snapshots.length-1;
+ }
+ undoPanel.disabled=cursor<=0;redoPanel.disabled=cursor>=snapshots.length-1;
+}
+function draftGrid(panel,move){
+ const grid=fieldById('draftGrid');grid.replaceChildren();fieldById('draftHint').textContent='';
+ const tileAt=e=>document.elementFromPoint(e.clientX,e.clientY)?.closest('#draftGrid button');
+ panel.buttons.forEach((key,i)=>{
+  const tile=document.createElement('button');tile.textContent=key.label;tile.classList.toggle('wideKey',!!key.wide);
+  tile.onclick=()=>fieldById('draftHint').textContent=key.type==='media'?mediaTypes[key.code]:`HID ${key.code} · модификатор ${key.mod}`;
+  tile.onpointerdown=e=>{if(e.isPrimary&&e.button===0)tile.setPointerCapture(e.pointerId)};
+  tile.onpointermove=e=>{if(tile.hasPointerCapture(e.pointerId)){
+   grid.querySelector('.target')?.classList.remove('target');tileAt(e)?.classList.add('target');
+  }};
+  tile.onlostpointercapture=()=>grid.querySelector('.target')?.classList.remove('target');
+  tile.onpointerup=e=>{if(!tile.hasPointerCapture(e.pointerId))return;
+   const j=[...grid.children].indexOf(tileAt(e));if(j>=0&&j!==i)move(i,j);
+  };
+  grid.append(tile);
+ });
+}
+function editRows(panel){
+ const rows=fieldById('editRows');rows.replaceChildren();draftTitle.disabled=false;draftTitle.value=panel.name;
+ const add=fieldById('addKey'),audio=fieldById('addMedia');add.disabled=audio.disabled=panel.buttons.length>=12;
+ function upgrade(){if(!panel.version){panel.version=2;for(const b of panel.buttons){b.type='key';b.wide=false}}}
+ function move(i,j){const [key]=panel.buttons.splice(i,1);if(j>=0)panel.buttons.splice(j,0,key);redraw()}
+ function sync(){panelJson.value=JSON.stringify(panel,null,2);remember();draftGrid(panel,move);panelNotice.textContent='Черновик · нажмите «Сохранить»'}
+ function redraw(){sync();editRows(panel)}
+ draftGrid(panel,move);
+ draftTitle.oninput=()=>{panel.name=draftTitle.value;sync()};
+ add.onclick=()=>{panel.buttons.push({label:'A',code:4,mod:0,...(panel.version?{type:'key',wide:false}:{})});redraw()};
+ audio.onclick=()=>{upgrade();panel.buttons.push({label:mediaTypes[205],code:205,mod:0,type:'media',wide:true});redraw()};
+ panel.buttons.forEach((key,i)=>{
+  const row=document.createElement('fieldset');
+  row.innerHTML=`<legend>Кнопка ${i+1}</legend><label>Подпись <input maxlength="24"></label>`;
+  const text=row.querySelector('input');text.value=key.label;text.oninput=()=>{key.label=text.value;sync()};
+  if(key.type==='media'){
+   const sel=document.createElement('select');sel.setAttribute('aria-label','Медиа');
+   for(const [code,label] of Object.entries(mediaTypes))sel.add(new Option(label,code));
+   sel.value=key.code;sel.onchange=()=>{key.code=Number(sel.value);key.label=mediaTypes[key.code];redraw()};row.append(sel);
+  }else{
+   const label=document.createElement('label');label.innerHTML='HID (4–115) <input type="number" min="4" max="115">';row.append(label);
+   const code=label.querySelector('input');code.value=key.code;code.oninput=()=>{key.code=Number(code.value);sync()};
+   for(const [bit,name] of [[1,'Ctrl'],[2,'Shift'],[4,'Alt'],[8,'Win/⌘']]){
+    const box=document.createElement('input'),label=document.createElement('label');
+    box.type='checkbox';box.checked=!!(key.mod&bit);box.onchange=()=>{key.mod^=bit;sync()};label.append(box,name);row.append(label);
+   }
+  }
+  const wide=document.createElement('input'),label=document.createElement('label');wide.type='checkbox';wide.checked=!!key.wide;
+  wide.onchange=()=>{upgrade();key.wide=wide.checked;sync()};label.append(wide,'На всю ширину');row.append(label);
+  for(const [title,delta] of [['↑',-1],['↓',1],['Удалить',0]]){
+   const btn=document.createElement('button');btn.textContent=title;btn.disabled=i+delta<0||i+delta>=panel.buttons.length;
+   btn.onclick=()=>move(i,delta?i+delta:-1);row.append(btn);
+  }
+  rows.append(row);
+ });
+}
+function refreshDraft(){
+ remember();
+ try{editRows(validateProfile(JSON.parse(panelJson.value)));panelNotice.textContent='Черновик JSON'}
+ catch{for(const id of ['editRows','draftGrid','draftHint'])fieldById(id).replaceChildren();
+  for(const id of ['addKey','addMedia','draftTitle'])fieldById(id).disabled=true;panelNotice.textContent='Проверьте JSON'}
+}
+panelJson.oninput=refreshDraft;
+undoPanel.onclick=()=>{panelJson.value=snapshots[--cursor];refreshDraft()};
+redoPanel.onclick=()=>{panelJson.value=snapshots[++cursor];refreshDraft()};
+fieldById('importPanel').onchange=async e=>{
+ const file=e.target.files[0],slot=panelSelect.value,before=panelJson.value;e.target.value='';if(!file)return;
+ try{
+  if(file.size>4096)throw Error('Максимальный размер файла — 4096 байт');
+  const raw=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+  if(slot!==panelSelect.value||before!==panelJson.value)return;
+  panelJson.value=JSON.stringify(validateProfile(JSON.parse(raw)),null,2);refreshDraft();
+ }catch(err){panelNotice.textContent=err.message}
+};
 function renderPanel(panel){
+ editRows(validateProfile(panel));
  const nav=document.querySelector('#profileButtons');nav.replaceChildren();
- for(const item of panel.buttons){const btn=document.createElement('button');btn.textContent=item.label;btn.onclick=()=>enqueue(3,item.mod,item.code);nav.append(btn)}
- panelJson.value=JSON.stringify(panel,null,2);panelNotice.textContent=panel.buttons.length?'Готово':'Добавьте назначенные в OBS клавиши';
+ for(const item of panel.buttons){const btn=document.createElement('button');btn.textContent=item.label;btn.classList.toggle("wideKey",!!item.wide);btn.onclick=()=>item.type==="media"?enqueue(6,item.code):enqueue(3,item.mod,item.code);nav.append(btn)}
+ panelJson.value=JSON.stringify(panel,null,2);snapshots=[panelJson.value];cursor=0;remember();panelNotice.textContent=panel.buttons.length?'Готово':'Добавьте назначенные в OBS клавиши';
 }
 panelSelect.onchange=()=>renderPanel(selectedPanel());
 document.querySelector('#saveProfile').onclick=()=>{try{if(panelJson.value.length>4096)throw Error('Слишком большой JSON');const panel=validateProfile(JSON.parse(panelJson.value));const saved=writeLocal('pult-panel-'+panelSelect.value,panel);renderPanel(panel);panelNotice.textContent=saved?'Сохранено в этом браузере':'Применено временно: хранилище недоступно'}catch(e){panelNotice.textContent=e.message}};
@@ -317,5 +438,8 @@ async function health(){
  }catch{status.textContent="Связь потеряна"}finally{healthBusy=false}
 }
 document.querySelector("#refreshHealth").onclick=health;
-setInterval(health,2500);health();
+if(offlineDemo){
+ document.querySelector('#demo').hidden=false;
+ status.textContent='Демо без платы';
+}else{setInterval(health,2500);health()}
 </script></html>

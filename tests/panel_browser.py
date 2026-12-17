@@ -31,6 +31,14 @@ def main():
         page.goto("http://pult.test/")
         page.locator("#appProfile").select_option("custom")
         page.locator("#appPanel summary").click()
+        page.locator("#addKey").click()
+        rows = page.locator("#editRows fieldset")
+        rows.last.locator("input").first.fill("Test")
+        rows.last.get_by_text("Ctrl").click()
+        rows.last.get_by_text("↑").click()
+        assert page.evaluate("JSON.parse(profileJson.value).buttons[0]") == {"label":"Test", "code":4, "mod":1}
+        rows.first.get_by_text("Удалить").click()
+        assert rows.count() == 1 and page.evaluate("framesSent.length") == 0
         page.locator("#profileJson").fill('{"name":"Demo","buttons":[{"label":"A","code":4,"mod":1}]}')
         page.locator("#saveProfile").click()
         page.reload()
@@ -50,7 +58,36 @@ def main():
         page.wait_for_function("!busy")
         page.evaluate("pump()")
         assert page.evaluate("framesSent.at(-1)") == [6, 4, 0, 0, 0, 0, 0, 0]
+        page.locator('#appPanel summary').click()
+        page.locator('#importPanel').set_input_files(PAGE.parents[3]/'panels/studio.json')
+        tiles = page.locator('#draftGrid button')
+        tiles.nth(4).wait_for(timeout=3000)
+        assert page.locator('#profileButtons button').count() == 1
+        original = page.viewport_size
+        for width in (320, 390, 430):
+            page.set_viewport_size({'width':width, 'height':800})
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        page.set_viewport_size(original)
+        tiles.first.drag_to(tiles.nth(1))
+        assert tiles.first.text_content() == 'Найти'
+        page.locator('#undoPanel').click()
+        assert tiles.first.text_content() == 'Сохранить'
+        page.locator('#redoPanel').click()
+        assert tiles.first.text_content() == 'Найти'
+        page.locator('#saveProfile').click()
+        assert page.evaluate('framesSent.slice(2).every(p => p[1] === 4)')
+        page.locator('#profileButtons .wideKey').click()
+        page.wait_for_function('!busy')
+        assert page.evaluate('framesSent.at(-1)') == [6, 6, 205, 0, 0, 0, 0, 0]
         assert not errors, errors
+        demo = browser.new_page()
+        requests = []
+        demo.on('request', lambda r: requests.append(r.url) if not r.url.startswith('file:') else None)
+        demo.goto(PAGE.as_uri())
+        demo.locator('#appProfile').select_option('youtube')
+        demo.locator('#profileButtons button').first.click()
+        demo.wait_for_function("document.querySelector('#packet').textContent === '06 03 00 0e 00 00 00 00'", timeout=3000)
+        assert not requests, requests
         browser.close()
         print("PASS: profile persistence, input failure recovery and release ordering")
 

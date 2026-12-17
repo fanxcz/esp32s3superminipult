@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "name": "Studio + Media",
+  "buttons": [
+    {"label":"Сохранить", "type":"key", "code":22, "mod":1, "wide":false},
+    {"label":"Найти", "type":"key", "code":9, "mod":1, "wide":false},
+    {"label":"Пуск / пауза", "type":"media", "code":205, "mod":0, "wide":true},
+    {"label":"Тише", "type":"media", "code":234, "mod":0, "wide":false},
+    {"label":"Громче", "type":"media", "code":233, "mod":0, "wide":false}
+  ]
+}

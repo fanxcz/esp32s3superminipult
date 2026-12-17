@@ -8,6 +8,10 @@ import android.net.NetworkCapabilities;
 import android.net.LinkAddress;
 import android.net.LinkProperties;
 import android.os.Bundle;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -140,6 +144,18 @@ public final class NativeV6Activity extends Activity {
             public void onStartTrackingTouch(SeekBar s){}
             public void onStopTrackingTouch(SeekBar s){}
         });
+        setupAirMouse(root,speed);
+        panelSlot=new LinearLayout(this);
+        panelSlot.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout panelTools=row(root);
+        button(panelTools,"Studio + Media",this::demoPanel);
+        button(panelTools,tr("Открыть JSON","Open JSON"),this::openPanel);
+        root.addView(panelSlot);
+        String saved=getPreferences(MODE_PRIVATE).getString("panel",null);
+        if(saved!=null){
+            try{showPanel(NativePanel.parse(saved));}
+            catch(IOException|RuntimeException invalid){forgetPanel();}
+        }
         LinearLayout mouse=row(root);button(mouse,tr("Левая","Left"),()->offer(NativeV6Packet.click(1)));
         button(mouse,tr("Правая","Right"),()->offer(NativeV6Packet.click(2)));
         button(mouse,tr("Средняя","Middle"),()->offer(NativeV6Packet.click(4)));
@@ -190,10 +206,156 @@ public final class NativeV6Activity extends Activity {
         button(row(root),tr("Режим 5.x / восстановление","Legacy 5.x / recovery"),()->startActivity(new android.content.Intent(this,MainActivity.class)));
         label(root,tr("Данные передаются только по локальному Wi-Fi, без TLS. При потере соединения плата сбрасывает удерживаемые отчёты.","Local Wi-Fi only, no TLS. The board releases held reports when the connection is lost."));
     }
+    private final NativeV6Motion motion=new NativeV6Motion();
+    private SensorManager sensors;
+    private SensorEventListener airListener;
+    private Button airButton;
+
+    private void stopAirMouse(){
+        if(airListener==null)return;
+        sensors.unregisterListener(airListener);
+        airListener=null;
+        motion.reset();
+        dx=dy=0;
+        airButton.setPressed(false);
+    }
+    private void setupAirMouse(LinearLayout root,SeekBar speed){
+        sensors=(SensorManager)getSystemService(SENSOR_SERVICE);
+        Sensor gyro=sensors==null?null:sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
+        if(gyro==null)return;
+        airButton=button(row(root),tr("Удерживать · Air Mouse","Hold · Air Mouse"),()->{});
+        airButton.setOnTouchListener((v,e)->{
+            int action=e.getActionMasked();
+            if(action==MotionEvent.ACTION_DOWN){
+                if(!ready || !active)return false;
+                v.getParent().requestDisallowInterceptTouchEvent(true);
+                stopAirMouse();
+                airListener=new SensorEventListener(){
+                    public void onAccuracyChanged(Sensor sensor,int accuracy){}
+                    public void onSensorChanged(SensorEvent event){
+                        if(airListener!=this || !active || !ready)return;
+                        // Express device angular velocity in screen coordinates.
+                        double x=-event.values[1],y=-event.values[0];
+                        switch(getWindowManager().getDefaultDisplay().getRotation()){
+                            case android.view.Surface.ROTATION_90: {double old=x;x=-y;y=old;break;}
+                            case android.view.Surface.ROTATION_180: x=-x;y=-y;break;
+                            case android.view.Surface.ROTATION_270: {double old=x;x=y;y=-old;break;}
+                        }
+                        motion.sample(event.timestamp,x,y,.5+speed.getProgress()*.1);
+                        dx=axis(dx+motion.dx);dy=axis(dy+motion.dy);
+                    }
+                };
+                if(sensors.registerListener(airListener,gyro,SensorManager.SENSOR_DELAY_GAME,ui)){
+                    v.setPressed(true);
+                }else{stopAirMouse();status.setText(tr("Гироскоп недоступен","Gyroscope unavailable"));}
+                return true;
+            }
+            if(action==MotionEvent.ACTION_CANCEL || action==MotionEvent.ACTION_UP ||
+               action==MotionEvent.ACTION_POINTER_UP){
+                stopAirMouse();
+                if(action==MotionEvent.ACTION_UP)v.performClick();
+            }
+            return true;
+        });
+    }
+    @Override public void onWindowFocusChanged(boolean focus){
+        super.onWindowFocusChanged(focus);
+        if(!focus)stopAirMouse();
+    }
+    private static final int OPEN_PANEL=612;
+    private LinearLayout panelSlot;
+    private int panelRequest;
+
+    private void openPanel(){
+        android.content.Intent intent=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        try{startActivityForResult(intent,OPEN_PANEL);}
+        catch(android.content.ActivityNotFoundException e){status.setText(tr("Нет файлового менеджера","No file picker"));}
+    }
+    private void forgetPanel(){
+        panelRequest++;
+        panelSlot.removeAllViews();
+        getPreferences(MODE_PRIVATE).edit().remove("panel").apply();
+    }
+    private void demoPanel(){
+        try(InputStream in=getAssets().open("studio.json")){
+            String raw=readPanel(in);
+            NativePanel panel=NativePanel.parse(raw);
+            panelRequest++;
+            showPanel(panel);
+            getPreferences(MODE_PRIVATE).edit().putString("panel",raw).apply();
+        }catch(IOException|RuntimeException error){
+            status.setText(tr("Ошибка встроенной панели","Built-in panel unavailable"));
+        }
+    }
+    private static String readPanel(InputStream in) throws IOException {
+        byte[] bytes=new byte[NativePanel.LIMIT+1];
+        int size=0,count;
+        while(size<bytes.length && (count=in.read(bytes,size,bytes.length-size))>0)size+=count;
+        if(size>NativePanel.LIMIT)throw new IOException();
+        return StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes,0,size)).toString();
+    }
+    private void showPanel(NativePanel panel){
+        panelSlot.removeAllViews();
+        label(panelSlot,panel.name);
+        android.widget.CheckBox preview=new android.widget.CheckBox(this);
+        preview.setText(tr("Только просмотр кнопок панели","Preview panel buttons only"));
+        preview.setTextColor(0xff80ebd1);
+        preview.setChecked(true);
+        panelSlot.addView(preview);
+        TextView packet=new TextView(this);
+        packet.setTypeface(android.graphics.Typeface.MONOSPACE);
+        packet.setTextColor(0xffc1d4e5);
+        packet.setText(tr("Нажмите кнопку панели","Tap a panel button"));
+        panelSlot.addView(packet);
+        LinearLayout current=null;
+        for(NativePanel.Key key:panel.keys){
+            boolean wide=Boolean.TRUE.equals(key.wide);
+            if(wide || current==null)current=row(panelSlot);
+            button(current,key.label,()->{
+                if(preview.isChecked()){
+                    StringBuilder frame=new StringBuilder("V6");
+                    for(byte b:key.report)frame.append(String.format(java.util.Locale.ROOT," %02x",b&255));
+                    packet.setText(frame.toString());
+                }else if(!active || !ready){
+                    packet.setText(tr("Сначала подключите устройство","Connect the device first"));
+                }else if(queue.size()>=8){
+                    packet.setText(tr("Очередь заполнена","Queue full"));
+                }else{
+                    packet.setText(key.label);
+                    offer(key.report);
+                }
+            });
+            if(wide || current.getChildCount()==2)current=null;
+        }
+        button(row(panelSlot),tr("Убрать панель","Remove panel"),this::forgetPanel);
+    }
+    @Override protected void onActivityResult(int request,int result,android.content.Intent data){
+        super.onActivityResult(request,result,data);
+        if(request!=OPEN_PANEL || result!=RESULT_OK || data==null || data.getData()==null)return;
+        final android.net.Uri uri=data.getData();
+        if(!"content".equals(uri.getScheme()))return;
+        final int ticket=++panelRequest;
+        new Thread(()->{
+            try(InputStream in=getContentResolver().openInputStream(uri)){
+                String raw=readPanel(in);
+                NativePanel panel=NativePanel.parse(raw);
+                ui.post(()->{
+                    if(isDestroyed() || ticket!=panelRequest)return;
+                    showPanel(panel);
+                    getPreferences(MODE_PRIVATE).edit().putString("panel",raw).apply();
+                });
+            }catch(IOException|RuntimeException error){
+                ui.post(()->{if(!isDestroyed() && ticket==panelRequest)
+                    android.widget.Toast.makeText(this,tr("Проверьте JSON панели (до 4 КБ)","Invalid panel (max 4 KiB)"),android.widget.Toast.LENGTH_LONG).show();});
+            }
+        },"Pult-panel").start();
+    }
     private static int bounded(int v){return Math.max(-4096,Math.min(4096,v));}
     private static int axis(int v){return Math.max(-127,Math.min(127,v));}
     private void offer(byte[] packet){if(ready&&active&&queue.size()<8)queue.addLast(packet);}
-    private void clear(){queue.clear();dx=dy=wheel=buttons=0;java.util.Arrays.fill(axes,0);gameDirty=false;}
+    private void clear(){stopAirMouse();queue.clear();dx=dy=wheel=buttons=0;java.util.Arrays.fill(axes,0);gameDirty=false;}
     private void release(){clear();if(ready)queue.addFirst(NativeV6Packet.neutral());}
     private void runMacro(String text){
         if(!active||!ready||busy||!queue.isEmpty())return;

@@ -2,6 +2,8 @@
 
 # Pult 6 — Native Edition
 
+[Скачать Panels Preview](https://github.com/fanxcz/pultesp32s3/releases/tag/pult-panels-1) · Проверьте кнопки без платы: в Android или на вкладке «Панели» на ПК нажмите **Studio + Media**. Просмотр включён по умолчанию и относится только к кнопкам панели. Для настоящего ввода сначала подключите устройство, затем снимите флажок.
+
 Пульт для компьютера на ESP32-S3 SuperMini. Логика протокола и формирования HID-отчётов написана на N++, аппаратный слой использует ESP-IDF. Сопровождение: [fanxcz](https://github.com/fanxcz).
 
 [![Прошивка Native](https://github.com/fanxcz/pultesp32s3/actions/workflows/native-v6.yml/badge.svg?branch=main)](https://github.com/fanxcz/pultesp32s3/actions/workflows/native-v6.yml)
@@ -13,7 +15,17 @@
 
 Для iPhone и iPad откройте http://192.168.4.1/ в сети платы. Версия 6.0.0-dev.2 — предварительная.
 
+[Конструктор V2, импорт в Android и Desktop, тест в N++ Studio](panels/README.md) · [Пример панели](panels/studio.json)
+
 ## Демо без платы
+
+Откройте скачанный `firmware/native/main/page.html` с диска в браузере.
+Выберите «Панели приложений» → YouTube → «Пауза». Вверху появится пакет
+`06 03 00 0e 00 00 00 00`. Это просмотр команд, не эмуляция USB.
+В редакторе можно изменить подпись, код HID, модификаторы и порядок кнопок.
+Нажмите «Сохранить», чтобы применить изменения, или «Экспорт» для переноса
+JSON на панель устройства. На плате вставьте JSON в редактор и сохраните.
+
 
 Для [пульта на ПК через USB](firmware/native/README.md#windows-remote-over-usb)
 используйте сборку Storage. В [индивидуальной сборке](firmware/native/README.md#personal-storage-build)

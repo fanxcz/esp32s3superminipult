@@ -21,3 +21,10 @@ base.map[0]=base.map[1];
 assert.throws(()=>validateGame(base));
 `,context);
 console.log('Panel validation and gamepad mapping passed');
+const studio=JSON.parse(fs.readFileSync('panels/studio.json','utf8'));
+const validate=vm.runInContext('validateProfile',context);
+assert.equal(validate(studio).buttons[2].code,205);
+for(const change of [{mod:1},{code:4},{wide:0},{type:'script'},{extra:'x'}]){
+  assert.throws(()=>validate({...studio,buttons:[{...studio.buttons[2],...change}]}));
+}
+assert.throws(()=>validate({...studio,version:3}));

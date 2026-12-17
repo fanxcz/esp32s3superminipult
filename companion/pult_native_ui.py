@@ -1,11 +1,13 @@
 """Cross-platform local controller for Pult 6."""
 import queue
+import sys
 import threading
 import time
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
 from pathlib import Path
 import pult_files
+import pult_native_panel as panels
 from pult_native import NativeClient, mouse, game, key, click, neutral, media
 from pult_native_usb import UsbClient
 
@@ -29,7 +31,7 @@ class Remote(tk.Tk):
                         borderwidth=0, troughcolor="#283c4c", fieldbackground="#203244")
         style.configure("TButton", background="#23384a", padding=(9,8))
         style.map("TButton", background=[("pressed","#136954"),("active","#345467")])
-        style.configure("TNotebook.Tab", padding=(18,9), background="#192838")
+        style.configure("TNotebook.Tab", padding=(10,9), background="#192838")
         style.map("TNotebook.Tab", background=[("selected","#176250")])
         style.configure("TEntry", padding=7, insertcolor="white")
         style.configure("TProgressbar", background="#61d6b3")
@@ -91,6 +93,21 @@ class Remote(tk.Tk):
             ttk.Label(shortcuts,text=title,foreground="#87e9d1",font=("Segoe UI",12,"bold")).pack(anchor="w",pady=4)
             for items in rows:self.row(shortcuts,items)
         ttk.Label(shortcuts,text="Для мультимедиа нужна прошивка Native с Consumer Control.").pack(anchor="w",pady=6)
+        custom=ttk.Frame(book,padding=10)
+        book.add(custom,text="Панели")
+        bar=ttk.Frame(custom);bar.pack(fill="x")
+        ttk.Button(bar,text="Открыть JSON",command=self.open_panel).pack(side="left")
+        demo_root=Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parents[1]))
+        demo=demo_root / 'panels' / 'studio.json'
+        if demo.is_file():
+            ttk.Button(bar,text="Studio + Media",command=lambda:self.load_panel(demo)).pack(side="left",padx=5)
+        self.preview=tk.BooleanVar(value=True)
+        ttk.Checkbutton(bar,text="Только просмотр",variable=self.preview).pack(side="right")
+        self.panel_name=tk.StringVar(value="Откройте панель, экспортированную из Web")
+        self.panel_note=tk.StringVar()
+        ttk.Label(custom,textvariable=self.panel_name,foreground="#87e9d1").pack(anchor="w",pady=6)
+        ttk.Label(custom,textvariable=self.panel_note).pack(side="bottom",fill="x")
+        self.panel_keys=ttk.Frame(custom);self.panel_keys.pack(fill="both",expand=True)
         self.book,self.storage=book,storage
         ttk.Label(storage,textvariable=self.disk,font=("Segoe UI",13,"bold")).pack(anchor="w",pady=12)
         ttk.Progressbar(storage,variable=self.usage,maximum=100).pack(fill="x")
@@ -146,6 +163,38 @@ class Remote(tk.Tk):
         self.bind("<FocusOut>", self.focus_out)
         self.after(8,self.tick)
         self.after(100,self.connect)
+
+    def open_panel(self):
+        path=filedialog.askopenfilename(parent=self,filetypes=[("Pult JSON","*.json")])
+        if path:self.load_panel(path)
+
+    def load_panel(self,path):
+        try:
+            with open(path,"rb") as handle:
+                panel=panels.decode(handle.read(panels.LIMIT+1))
+        except (ValueError,OSError) as exc:
+            messagebox.showerror("Панели",str(exc),parent=self)
+            return
+        self.preview.set(True)
+        self.panel_note.set("Нажмите кнопку для просмотра пакета")
+        self.panel_name.set(panel["name"])
+        for widget in self.panel_keys.winfo_children():widget.destroy()
+        for group in panels.rows(panel["buttons"]):
+            row=ttk.Frame(self.panel_keys);row.pack(fill="both",expand=True,pady=1)
+            for i,key in enumerate(group):
+                row.columnconfigure(i,weight=1,uniform="keys")
+                ttk.Button(row,text=key["label"],padding=4,
+                           command=lambda b=key:self.panel_press(b)).grid(row=0,column=i,sticky="ew",padx=2)
+
+    def panel_press(self,key):
+        report=panels.packet(key)
+        if self.preview.get():
+            self.panel_note.set("V6 · "+report.hex(" "))
+        elif self.ready:
+            self.panel_note.set("")
+            self.offer(report)
+        else:
+            self.panel_note.set("Сначала подключите устройство")
 
     def tab_changed(self,event):
         if self.ready:self.release()

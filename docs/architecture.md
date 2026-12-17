@@ -94,3 +94,29 @@ The board upload page uses HTTP with a Wi-Fi PIN. Use it on the local board netw
 The ESP-IDF implementation in `espidf/src/main.c` deliberately keeps native USB HID disabled while using USB Serial/JTAG for diagnostics. It is not a drop-in replacement for the Arduino firmware's combined USB HID/storage behavior. Hardware tests are required before enabling USB OTG and choosing a compatible console path.
 
 The native file worker serializes transfers off the HTTP HID dispatcher. A capability-only PSRAM allocation supplies a bounded volatile RAM disk, while the N++ controller enforces frame and file admission. A scheduled release timer separates press acceptance from release completion.
+
+## Controller integration check (Linux)
+
+With sibling `npp` and `pultesp32s3` checkouts, from the Pult root:
+
+```sh
+cmake -S ../npp -B ../build-npp -G Ninja -DNPP_BUILD_TESTS=OFF -DNPP_USE_CLANG=OFF
+cmake --build ../build-npp --target npp --parallel 2
+sh ci/check-controller.sh ../build-npp/npp ../npp
+```
+
+This compiles the actual N++ controller to C, links a mock HAL and checks
+report payloads, rejection paths, release timing, storage and OTA policy.
+Native firmware CI uses the pinned compiler and SDK. The separate manually triggered
+workflow runs this check on N++ main without changing release inputs.
+Neither check establishes USB timing or validates a physical board.
+
+## Native 6 panel interchange (development builds)
+
+[Panel format and walkthrough](../panels/README.md) · [V2 fixture](../panels/studio.json).
+Unlike legacy app backups, the V1/V2 interchange files are a single local
+keyboard/media panel. The packet format stays at V6. Open/import never plays a
+sequence; explicit presses use the existing bounded command path. Web drafts
+are separate from active profiles. Desktop starts every import in preview mode.
+Android opens a content URI via the system picker and retains only a bounded
+local JSON copy, not permission to read the original file.

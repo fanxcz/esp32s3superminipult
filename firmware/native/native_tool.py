@@ -14,6 +14,12 @@ MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
 
+def commit_id(value):
+    if not re.fullmatch(r"[a-f0-9]{40}", value):
+        raise argparse.ArgumentTypeError("Expected a full lowercase Git SHA")
+    return value
+
+
 def validate_storage_profile(build, requested, ota=False, msc=False):
     if sum((requested, ota, msc)) > 1:
         raise ValueError("FAT and dual OTA are mutually exclusive on this board")
@@ -92,13 +98,24 @@ def main():
     parser.add_argument("--storage", action="store_true")
     parser.add_argument("--ota", action="store_true")
     parser.add_argument("--msc", action="store_true")
+    parser.add_argument("--local-npp-commit", type=commit_id,
+                        help="Base revision of the local compiler and SDK (not for pinned CI releases)")
+    parser.add_argument("--local-source-commit", type=commit_id,
+                        help="Pult source revision for a local development build")
     args = parser.parse_args()
     validate_storage_profile(args.build, args.storage, args.ota, args.msc)
     if args.ble and (args.storage or args.ota or args.msc):
         parser.error("Choose one profile; combined profiles are not validated")
     with (ROOT / "pult.toml").open("rb") as stream:
         metadata = tomllib.load(stream)
-    source = os.environ.get("GITHUB_SHA")
+    if (args.local_source_commit or args.local_npp_commit) and os.environ.get("GITHUB_ACTIONS"):
+        parser.error("CI candidates must use the pinned toolchain and CI source revision")
+    if args.local_source_commit:
+        metadata["local_development_build"] = True
+    if args.local_npp_commit:
+        metadata.update(compiler_commit=args.local_npp_commit, sdk_commit=args.local_npp_commit,
+                        local_development_build=True)
+    source = args.local_source_commit or os.environ.get("GITHUB_SHA")
     if source:
         if not re.fullmatch(r"[a-f0-9]{40}", source):
             raise ValueError("Invalid source commit SHA")

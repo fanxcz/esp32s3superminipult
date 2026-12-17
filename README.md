@@ -2,6 +2,8 @@
 
 # Pult 6 — Native Edition
 
+[Download Panels Preview](https://github.com/fanxcz/pultesp32s3/releases/tag/pult-panels-1) · Try **Studio + Media** on Android or the desktop Panels tab without a board. Preview is on by default for panel buttons only. Connect and uncheck preview to send real input.
+
 A phone-controlled USB HID device for ESP32-S3 SuperMini, with N++ application logic and an ESP-IDF hardware layer. Maintained by [fanxcz](https://github.com/fanxcz).
 
 [![Native firmware](https://github.com/fanxcz/pultesp32s3/actions/workflows/native-v6.yml/badge.svg?branch=main)](https://github.com/fanxcz/pultesp32s3/actions/workflows/native-v6.yml)
@@ -13,7 +15,16 @@ A phone-controlled USB HID device for ESP32-S3 SuperMini, with N++ application l
 
 On iPhone or iPad, join the board's Wi-Fi and open http://192.168.4.1/. Version 6.0.0-dev.2 is a development preview.
 
+[V2 panel designer, Android, Desktop and N++ Studio (RU)](panels/README.md) · [Sample panel](panels/studio.json)
+
 ## Try it without hardware
+
+Open the downloaded `firmware/native/main/page.html` directly from disk.
+Choose YouTube and press the first button to see `06 03 00 0e 00 00 00 00`.
+File mode previews packets without a network or USB device. Edit button labels,
+HID codes, modifiers and order, then save locally or export JSON to transfer
+it to the board's browser origin. Paste the JSON in the editor and save.
+
 
 From the repository root, run `node tests/test_panel_model.js` (Node 22+) and
 `python tests/test_native_v6.py` (Python 3.12). The first tests the actual browser

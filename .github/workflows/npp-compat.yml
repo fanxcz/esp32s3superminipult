@@ -1,0 +1,27 @@
+name: Pult controller against N++ main
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  controller:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: fanxcz/npp
+          ref: main
+          path: npp
+          persist-credentials: false
+      - run: |
+          git -C npp rev-parse HEAD
+          cmake -S npp -B build -G Ninja -DNPP_USE_CLANG=OFF -DNPP_BUILD_TESTS=OFF
+          cmake --build build --target npp --parallel 2
+          sh ci/check-controller.sh build/npp npp
+          if [ -f npp/native/test_signal_lab.py ]; then
+            python3 npp/native/test_signal_lab.py build/npp .
+          fi
