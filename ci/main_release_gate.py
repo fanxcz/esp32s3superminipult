@@ -24,11 +24,12 @@ def main():
     while True:
         if api(f"repos/{repo}/branches/main")["commit"]["sha"] != sha:
             raise SystemExit("main moved while checking release")
-        runs = api(f"repos/{repo}/actions/runs?head_sha={sha}&event=push&per_page=100")["workflow_runs"]
+        runs = api(f"repos/{repo}/actions/runs?head_sha={sha}&branch=main&event=push&per_page=100")["workflow_runs"]
         verified = {}
         waiting = []
         for name in REQUIRED:
-            matching = [r for r in runs if r["name"] == name and r["head_sha"] == sha]
+            matching = [r for r in runs if r["name"] == name and r["head_sha"] == sha
+                        and r.get("head_branch") == "main" and r.get("event") == "push"]
             newest = max(matching, key=lambda r: r["id"], default=None)
             if newest and newest["status"] == "completed" and newest["conclusion"] == "success":
                 verified[name] = newest["id"]
