@@ -20,6 +20,9 @@
  const capacity=d=>d===ram?1048576:2621440;
  let count=0,x=0,y=0,timer,phase='idle',held='—';
  const draw=()=>{
+   const power=el('usbLamp').style;
+   power.background=el('usbSwitch').checked?'#75ffb5':'#25343b';
+   power.boxShadow=el('usbSwitch').checked?'0 0 10px #24ff89':'none';
    el('monitor').textContent='RX '+count+'   X '+x+'   Y '+y+'   HID '+held+'   OTA '+phase;
    el('history').textContent=log.join('\n');
  };
@@ -60,6 +63,7 @@
      timer=setTimeout(()=>{release();trace('700 ms · release')},700);
    }
    count++;
+   el('rxLamp').animate?.([{background:'#ffb53d',boxShadow:'0 0 14px orange'},{background:'transparent'}],180);
    frames.push(Array.from(data,v=>v.toString(16).padStart(2,'0')).join(''));
    if(frames.length>64)frames.shift();
    el('saveTrace').disabled=false;

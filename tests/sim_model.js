@@ -1,7 +1,7 @@
 global.window=global;
 const assert=require('node:assert/strict');
 const ids={};
-global.document={getElementById(id){return ids[id]??={}}};
+global.document={getElementById(id){return ids[id]??={style:{}}}};
 global.health=()=>{};
 global.validName=name=>/^[A-Za-z0-9_-]{1,8}(\.[A-Za-z0-9_-]{1,3})?$/.test(name);
 require('../site/board.js');
