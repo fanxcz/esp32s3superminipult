@@ -96,8 +96,10 @@ public final class NativeV6Activity extends Activity {
         field(secret);
         Button connectButton=button(row(root),tr("Подключить","Connect"),this::connect);
         connectButton.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff76e5cb));connectButton.setTextColor(0xff102134);
+        button(row(root),tr("Виртуальная плата · ПК","Virtual board · PC"),this::virtualConnect);
         status=new TextView(this);status.setText(tr("Не подключено","Disconnected"));root.addView(status);
         button(row(root),tr("Файлы и OTA (Web)","Files and OTA (Web)"),()->{
+            if(pin!=null&&pin.startsWith("sim/")){status.setText("Virtual S3 · HID only");return;}
             release();
             startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("http://192.168.4.1/")));
         });
@@ -366,6 +368,52 @@ public final class NativeV6Activity extends Activity {
         catch(IllegalArgumentException error){status.setText("Invalid HID macro (4–115)");return;}
         queue.addAll(packets);
     }
+    private void virtualConnect(){
+        if(busy)return;
+        LinearLayout form=new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(18),dp(10),dp(18),0);
+        ImageView model=new ImageView(this);
+        model.setImageResource(R.drawable.virtual_s3);
+        model.setContentDescription("ESP32-S3 SuperMini");
+        form.addView(model,new LinearLayout.LayoutParams(-1,dp(144)));
+        EditText host=new EditText(this);
+        host.setHint("192.168.1.20");
+        host.setSingleLine(true);
+        host.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
+        form.addView(host);
+        EditText code=new EditText(this);
+        code.setSingleLine(true);
+        code.setSaveEnabled(false);
+        code.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        code.setHint(tr("Код симулятора · 16 символов","Simulator code · 16 characters"));
+        form.addView(code);
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Virtual S3 / 8765")
+            .setMessage(tr("Только доверенная Wi-Fi сеть. Запустите virtual_board.py на ПК. Ввод записывается в журнал.",
+                "Trusted Wi-Fi only. Run virtual_board.py on PC. Input is recorded."))
+            .setView(form).setNegativeButton(android.R.string.cancel,null)
+            .setPositiveButton(android.R.string.ok,(dialog,which)->{
+                String address=host.getText().toString().trim();
+                String token=code.getText().toString().trim();
+                if(!privateHost(address)||!token.matches("[0-9a-f]{16}")){
+                    status.setText(tr("Проверьте адрес ПК и код","Check PC address and code"));return;
+                }
+                clear();generation++;busy=false;ready=false;
+                secret.setText("");
+                pin="sim/"+address+"/"+token;
+                request(null);
+            }).show();
+    }
+    private static boolean privateHost(String address){
+        String[] parts=address.split("[.]",-1);
+        if(parts.length!=4)return false;
+        for(String part:parts){
+            if(!part.matches("0|[1-9][0-9]{0,2}")||Integer.parseInt(part)>255)return false;
+        }
+        int a=Integer.parseInt(parts[0]),b=Integer.parseInt(parts[1]);
+        return a==10||(a==192&&b==168)||(a==172&&b>=16&&b<=31);
+    }
     private void connect(){
         if(busy)return;
         String value=secret.getText().toString().trim();
@@ -386,12 +434,13 @@ public final class NativeV6Activity extends Activity {
         }
         if(now-lastHealth>=2500)request(null);
     }
-    private Network wifi()throws IOException{
+    private Network wifi(boolean virtual)throws IOException{
         ConnectivityManager manager=(ConnectivityManager)getSystemService(Context.CONNECTIVITY_SERVICE);
         for(Network n:manager.getAllNetworks()){
             NetworkCapabilities caps=manager.getNetworkCapabilities(n);
             LinkProperties props=manager.getLinkProperties(n);
             if(caps==null||!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)||props==null)continue;
+            if(virtual)return n;
             for(LinkAddress a:props.getLinkAddresses())
                 if(a.getAddress().getHostAddress().startsWith("192.168.4."))return n;
         }
@@ -405,11 +454,15 @@ public final class NativeV6Activity extends Activity {
         }
     }
     private String exchangeOnce(String key,byte[] packet)throws Exception{
-        Network n=wifi();
-        HttpURLConnection conn=(HttpURLConnection)n.openConnection(new URL("http://192.168.4.1/"+(packet==null?"status":"input")));
+        boolean virtual=key.startsWith("sim/");
+        String[] session=virtual?key.split("/"):null;
+        String host=virtual?session[1]+":8765":"192.168.4.1";
+        Network n=wifi(virtual);
+        HttpURLConnection conn=(HttpURLConnection)n.openConnection(new URL("http://"+host+"/"+(packet==null?"status":"input")));
         try{
             conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(700);conn.setReadTimeout(1000);
-            if(!key.isEmpty())conn.setRequestProperty("Authorization","Basic "+android.util.Base64.encodeToString(("pult:"+key).getBytes(StandardCharsets.US_ASCII),android.util.Base64.NO_WRAP));
+            if(virtual)conn.setRequestProperty("X-Pult-Simulation",session[2]);
+            else if(!key.isEmpty())conn.setRequestProperty("Authorization","Basic "+android.util.Base64.encodeToString(("pult:"+key).getBytes(StandardCharsets.US_ASCII),android.util.Base64.NO_WRAP));
             conn.setRequestProperty("X-Pult-Client","native-v6");
             if(packet!=null){
                 conn.setRequestMethod("POST");conn.setDoOutput(true);conn.setFixedLengthStreamingMode(packet.length);
@@ -436,9 +489,11 @@ public final class NativeV6Activity extends Activity {
                 if(packet==null){
                     JSONObject json=new JSONObject(reply);
                     if(json.getInt("protocol")!=6)throw new IOException("Wrong protocol");
+                    if(key.startsWith("sim/")&&!json.optBoolean("simulated"))throw new IOException("Wrong simulator");
                     ok=json.optBoolean("usb");
                     message="Pult "+json.getString("version")+" · USB "+(ok?"OK":"not ready")+" · RAM "+json.optLong("free_heap")/1024+" KiB · PSRAM "+json.optLong("psram_total")/1024+" KiB"+(json.isNull("temperature_milli_c")?"":" · "+json.optInt("temperature_milli_c")/1000.0+" °C");
-                }else{ok=true;message="USB HID · OK";}
+                    if(key.startsWith("sim/"))message="Virtual S3 · RX "+json.optLong("accepted")+" · X "+json.optLong("x")+" Y "+json.optLong("y");
+                }else{ok=true;message=key.startsWith("sim/")?"Virtual S3 · OK":"USB HID · OK";}
             }catch(Exception e){message=e.getMessage()==null?"Disconnected":e.getMessage();}
             final String result=message;final boolean connected=ok;
             ui.post(()->{if(epoch!=generation)return;busy=false;if(!active)return;ready=connected;if(!ready){clear();lastHealth=SystemClock.uptimeMillis();}status.setText(result);});
