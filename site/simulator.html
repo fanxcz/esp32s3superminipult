@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="connect-src 'none'"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pult 6 Native</title><style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;font:15px system-ui,sans-serif;background:#101821;color:#e1ecf3;--bg:#101821;--ink:#e1ecf3;--muted:#93aab7;--panel:#182530;--surface:#21323e;--field:#0f1820;--border:#2e4350;--accent:#85dfc2;--focus:#284b52;--positive:#237f70;--danger:#5d333b;--danger-line:#b16b78;--pad-dot:#3b5a65}
+:root[data-theme=light]{color-scheme:light;background:#e8f0f2;color:#20353e;--bg:#e8f0f2;--ink:#20353e;--muted:#536d79;--panel:#f4f8fa;--surface:#dce8eb;--field:#fff;--border:#c1d4d8;--accent:#14786a;--focus:#cce8df;--positive:#167467;--danger:#f7d8da;--danger-line:#a4373b;--pad-dot:#a4c5c6}
+html{scroll-padding-top:18px}
+body{max-width:1160px;margin:auto;padding:28px 20px 70px;background:var(--bg);color:var(--ink)}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+header .actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+h1{font-size:clamp(25px,5vw,36px);letter-spacing:-.04em;margin:0;font-weight:720}header p{margin:4px 0}
+p,small{color:var(--muted);line-height:1.55}small{display:block;margin-top:8px}
+section{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:18px;min-width:0;margin:12px 0}
+section>strong{display:block;font-size:17px;font-weight:680;letter-spacing:-.01em;margin-bottom:12px}
+#pad{height:clamp(180px,34vh,300px);display:grid;place-items:center;touch-action:none;background:radial-gradient(circle,var(--pad-dot) 1px,transparent 1px) 0 0/19px 19px,var(--field);border:1px solid var(--border);border-radius:12px;user-select:none;color:var(--muted)}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.quick{gap:7px;margin:15px 0 18px}
+.quick a{color:var(--ink);background:var(--surface);border:1px solid var(--border);padding:10px 13px;border-radius:10px;text-decoration:none}
+.quick a:hover{color:var(--accent);border-color:var(--accent)}
+button,input,select,textarea{font:inherit}
+select,textarea{max-width:100%;background:var(--field);color:inherit;border:1px solid var(--border);border-radius:9px;padding:9px}
+textarea{width:100%;min-height:130px;resize:vertical;font-family:ui-monospace,monospace;font-size:14px}
+details{margin-top:12px;border-top:1px solid var(--border);padding-top:10px}summary{cursor:pointer;color:var(--accent);font-weight:550;padding:5px 0}
+#mapping{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}#mapping label{justify-content:space-between}
+button{color:inherit;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 15px;cursor:pointer;min-height:42px}
+button:hover{border-color:var(--accent)}button:active{background:var(--focus);transform:translateY(1px)}button:disabled{opacity:.55;cursor:not-allowed}
+button:focus-visible,input:focus-visible,a:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#refreshHealth{background:var(--positive);color:#fff;border-color:transparent}
+input:not([type=range]){max-width:100%;background:var(--field);color:inherit;border:1px solid var(--border);border-radius:10px;padding:10px}
+label{display:flex;align-items:center;gap:10px;margin:10px 0;min-width:0}input[type=range]{accent-color:var(--accent);flex:1;min-width:0}
+output{display:block;color:var(--accent);min-height:1.5em;overflow-wrap:anywhere}
+#status{padding:10px 14px;border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:10px;background:var(--panel);margin:0 0 14px}
+.danger{background:var(--danger);border-color:var(--danger-line)}#neutral{position:sticky;bottom:12px;width:100%;box-shadow:0 6px 24px #0005;font-weight:660;z-index:2;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+.metric{padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--panel);min-width:0}
+.metric span{font-size:12px;color:var(--muted);display:block}.metric b{display:block;font-size:20px;margin:5px 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+meter{width:100%;height:8px;display:block;margin-top:6px;accent-color:var(--accent)}
+.files{display:grid;gap:6px;margin-top:10px}.file-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0;padding:8px 0;border-bottom:1px solid var(--border)}
+a{color:var(--accent);overflow-wrap:anywhere}.file-row button{font-size:13px;padding:7px;min-height:36px}
+#buttons button{touch-action:none;flex:0 0 calc(25% - 6px);min-width:0}
+#keyboard{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}#keyboard button{min-width:40px;padding:8px}#macro,#otaHash{width:100%;margin:4px 0}
+@media(min-width:740px){main{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}main section{margin:0}#ota{grid-column:1/-1}}
+@media(max-width:740px){body{padding:18px 12px 70px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.metric b{font-size:17px}section{padding:14px}}
+@media(max-width:380px){header{align-items:flex-start;flex-direction:column}.grid{gap:6px}.metric{padding:9px}.quick a{padding:8px 10px}}
+[hidden]{display:none!important}
+:root:not([data-theme=light]){background:#0b1220;--bg:#0b1220;--panel:#131e30;--surface:#203149;--accent:#77ecd2;--border:#2b405b;--positive:#127469;--pad-dot:#375875}
+header{background:radial-gradient(ellipse at 63% 70%,#45eace20,transparent 58%),linear-gradient(125deg,var(--panel),#7865e324);border:1px solid var(--border);padding:16px 22px;border-radius:22px}
+header p{font:600 12px monospace;color:var(--accent);letter-spacing:.07em}
+h1:before,#pointerPanel>strong:before,#gamePanel>strong:before,#storage>strong:before,#ramStorage>strong:before,#upload:before,#ramUpload:before{content:"";display:inline-block;width:30px;height:30px;vertical-align:middle;background:url(/icons.webp) 0 0/90px 60px;margin-right:8px}
+h1:before{width:44px;height:44px;background-size:132px 88px}
+#pointerPanel>strong:before{background-position:-30px 0}
+#gamePanel>strong:before{background-position:-60px 0}
+#storage>strong:before,#ramStorage>strong:before{background-position:0 -30px}
+#upload:before,#ramUpload:before{background-position:-30px -30px}
+section,.metric{border-radius:18px;box-shadow:0 6px 16px #02071112}
+button,.quick a{transition:background .16s,border-color .16s}
+@media(max-width:680px){header{display:grid;padding:12px;gap:6px}header .actions{justify-content:start}h1:before{width:30px;height:30px;background-size:90px 60px}header button{padding:9px;font-size:13px}}
+#appPanel details>label{flex-wrap:wrap}#draftTitle,#importPanel{min-width:0;flex:1 1 200px}
+#editRows input[type=checkbox]{width:auto}#editRows label{display:inline-flex;align-items:center;gap:4px;margin:4px}#editRows input{max-width:145px}
+#profileButtons,#draftGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+#draftGrid button,#profileButtons button{overflow-wrap:anywhere;min-height:54px}
+#draftGrid button{border:1px dashed var(--accent);touch-action:none;cursor:grab}
+#draftGrid .target{background:var(--positive);color:white}
+.wideKey{grid-column:span 2}
+#editRows fieldset{min-width:0;margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:14px}
+#editRows legend,#profileStatus{color:var(--accent)}
+#editRows label{flex-wrap:wrap}#editRows button{margin:4px 4px 0 0}
+</style><header><div><h1>Pult 6 Native</h1><p>ESP32-S3 · Модель протокола · Без сети</p></div><div class="actions"><button id="themeToggle" aria-label="Переключить тему">Светлая тема</button><button id="refreshHealth">Обновить статус</button></div></header>
+<div style="background:#102e36;color:#dbfff5;padding:16px;border-radius:16px;margin:12px auto;max-width:1024px">
+<strong>VIRTUAL S3 &nbsp; / &nbsp; PULT 06</strong> · Без подключения к устройствам
+<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:10px 0">
+<select id="boardProfile" aria-label="Профиль"><option>Storage</option><option>OTA</option></select>
+<label style="color:inherit"><input type="checkbox" checked id="usbSwitch"> USB</label>
+<button id="resetBoard">RESET</button></div>
+<code id="monitor" style="color:#67efcd;white-space:pre-wrap"></code>
+<details open><summary>Журнал пакетов</summary><pre id="history" style="height:5em;overflow:auto;color:inherit"></pre></details>
+<button id="saveTrace" disabled>Скачать JSON · последние 64 пакета</button>
+<button id="clearTrace">Очистить журнал</button><br>
+<small>Память до обновления вкладки. RESET очищает RAM. OTA моделирует состояния без запуска BIN.</small></div>
+
+<section hidden id="demo"><strong>Демо · команды не отправляются</strong><p>Последний пакет HID: <code id="packet">—</code></p></section><output id="status" role="status" aria-live="polite">Подключение…</output>
+<div class="grid" aria-label="Телеметрия">
+<div class="metric"><span>USB-устройство</span><b id="usbMetric">—</b></div>
+<div class="metric"><span>Обработка команды</span><b id="latencyMetric">—</b><span>Внутри платы, не RTT</span></div><div class="metric"><span>Канал · RTT</span><b id="rttMetric">—</b><span>Не подтверждение ОС</span></div>
+<div class="metric"><span>Режим CPU</span><b id="cpuMetric">—</b><span>Настроенный диапазон</span></div>
+<div class="metric"><span>Свободная SRAM</span><b id="heapMetric">—</b><span id="heapMinMetric">Минимум —</span></div>
+<div class="metric"><span>Flash · файлы</span><b id="fatMetric">—</b><meter id="fatMeter" min="0" max="1" value="0"></meter></div>
+<div class="metric"><span>PSRAM · RAM-диск</span><b id="ramMetric">—</b><meter id="ramMeter" min="0" max="1" value="0"></meter></div>
+<div class="metric"><span>Температура</span><b id="tempMetric">—</b></div>
+</div><nav class="quick" aria-label="Разделы"><a href="#pointerPanel">Мышь</a><a href="#mediaPanel">Медиа</a><a href="#keysPanel">Клавиатура</a><a href="#gamePanel">Геймпад</a><a href="#appPanel">Панели</a><a href="#macroPanel">Макросы</a><a id="flashLink" href="#storage" hidden>Flash</a><a id="ramLink" href="#ramStorage" hidden>RAM-диск</a><a id="otaLink" href="#ota" hidden>OTA</a></nav><main>
+<section id="pointerPanel"><strong>Трекпад</strong><div id="pad" aria-label="Трекпад">Перемещайте палец</div>
+<label>Чувствительность <input id="sensitivity" type="range" min="0.5" max="3" step="0.1" value="1"></label>
+<nav><button data-click="1">Левая</button><button data-click="2">Правая</button><button data-click="4">Средняя</button><button data-wheel="3">↑</button><button data-wheel="-3">↓</button></nav></section>
+<section id="mediaPanel"><strong>Звук и воспроизведение</strong>
+<nav id="audioKeys"></nav><nav id="transportKeys"></nav>
+<details open><summary>Экран и окна · Windows</summary><nav id="desktopKeys"></nav></details>
+<details><summary>Редактирование</summary><nav id="editKeys"></nav></details></section>
+<section id="keysPanel"><strong>Клавиатура / презентация</strong><nav><button data-key="80">←</button><button data-key="79">→</button><button data-key="40">Enter</button><button data-key="41">Esc</button><button data-key="62">F5</button><button data-key="44">Пробел</button></nav><label>Модификатор <select id="modifier"><option value="0">Нет</option><option value="2">Shift</option><option value="1">Ctrl</option><option value="4">Alt</option><option value="8">Win / Cmd</option></select></label><div id="keyboard"></div><small>Раскладку определяет компьютер.</small></section>
+<section id="gamePanel"><strong>Геймпад</strong><div id="axes"></div><nav id="buttons"></nav><button id="center">Обнулить стики</button><details><summary>Настройка геймпада</summary><label>Мёртвая зона <input id="deadzone" type="range" min="0" max="40" value="0"><output id="deadzoneValue">0</output></label><div id="invertAxes"></div><div id="mapping"></div><nav><button id="saveGame">Применить</button><button id="resetGame">По умолчанию</button></nav><small>Изменения применяются после освобождения всех кнопок.</small></details><small> Четыре оси, 16 кнопок. Состояние сбрасывается при потере связи.</small></section>
+<section id="appPanel"><strong>Панели приложений</strong><label>Профиль <select id="appProfile"><option value="slides">PowerPoint</option><option value="blender">Blender</option><option value="obs">OBS (настройка)</option><option value="vscode">VS Code</option><option value="youtube">YouTube</option><option value="studio">Studio + Media</option><option value="custom">Моя панель</option></select></label><nav id="profileButtons"></nav><details><summary>Редактор панели / импорт JSON</summary><p>До 12 команд. Каждая кнопка отправляет одно нажатие HID. Импорт ничего не выполняет.</p><label>Название <input id="draftTitle" maxlength="32"></label>
+<label>Открыть файл <input type="file" accept=".json,application/json" id="importPanel"></label>
+<nav><button id="undoPanel">Отменить</button><button id="redoPanel">Повторить</button></nav>
+<small>Макет · перетащите кнопку на другое место или используйте стрелки ниже. Команды здесь не отправляются.</small>
+<div id="draftGrid"></div><output id="draftHint" aria-live="polite"></output>
+<div id="editRows"></div><button id="addKey">+ Кнопка</button><button id="addMedia">+ Медиа</button><p>JSON панели</p><textarea id="profileJson" maxlength="4096" spellcheck="false" aria-label="JSON панели"></textarea><nav><button id="saveProfile">Сохранить</button><button id="exportProfile">Экспорт</button><button id="resetProfile">Сбросить</button></nav><output id="profileStatus"></output></details><small>Горячие клавиши зависят от активного приложения и раскладки на ПК. Для OBS назначьте их вручную в настройках OBS.</small></section><section id="macroPanel"><strong>Макросы · последовательность клавиш</strong><p>HID-коды 4–115 через запятую, до 8 клавиш. Например: 62,79,79,41.</p><input id="macro" maxlength="40" value="62,79,41" aria-label="Последовательность HID"><nav><button id="runMacro">Выполнить</button><button id="cancelMacro">Отменить</button></nav></section><section id="storage" hidden><strong>Файлы на плате</strong><p>До 2 МиБ на файл при наличии места. Имена 8.3. Файлы сохраняются до обновления страницы.</p><input type="file" id="uploadFile"><nav><button id="upload">Загрузить</button><button id="refreshFiles">Обновить</button></nav><div class="files" id="files"></div></section><section id="ramStorage" hidden><strong>Временный RAM-диск</strong><p>Файлы пропадут при выключении или перезагрузке. Имена 8.3.</p><input type="file" id="ramUploadFile"><nav><button id="ramUpload">Загрузить</button><button id="ramRefreshFiles">Обновить</button></nav><div class="files" id="ramFiles"></div></section><section id="ota" hidden><strong>Обновление прошивки OTA</strong><p>Только BIN приложения из проверенного OTA-релиза. Введите SHA-256 из доверенного источника. Загрузка не перезапускает плату.</p><input type="file" id="otaImage" accept=".bin"><input id="otaHash" maxlength="64" placeholder="SHA-256 (64 hex)" aria-label="SHA-256"><nav><button id="otaStage">Загрузить</button><button id="otaActivate">Активировать</button><button id="otaAbort">Отменить</button><button id="otaConfirm">Подтвердить загрузку</button></nav><output id="otaStatus"></output></section></main><button class="danger" id="neutral">Отпустить всё</button>
+<script>// Local Pult Native v6 model. No host input injection or network transport.
+(()=>{
+ const el=id=>document.getElementById(id);
+ const frames=[];
+ el('saveTrace').onclick=()=>{
+   if(!frames.length)return;
+   const a=document.createElement('a');
+   a.download='pult-trace.json';
+   a.href=URL.createObjectURL(new Blob([JSON.stringify(frames,null,2)],{type:'application/json'}));
+   a.click();
+   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+ };
+ el('clearTrace').onclick=()=>{
+   frames.length=log.length=0;
+   el('saveTrace').disabled=true;
+   draw();
+ };
+ const flash=new Map(), ram=new Map(), log=[];
+ const used=d=>Array.from(d.values()).reduce((n,b)=>n+b.size,0);
+ const capacity=d=>d===ram?1048576:2621440;
+ let count=0,x=0,y=0,timer,phase='idle',held='—';
+ const draw=()=>{
+   el('monitor').textContent='RX '+count+'   X '+x+'   Y '+y+'   HID '+held+'   OTA '+phase;
+   el('history').textContent=log.join('\n');
+ };
+ function trace(line){
+   log.unshift(line);
+   log.length=Math.min(32,log.length);
+   draw();
+ }
+ function release(){
+   clearTimeout(timer);
+   held='—';
+ }
+ function reset(){
+   release();ram.clear();x=y=count=0;
+   phase=phase==='active'?'pending':phase==='pending'?'rollback':'idle';
+   trace('RESET · RAM очищена');health();
+ }
+ el('resetBoard').onclick=reset;
+ el('usbSwitch').onchange=()=>{release();draw();health()};
+ el('boardProfile').onchange=()=>{phase='idle';reset()};
+ const reply=(status=200,msg='ok')=>new Response(msg,{status});
+ const json=data=>Response.json(data);
+ const signed=v=>v>127?v-256:v;
+ function input(data){
+   if(!el('usbSwitch').checked)return reply(409,'USB отключён');
+   if(!(data instanceof Uint8Array)||data.length!==8||data[0]!==6)return reply(400);
+   const [,op,a,b,c,d,e,f]=data;
+   const valid=[false,a<=31&&!f&&![b,c,d,e].includes(128),
+     ![a,b,c,d].includes(128),b>=4&&b<=115&&!(c|d|e|f),
+     !(a|b|c|d|e|f),a>=1&&a<=31&&!(b|c|d|e|f),
+     [111,112,181,182,183,205,226,233,234].includes(a)&&!(b|c|d|e|f)];
+   if(!valid[op])return reply(400,'Недопустимый пакет');
+   if(op===1){x+=signed(b);y+=signed(c)}
+   if(op===4)release();
+   if(op===1||op===2){
+     release();
+     held=op===1?'mouse '+a:'pad '+[a,b,c,d].map(signed).join('/')+' #'+(e+256*f);
+     timer=setTimeout(()=>{release();trace('700 ms · release')},700);
+   }
+   count++;
+   frames.push(Array.from(data,v=>v.toString(16).padStart(2,'0')).join(''));
+   if(frames.length>64)frames.shift();
+   el('saveTrace').disabled=false;
+   trace(Array.from(data,v=>v.toString(16).padStart(2,'0')).join(' ')+'   '+['','mouse','pad','key','neutral','click','media'][op]);
+   return reply();
+ }
+ window.fetch=async(path,opt={})=>{
+   const url=new URL(path,'https://virtual.invalid'), route=url.pathname;
+   const storage=el('boardProfile').value==='Storage',method=opt.method||'GET';
+   if(route==='/input')return input(opt.body);
+   if(route==='/status')return json({protocol:6,version:'SIM',usb:el('usbSwitch').checked,
+     storage,fat_capacity:storage?capacity(flash):0,fat_free:storage?capacity(flash)-used(flash):0,
+     ramdisk_capacity:capacity(ram),ramdisk_used:used(ram),temperature_milli_c:null,
+     ota_capacity:storage?0:1966080,ota_pending_verify:phase==='pending',accepted:count});
+   if(route.startsWith('/ota')&&!storage&&method==='POST'){
+     if(route==='/ota'&&['idle','rollback'].includes(phase)){
+       const blob=new Blob([opt.body]);
+       if(!blob.size||blob.size>1966080)return reply(413);
+       const hash=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
+       const hex=Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
+       if(hex!==opt.headers?.['X-Pult-SHA256'])return reply(400,'SHA-256');
+       phase='staged';
+     }else if(route==='/ota/activate'&&phase==='staged')phase='active';
+     else if(route==='/ota/abort'&&['staged','active'].includes(phase))phase='idle';
+     else if(route==='/ota/confirm'&&phase==='pending')phase='idle';
+     else return reply(409,'Проверьте этап OTA');
+     trace('OTA '+phase);return reply();
+   }
+   const disk=route.startsWith('/ram/')?ram:flash;
+   if(disk===flash&&!storage)return reply(404);
+   const endpoint=route.replace(/^\/ram\//,'/');
+   if(endpoint==='/files')return json([...disk].map(([name,b])=>({name,size:b.size})));
+   const name=url.searchParams.get('name');
+   if(endpoint!=='/file'||!name||!validName(name))return reply(400);
+   if(method==='POST'){
+     const blob=new Blob([opt.body]);
+     if(!blob.size||blob.size>2097152||used(disk)-(disk.get(name)?.size||0)+blob.size>capacity(disk))return reply(413,'Нет места');
+     disk.set(name,blob);return reply();
+   }
+   if(!disk.has(name))return reply(404);
+   if(method==='DELETE'){disk.delete(name);return reply()}
+   return reply(200,disk.get(name));
+ };
+ draw();
+})();
+
+
+// PULT_PROFILE_MODEL_BEGIN
+const mediaTypes={111:'Яркость +',112:'Яркость −',181:'Далее',182:'Назад',183:'Стоп',205:'Пуск / пауза',226:'Без звука',233:'Громче',234:'Тише'};
+function validateProfile(input){
+ const fields=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
+ const v2=input?.version===2;
+ if(!fields(input,v2?['buttons','name','version']:['buttons','name']))throw Error('Неверная структура панели');
+ const goodText=(text,n)=>typeof text==='string'&&text.trim().length>0&&text.length<=n&&!/[\u0000-\u001f\u007f\ud800-\udfff]/u.test(text);
+ if(!goodText(input.name,32)||!Array.isArray(input.buttons)||input.buttons.length>12)throw Error('Некорректное имя или число кнопок');
+ const buttons=input.buttons.map(b=>{
+  const keys=['code','label','mod'];if(v2)keys.push('type','wide');
+  if(!fields(b,keys)||!goodText(b.label,24)||!Number.isInteger(b.code)||!Number.isInteger(b.mod)||b.mod<0||b.mod>15||
+    (v2&&(typeof b.wide!=='boolean'||!['key','media'].includes(b.type)))||
+    (b.type==='media'?!Object.hasOwn(mediaTypes,b.code)||b.mod!==0:b.code<4||b.code>115))throw Error('Некорректная команда HID');
+  return {...b};
+ });
+ return v2?{version:2,name:input.name,buttons}:{name:input.name,buttons};
+}
+const defaultGame=()=>({deadzone:0,invert:[false,false,false,false],map:Array.from({length:16},(_,i)=>i)});
+function validateGame(v){
+ if(!v||!Number.isInteger(v.deadzone)||v.deadzone<0||v.deadzone>40||!Array.isArray(v.invert)||v.invert.length!==4||!v.invert.every(x=>typeof x==='boolean')||!Array.isArray(v.map)||v.map.length!==16||new Set(v.map).size!==16||!v.map.every(x=>Number.isInteger(x)&&x>=0&&x<16))throw Error('Некорректная настройка геймпада: номера должны быть уникальными');
+ return {deadzone:v.deadzone,invert:v.invert.slice(),map:v.map.slice()};
+}
+function mapGame(axes,buttons,config){
+ const limit=n=>Math.max(-127,Math.min(127,Math.trunc(n)));
+ const values=axes.map((v,i)=>{v=limit(v);const sign=v<0?-1:1,mag=Math.abs(v),d=config.deadzone;
+  return (mag<=d?0:Math.round((mag-d)*127/(127-d))*sign)*(config.invert[i]?-1:1)});
+ let encoded=0;for(let i=0;i<16;i++)if(buttons&(1<<i))encoded|=1<<config.map[i];
+ return [...values.map(v=>v&255),encoded&255,encoded>>>8];
+}
+// PULT_PROFILE_MODEL_END
+const themeToggle=document.querySelector('#themeToggle');
+function setTheme(theme){document.documentElement.dataset.theme=theme;themeToggle.textContent=theme==='light'?'Тёмная тема':'Светлая тема';themeToggle.setAttribute('aria-pressed',String(theme==='light'))}
+try{setTheme(localStorage.getItem('pult-theme')==='light'?'light':'dark')}catch{setTheme('dark')}
+themeToggle.onclick=()=>{const theme=document.documentElement.dataset.theme==='light'?'dark':'light';setTheme(theme);try{localStorage.setItem('pult-theme',theme)}catch{}};
+const status=document.querySelector('#status'),pad=document.querySelector('#pad'),sensitivity=document.querySelector('#sensitivity');
+let maintenance=false,otaCapacity=0,busy=false, pointer=null,x=0,y=0,dx=0,dy=0,buttons=0,gameDirty=false,lastGame=0;
+const clamp=n=>Math.max(-127,Math.min(127,Math.trunc(n))),wire=n=>clamp(n)&255;
+const queue=[];let generation=0,ramCapacity=0,ramUsed=0,fatFree=0,healthBusy=false;
+
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const enqueue=(op,...args)=>{if(queue.length>=32){status.textContent="Очередь заполнена";return}queue.push([op,...args]);void pump()};
+
+// A command is never replayed after an ambiguous transport failure.
+const offlineDemo=false;
+async function transmit(data){
+ const response=await fetch('/input',{method:'POST',body:data});
+ return {code:response.status,message:await response.text()};
+}
+async function send(op,...values){
+ const data=new Uint8Array(8);data[0]=6;data[1]=op;data.set(values,2);
+ const token=generation;busy=true;
+ try{
+  for(let attempt=0;attempt<8;attempt++){
+   if(token!==generation)return false;
+    const r=await transmit(data);
+    if(token!==generation)return false;
+   if(r.code===503){await delay(5);continue}
+    if(r.code!==200){rejectInput(r.message||('Команда отклонена: '+r.code));return false}
+   status.textContent=offlineDemo?'Демо без платы':'Управление активно';return true
+  }
+  if(token===generation)rejectInput('USB занят; команда не принята');return false
+ }catch{if(token===generation)rejectInput('Связь потеряна');return false}
+ finally{busy=false}
+}
+pad.onpointerdown=e=>{if(pointer!==null)return;pointer=e.pointerId;pad.setPointerCapture(pointer);x=e.clientX;y=e.clientY;dx=0;dy=0};
+pad.onpointermove=e=>{if(e.pointerId===pointer){dx+=(e.clientX-x)*Number(sensitivity.value);dy+=(e.clientY-y)*Number(sensitivity.value);dx=Math.max(-1024,Math.min(1024,dx));dy=Math.max(-1024,Math.min(1024,dy));x=e.clientX;y=e.clientY;void pump()}};
+pad.onlostpointercapture=()=>{pointer=null;void pump()};
+for(const b of document.querySelectorAll('[data-click]'))b.onclick=()=>enqueue(5,Number(b.dataset.click));
+for(const b of document.querySelectorAll('[data-wheel]'))b.onclick=()=>enqueue(1,0,0,0,wire(Number(b.dataset.wheel)),0,0);
+for(const b of document.querySelectorAll('[data-key]'))b.onclick=()=>enqueue(3,0,Number(b.dataset.key));
+for(const [id,items] of Object.entries({
+ audioKeys:[['Тише',234],['Без звука',226],['Громче',233]],
+ transportKeys:[['⏮ Назад',182],['▶ / Ⅱ',205],['Вперёд ⏭',181],['Стоп',183]],
+ desktopKeys:[['Яркость −',112],['Яркость +',111],['Смена окна',43,4],['Рабочий стол',7,8],['Обзор',43,8],['Снимок',70,0],['Диспетчер задач',41,3]],
+ editKeys:[['Копировать',6,1],['Вставить',25,1],['Сохранить',22,1],['Отменить',29,1]]
+})){
+ for(const [label,usage,mod] of items){
+  const b=document.createElement('button');b.textContent=label;
+  b.onclick=()=>mod===undefined?enqueue(6,usage):enqueue(3,mod,usage);
+  document.getElementById(id).append(b);
+ }
+}
+const keyRows=[...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ',(c,i)=>[c,4+i]),...Array.from('1234567890',(c,i)=>[c,30+i]),['Tab',43],['Backspace',42],['Delete',76],['Home',74],['End',77],['PgUp',75],['PgDn',78],['↑',82],['↓',81],...Array.from({length:12},(_,i)=>['F'+(i+1),58+i]),['-',45],['=',46],['[',47],[']',48],['\\',49],[';',51],["'",52],[',',54],['.',55],['/',56]];
+for(const [name,code] of keyRows){const b=document.createElement('button');b.textContent=name;b.onclick=()=>{const mod=document.querySelector('#modifier');enqueue(3,Number(mod.value),code);mod.value='0'};document.querySelector('#keyboard').append(b)}
+const axes=['X','Y','RX','RY'].map(name=>{const label=document.createElement('label'),input=document.createElement('input');input.type='range';input.min=-127;input.max=127;input.value=0;input.setAttribute('aria-label',name);input.oninput=()=>gameDirty=true;input.onpointerup=input.onpointercancel=()=>{input.value=0;gameDirty=true};label.append(name,input);document.querySelector('#axes').append(label);return input});
+for(let i=0;i<16;i++){const b=document.createElement('button');b.textContent='B'+(i+1);b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);buttons|=1<<i;gameDirty=true};b.onlostpointercapture=()=>{buttons&=~(1<<i);gameDirty=true};document.querySelector('#buttons').append(b)}
+const presets={
+ studio:{
+  "version": 2,
+  "name": "Studio + Media",
+  "buttons": [
+    {"label":"Сохранить", "type":"key", "code":22, "mod":1, "wide":false},
+    {"label":"Найти", "type":"key", "code":9, "mod":1, "wide":false},
+    {"label":"Пуск / пауза", "type":"media", "code":205, "mod":0, "wide":true},
+    {"label":"Тише", "type":"media", "code":234, "mod":0, "wide":false},
+    {"label":"Громче", "type":"media", "code":233, "mod":0, "wide":false}
+  ]
+},
+ slides:{name:'PowerPoint',buttons:[{label:'Начать',code:62,mod:0},{label:'Далее',code:79,mod:0},{label:'Назад',code:80,mod:0},{label:'Выход',code:41,mod:0}]},
+ blender:{name:'Blender',buttons:[{label:'Перемещение',code:10,mod:0},{label:'Вращение',code:21,mod:0},{label:'Масштаб',code:22,mod:0},{label:'Отменить',code:29,mod:1}]},
+ vscode:{name:'VS Code Windows',buttons:[{label:'Палитра',code:19,mod:3},{label:'Найти',code:9,mod:1},{label:'Сохранить',code:22,mod:1}]},
+ youtube:{name:'YouTube',buttons:[{label:'Пауза',code:14,mod:0},{label:'−10 с',code:13,mod:0},{label:'+10 с',code:15,mod:0},{label:'Звук',code:16,mod:0}]},
+ obs:{name:'OBS',buttons:[]},
+ custom:{name:'Моя панель',buttons:[{label:'Моя клавиша',code:65,mod:0}]}
+};
+const readLocal=(key,fallback,validate)=>{try{const raw=localStorage.getItem(key);return raw&&raw.length<=4096?validate(JSON.parse(raw)):fallback}catch{return fallback}};
+const writeLocal=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}};
+const panelSelect=document.querySelector('#appProfile'),panelJson=document.querySelector('#profileJson'),panelNotice=document.querySelector('#profileStatus');
+function selectedPanel(){return readLocal('pult-panel-'+panelSelect.value,presets[panelSelect.value],validateProfile)}
+const fieldById=id=>document.getElementById(id);
+const draftTitle=fieldById('draftTitle'),undoPanel=fieldById('undoPanel'),redoPanel=fieldById('redoPanel');
+let snapshots=[],cursor=0;
+function remember(){
+ if(snapshots[cursor]!==panelJson.value){
+  snapshots=snapshots.slice(0,cursor+1);snapshots.push(panelJson.value);
+  if(snapshots.length>40)snapshots.shift();cursor=snapshots.length-1;
+ }
+ undoPanel.disabled=cursor<=0;redoPanel.disabled=cursor>=snapshots.length-1;
+}
+function draftGrid(panel,move){
+ const grid=fieldById('draftGrid');grid.replaceChildren();fieldById('draftHint').textContent='';
+ const tileAt=e=>document.elementFromPoint(e.clientX,e.clientY)?.closest('#draftGrid button');
+ panel.buttons.forEach((key,i)=>{
+  const tile=document.createElement('button');tile.textContent=key.label;tile.classList.toggle('wideKey',!!key.wide);
+  tile.onclick=()=>fieldById('draftHint').textContent=key.type==='media'?mediaTypes[key.code]:`HID ${key.code} · модификатор ${key.mod}`;
+  tile.onpointerdown=e=>{if(e.isPrimary&&e.button===0)tile.setPointerCapture(e.pointerId)};
+  tile.onpointermove=e=>{if(tile.hasPointerCapture(e.pointerId)){
+   grid.querySelector('.target')?.classList.remove('target');tileAt(e)?.classList.add('target');
+  }};
+  tile.onlostpointercapture=()=>grid.querySelector('.target')?.classList.remove('target');
+  tile.onpointerup=e=>{if(!tile.hasPointerCapture(e.pointerId))return;
+   const j=[...grid.children].indexOf(tileAt(e));if(j>=0&&j!==i)move(i,j);
+  };
+  grid.append(tile);
+ });
+}
+function editRows(panel){
+ const rows=fieldById('editRows');rows.replaceChildren();draftTitle.disabled=false;draftTitle.value=panel.name;
+ const add=fieldById('addKey'),audio=fieldById('addMedia');add.disabled=audio.disabled=panel.buttons.length>=12;
+ function upgrade(){if(!panel.version){panel.version=2;for(const b of panel.buttons){b.type='key';b.wide=false}}}
+ function move(i,j){const [key]=panel.buttons.splice(i,1);if(j>=0)panel.buttons.splice(j,0,key);redraw()}
+ function sync(){panelJson.value=JSON.stringify(panel,null,2);remember();draftGrid(panel,move);panelNotice.textContent='Черновик · нажмите «Сохранить»'}
+ function redraw(){sync();editRows(panel)}
+ draftGrid(panel,move);
+ draftTitle.oninput=()=>{panel.name=draftTitle.value;sync()};
+ add.onclick=()=>{panel.buttons.push({label:'A',code:4,mod:0,...(panel.version?{type:'key',wide:false}:{})});redraw()};
+ audio.onclick=()=>{upgrade();panel.buttons.push({label:mediaTypes[205],code:205,mod:0,type:'media',wide:true});redraw()};
+ panel.buttons.forEach((key,i)=>{
+  const row=document.createElement('fieldset');
+  row.innerHTML=`<legend>Кнопка ${i+1}</legend><label>Подпись <input maxlength="24"></label>`;
+  const text=row.querySelector('input');text.value=key.label;text.oninput=()=>{key.label=text.value;sync()};
+  if(key.type==='media'){
+   const sel=document.createElement('select');sel.setAttribute('aria-label','Медиа');
+   for(const [code,label] of Object.entries(mediaTypes))sel.add(new Option(label,code));
+   sel.value=key.code;sel.onchange=()=>{key.code=Number(sel.value);key.label=mediaTypes[key.code];redraw()};row.append(sel);
+  }else{
+   const label=document.createElement('label');label.innerHTML='HID (4–115) <input type="number" min="4" max="115">';row.append(label);
+   const code=label.querySelector('input');code.value=key.code;code.oninput=()=>{key.code=Number(code.value);sync()};
+   for(const [bit,name] of [[1,'Ctrl'],[2,'Shift'],[4,'Alt'],[8,'Win/⌘']]){
+    const box=document.createElement('input'),label=document.createElement('label');
+    box.type='checkbox';box.checked=!!(key.mod&bit);box.onchange=()=>{key.mod^=bit;sync()};label.append(box,name);row.append(label);
+   }
+  }
+  const wide=document.createElement('input'),label=document.createElement('label');wide.type='checkbox';wide.checked=!!key.wide;
+  wide.onchange=()=>{upgrade();key.wide=wide.checked;sync()};label.append(wide,'На всю ширину');row.append(label);
+  for(const [title,delta] of [['↑',-1],['↓',1],['Удалить',0]]){
+   const btn=document.createElement('button');btn.textContent=title;btn.disabled=i+delta<0||i+delta>=panel.buttons.length;
+   btn.onclick=()=>move(i,delta?i+delta:-1);row.append(btn);
+  }
+  rows.append(row);
+ });
+}
+function refreshDraft(){
+ remember();
+ try{editRows(validateProfile(JSON.parse(panelJson.value)));panelNotice.textContent='Черновик JSON'}
+ catch{for(const id of ['editRows','draftGrid','draftHint'])fieldById(id).replaceChildren();
+  for(const id of ['addKey','addMedia','draftTitle'])fieldById(id).disabled=true;panelNotice.textContent='Проверьте JSON'}
+}
+panelJson.oninput=refreshDraft;
+undoPanel.onclick=()=>{panelJson.value=snapshots[--cursor];refreshDraft()};
+redoPanel.onclick=()=>{panelJson.value=snapshots[++cursor];refreshDraft()};
+fieldById('importPanel').onchange=async e=>{
+ const file=e.target.files[0],slot=panelSelect.value,before=panelJson.value;e.target.value='';if(!file)return;
+ try{
+  if(file.size>4096)throw Error('Максимальный размер файла — 4096 байт');
+  const raw=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+  if(slot!==panelSelect.value||before!==panelJson.value)return;
+  panelJson.value=JSON.stringify(validateProfile(JSON.parse(raw)),null,2);refreshDraft();
+ }catch(err){panelNotice.textContent=err.message}
+};
+function renderPanel(panel){
+ editRows(validateProfile(panel));
+ const nav=document.querySelector('#profileButtons');nav.replaceChildren();
+ for(const item of panel.buttons){const btn=document.createElement('button');btn.textContent=item.label;btn.classList.toggle("wideKey",!!item.wide);btn.onclick=()=>item.type==="media"?enqueue(6,item.code):enqueue(3,item.mod,item.code);nav.append(btn)}
+ panelJson.value=JSON.stringify(panel,null,2);snapshots=[panelJson.value];cursor=0;remember();panelNotice.textContent=panel.buttons.length?'Готово':'Добавьте назначенные в OBS клавиши';
+}
+panelSelect.onchange=()=>renderPanel(selectedPanel());
+document.querySelector('#saveProfile').onclick=()=>{try{if(panelJson.value.length>4096)throw Error('Слишком большой JSON');const panel=validateProfile(JSON.parse(panelJson.value));const saved=writeLocal('pult-panel-'+panelSelect.value,panel);renderPanel(panel);panelNotice.textContent=saved?'Сохранено в этом браузере':'Применено временно: хранилище недоступно'}catch(e){panelNotice.textContent=e.message}};
+document.querySelector('#resetProfile').onclick=()=>{if(confirm('Сбросить выбранную панель?')){try{localStorage.removeItem('pult-panel-'+panelSelect.value)}catch{}renderPanel(presets[panelSelect.value])}};
+document.querySelector('#exportProfile').onclick=()=>{try{const panel=validateProfile(JSON.parse(panelJson.value));const blob=new Blob([JSON.stringify(panel,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='pult-panel.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){panelNotice.textContent=e.message}};
+renderPanel(selectedPanel());
+let gameConfig=readLocal('pult-game-v1',defaultGame(),validateGame);
+const deadzone=document.querySelector('#deadzone'),inverts=[],mappings=[];
+for(let i=0;i<4;i++){const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';label.append(check,'Инверсия '+['X','Y','RX','RY'][i]);document.querySelector('#invertAxes').append(label);inverts.push(check)}
+for(let i=0;i<16;i++){const label=document.createElement('label'),select=document.createElement('select');select.setAttribute('aria-label','Выход кнопки '+(i+1));for(let j=0;j<16;j++){const opt=document.createElement('option');opt.value=j;opt.textContent='B'+(j+1);select.append(opt)}label.append('B'+(i+1),select);document.querySelector('#mapping').append(label);mappings.push(select)}
+function fillGame(){deadzone.value=gameConfig.deadzone;document.querySelector('#deadzoneValue').textContent=deadzone.value;inverts.forEach((c,i)=>c.checked=gameConfig.invert[i]);mappings.forEach((c,i)=>c.value=gameConfig.map[i])}
+deadzone.oninput=()=>document.querySelector('#deadzoneValue').textContent=deadzone.value;
+document.querySelector('#saveGame').onclick=()=>{try{const next=validateGame({deadzone:Number(deadzone.value),invert:inverts.map(c=>c.checked),map:mappings.map(c=>Number(c.value))});neutral();gameConfig=next;status.textContent=writeLocal('pult-game-v1',next)?'Геймпад настроен':'Настройка применена временно'}catch(e){status.textContent=e.message}};
+document.querySelector('#resetGame').onclick=()=>{neutral();gameConfig=defaultGame();writeLocal('pult-game-v1',gameConfig);fillGame()};
+fillGame();
+function clearGame(){axes.forEach(a=>a.value=0);buttons=0;gameDirty=true}
+function rejectInput(message){
+ // Reset locally. Marking the reset dirty would send forever on a failed link.
+ generation++;queue.length=0;dx=dy=0;clearGame();gameDirty=false;
+ status.textContent=message;
+}
+document.querySelector('#center').onclick=clearGame;
+function neutral(){generation++;clearGame();dx=dy=0;queue.length=0;queue.unshift([4]);void pump()}
+const macro=document.querySelector("#macro");
+document.querySelector("#runMacro").onclick=()=>{const parts=macro.value.split(",").map(s=>s.trim());if(parts.length<1||parts.length>8||parts.some(s=>!/^\d{1,3}$/.test(s)||Number(s)<4||Number(s)>115)){status.textContent="Неверный макрос";return}if(busy||queue.length){status.textContent="Дождитесь окончания команд";return}for(const code of parts)enqueue(3,0,Number(code))};
+document.querySelector("#cancelMacro").onclick=neutral;
+document.querySelector('#neutral').onclick=neutral;document.addEventListener('visibilitychange',()=>{if(document.hidden)neutral()});
+async function pump(){if(busy||maintenance)return;if(queue.length){await send(...queue.shift());return}
+ const active=buttons||axes.some(a=>Number(a.value));
+ if(gameDirty||(active&&Date.now()-lastGame>=120)){gameDirty=false;lastGame=Date.now();await send(2,...mapGame(axes.map(a=>Number(a.value)),buttons,gameConfig));return}
+ const mx=clamp(dx),my=clamp(dy);if(mx||my){dx-=mx;dy-=my;await send(1,0,wire(mx),wire(my),0,0,0)}
+}
+setInterval(pump,8);
+const storage=document.querySelector("#storage"),files=document.querySelector("#files");
+const validName=name=>/^[A-Za-z0-9_-]{1,8}(\.[A-Za-z0-9_-]{1,3})?$/.test(name);
+const ramPanel=document.querySelector("#ramStorage");
+const formatBytes=n=>n>=1048576?(n/1048576).toFixed(2)+" МиБ":Math.round(n/1024)+" КиБ";
+function fileManager(prefix,listId,inputId,uploadId,refreshId,capacity){
+ const list=document.getElementById(listId),uploadButton=document.getElementById(uploadId),refreshButton=document.getElementById(refreshId);
+ async function refresh(){try{
+  const res=await fetch(prefix+"/files",{cache:"no-store"});if(!res.ok)throw Error(await res.text());const entries=await res.json();list.replaceChildren();
+  if(!entries.length){list.textContent="Нет файлов";return}
+  for(const item of entries){if(!validName(item.name))continue;const line=document.createElement("p"),link=document.createElement("a"),remove=document.createElement("button");line.className="file-row";link.href="#";link.onclick=async ev=>{
+      ev.preventDefault();const res=await fetch(prefix+"/file?name="+item.name);
+      if(!res.ok)return;const a=document.createElement("a");
+      a.href=URL.createObjectURL(await res.blob());a.download=item.name;a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),1000)};link.textContent=item.name+" · "+item.size+" Б";remove.textContent="Удалить";
+   remove.onclick=async()=>{if(confirm("Удалить "+item.name+"?")){try{const r=await fetch(prefix+"/file?name="+item.name,{method:"DELETE"});if(!r.ok)throw Error(await r.text());await delay(50);await refresh();await health()}catch(e){status.textContent=e.message}}};const copy=document.createElement("button");copy.textContent=prefix? "В Flash":"В RAM";
+   copy.onclick=async()=>{if(!confirm("Скопировать "+item.name+"? Исходный файл останется."))return;
+    if(maintenance||busy)return;maintenance=true;neutral();queue.length=0;copy.disabled=true;
+    try{if(!await send(4))throw Error("Не удалось освободить HID");
+     const target=prefix?"":"/ram",limit=prefix?fatFree:ramCapacity-ramUsed;
+     if(item.size<1||item.size>Math.min(limit,2097152))throw Error("Недостаточно места");
+     const response=await fetch(prefix+"/file?name="+item.name,{cache:"no-store"});
+     if(!response.ok)throw Error(await response.text());
+     const blob=await response.blob();if(blob.size!==item.size)throw Error("Размер источника изменился");
+     const result=await fetch(target+"/file?name="+item.name,{method:"POST",body:blob,headers:{"Content-Type":"application/octet-stream"}});
+     if(!result.ok)throw Error(await result.text());
+     status.textContent="Копия сохранена";await refreshFat();await refreshRam();
+    }catch(e){status.textContent=e.message}finally{maintenance=false;copy.disabled=false;await health()}
+   };line.append(link,copy,remove);list.append(line)}
+ }catch(e){status.textContent=e.message}}
+ refreshButton.onclick=refresh;
+ uploadButton.onclick=async()=>{const file=document.getElementById(inputId).files[0];
+  if(!file||!validName(file.name)||file.size<1||file.size>Math.min(2097152,capacity())){status.textContent="Нужен файл 8.3, помещающийся на диск";return}
+  uploadButton.disabled=true;try{const r=await fetch(prefix+"/file?name="+file.name,{method:"POST",body:file,headers:{"Content-Type":"application/octet-stream"}});if(!r.ok)throw Error(await r.text());await delay(50);await refresh();await health()}catch(e){status.textContent=e.message}finally{uploadButton.disabled=false}
+ };
+ return refresh
+}
+const refreshFat=fileManager("","files","uploadFile","upload","refreshFiles",()=>fatFree);
+const refreshRam=fileManager("/ram","ramFiles","ramUploadFile","ramUpload","ramRefreshFiles",()=>ramCapacity-ramUsed);
+const otaPanel=document.querySelector("#ota"),otaStatus=document.querySelector("#otaStatus");
+async function otaAction(path,body,headers){
+ if(busy||maintenance)return;
+ maintenance=true;neutral();queue.length=0;
+ try{
+  // Release held reports before a long flash transfer.
+  await send(4);
+  const response=await fetch(path,{method:"POST",body,headers,cache:"no-store"});
+  if(!response.ok)throw Error(await response.text());
+  otaStatus.textContent="Операция принята. Автоматической перезагрузки нет.";
+ }catch(e){otaStatus.textContent=e.message}
+ finally{maintenance=false;await health()}
+}
+document.querySelector("#otaStage").onclick=()=>{
+ const image=document.querySelector("#otaImage").files[0],digest=document.querySelector("#otaHash").value.trim();
+ if(!image||image.size<24||image.size>otaCapacity||!/^[a-f0-9]{64}$/.test(digest)){otaStatus.textContent="Неверный BIN или SHA-256";return}
+ if(confirm("Загрузить выбранный образ в неактивный раздел?"))otaAction("/ota",image,{"Content-Type":"application/octet-stream","X-Pult-SHA256":digest})
+};
+document.querySelector("#otaActivate").onclick=()=>{if(confirm("Активировать проверенный образ для следующего запуска?"))otaAction("/ota/activate","",{})};
+document.querySelector("#otaAbort").onclick=()=>otaAction("/ota/abort","",{});
+document.querySelector("#otaConfirm").onclick=()=>{if(confirm("Вы проверили USB, Wi-Fi и управление новой прошивки?"))otaAction("/ota/confirm","",{})};
+const setText=(id,text)=>document.getElementById(id).textContent=text;
+function meter(id,used,total){const m=document.getElementById(id);m.max=Math.max(1,total);m.value=Math.min(m.max,Math.max(0,used))}
+async function health(){
+ if(busy||maintenance||healthBusy)return;healthBusy=true;
+ try{const r=await fetch('/status',{cache:'no-store'});if(!r.ok)throw Error(await r.text());const s=await r.json();
+  storage.hidden=!s.storage;otaCapacity=Number(s.ota_capacity||0);otaPanel.hidden=otaCapacity<=0;document.querySelector("#otaConfirm").disabled=!s.ota_pending_verify;
+  ramCapacity=Number(s.ramdisk_capacity||0);ramUsed=Number(s.ramdisk_used||0);ramPanel.hidden=ramCapacity<=0;
+  document.querySelector("#flashLink").hidden=storage.hidden;document.querySelector("#ramLink").hidden=ramPanel.hidden;document.querySelector("#otaLink").hidden=otaPanel.hidden;
+  fatFree=Number(s.fat_free||0);const fatCapacity=Number(s.fat_capacity||0);
+  setText("usbMetric",s.usb?"Готово":"Не готово");
+  setText("latencyMetric",s.input_mean_us!==undefined? (Number(s.input_mean_us||0)/1000).toFixed(2)+" мс":"—");
+  setText("heapMetric",s.free_heap===undefined?'—':formatBytes(s.free_heap));
+  setText("heapMinMetric",s.heap_min_free===undefined?"Минимум —":"Минимум "+formatBytes(s.heap_min_free));
+  setText("cpuMetric",s.dfs?"80–240 МГц":s.cpu_max_mhz?"240 МГц":"—");
+  setText("fatMetric",s.storage?formatBytes(fatFree)+" свободно":"Недоступно");
+  setText("ramMetric",ramCapacity?formatBytes(ramCapacity-ramUsed)+" свободно":"Недоступен");
+  setText("tempMetric",s.temperature_milli_c===null?"—":(s.temperature_milli_c/1000).toFixed(1)+" °C");
+  meter("fatMeter",fatCapacity-fatFree,fatCapacity);meter("ramMeter",ramUsed,ramCapacity);
+
+  status.textContent="Pult "+s.version+" · "+(s.usb?"USB готов":"подключи USB");
+ }catch{status.textContent="Связь потеряна"}finally{healthBusy=false}
+}
+document.querySelector("#refreshHealth").onclick=health;
+if(offlineDemo){
+ document.querySelector('#demo').hidden=false;
+ status.textContent='Демо без платы';
+}else{setInterval(health,2500);health()}
+</script></html>
