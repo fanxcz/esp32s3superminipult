@@ -44,6 +44,16 @@ class NativeBundleTest(unittest.TestCase):
             for entry in manifest["files"]:
                 self.assertEqual(hashlib.sha256(archive.read(entry["file"])).hexdigest(), entry["sha256"])
 
+    def test_reproducible_metadata(self):
+        first = bundle(self.build, self.out).read_bytes()
+        self.files = dict(reversed(list(self.files.items())))
+        self.write_map()
+        self.assertEqual(first, bundle(self.build, self.out).read_bytes())
+        with zipfile.ZipFile(self.out) as archive:
+            for entry in archive.infolist():
+                self.assertEqual(entry.date_time, (1980, 1, 1, 0, 0, 0))
+                self.assertEqual(entry.external_attr >> 16, 0o100644)
+
     def test_wrong_chip(self):
         self.write_map("esp32c3")
         with self.assertRaises(ValueError):

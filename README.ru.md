@@ -1,4 +1,4 @@
-# Pult Native 6.0.0-dev.3
+# Pult Native 6.0.0-dev.4
 
 [English](README.md) · [Релизы](https://github.com/fanxcz/pultesp32s3/releases) · [Установка](docs/install-native.ru.md) · [Архитектура](docs/architecture.md)
 

@@ -1,4 +1,4 @@
-# Pult 6.0.0-dev.3 — Native firmware
+# Pult 6.0.0-dev.4 — Native firmware
 
 Independent Arduino-free target. N++ owns v6 frame parsing, validation, HID report packing and lease policy. The N++ Embedded SDK supplies TinyUSB, WPA2 AP and low-level C adapters through ESP-IDF 5.5.2. The existing serial companion and FULL/STORAGE variants remain unchanged.
 

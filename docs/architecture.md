@@ -4,7 +4,16 @@
 
 ## Native data flow
 
-Android V6 / Web / desktop client → local WPA2 AP + authenticated HTTP → N++ packet admission and HID report policy → C SDK adapters → TinyUSB HID → host OS.
+```mermaid
+flowchart TD
+    clients["Android, browser and desktop"] --> ap["WPA2 and authenticated HTTP"]
+    ap --> packet["N++ packet validation"]
+    ble["Optional BLE mailbox"] --> packet
+    packet --> hid["Report packing and release timer"]
+    hid --> usb["TinyUSB HID"]
+    usb --> host["Host operating system"]
+    ap --> storage["Profile-specific FAT or OTA routes"]
+```
 
 The optional BLE mailbox accepts a token plus the same eight-byte packet; its write acknowledgement does not certify report delivery. The browser has separate authenticated routes for diagnostics, FAT and OTA. The N++ compiler emits C and ESP-IDF compiles/links the application.
 

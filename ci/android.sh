@@ -32,8 +32,8 @@ jar uf "$tmp/base.apk" -C "$tmp/dex" classes.dex
 zipalign -f 4 "$tmp/base.apk" "$apk"
 aapt2 dump badging "$apk" > "$tmp/badging.txt"
 if [[ "${PULT_NATIVE_CANDIDATE:-0}" == 1 ]]; then
-  grep -F "versionCode='63'" "$tmp/badging.txt"
-  grep -F "versionName='6.0.0-dev.3'" "$tmp/badging.txt"
+  grep -F "versionCode='64'" "$tmp/badging.txt"
+  grep -F "versionName='6.0.0-dev.4'" "$tmp/badging.txt"
 fi
 python3 - "$firmware" "$apk" <<'PY'
 import json,sys,zipfile,xml.etree.ElementTree as ET

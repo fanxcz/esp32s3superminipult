@@ -59,7 +59,7 @@ def main():
         # retryable state; authorization, API and network errors fail closed.
         releases = api(f"repos/{compiler}/releases?per_page=100")
         release = next((entry for entry in releases
-                        if entry["tag_name"] == "v4.0.0-dev.2"
+                        if entry["tag_name"] == "v4.0.0-dev.3"
                         and not entry["draft"]), None)
         if release is not None:
             if not release["prerelease"]:
@@ -70,7 +70,7 @@ def main():
         print("Waiting for published N++ development prerelease", flush=True)
         time.sleep(45)
     # Compare against the actual release tag, not a mutable branch name.
-    comparison = api(f"repos/{compiler}/compare/{pin}...v4.0.0-dev.2")
+    comparison = api(f"repos/{compiler}/compare/{pin}...v4.0.0-dev.3")
     if comparison["status"] != "identical":
         raise SystemExit("N++ release differs from the pinned SDK revision")
     subprocess.run(["gh", "run", "download", str(verified["Pult Android"]),
@@ -79,6 +79,12 @@ def main():
     apk = Path("release-files/Pult-Android-6.0.0-dev-unsigned.apk")
     if not apk.is_file() or apk.stat().st_size == 0:
         raise SystemExit("Android artifact missing")
+    subprocess.run(["gh", "run", "download", str(verified["Pult Desktop tests"]),
+                    "--repo", repo, "--name", "Pult-PC-Windows",
+                    "--dir", "release-files"], check=True)
+    desktop = Path("release-files/Pult-PC.exe")
+    if not desktop.is_file() or desktop.stat().st_size == 0:
+        raise SystemExit("Windows desktop executable missing")
     for platform, source, destination in (
             ("Windows", "Pult-Flasher.exe", "Pult-Flasher-windows.exe"),
             ("Linux", "Pult-Flasher", "Pult-Flasher-linux"),

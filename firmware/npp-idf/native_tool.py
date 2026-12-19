@@ -16,6 +16,14 @@ ROOT = Path(__file__).resolve().parent
 CAPACITY = 4 * 1024 * 1024
 
 
+def write_member(archive, name, data):
+    # Stable ZIP metadata for the same IDF inputs on Windows and POSIX.
+    entry = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+    entry.create_system = 3
+    entry.external_attr = 0o100644 << 16
+    archive.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+
+
 def bundle(build: Path, destination: Path, app_name="pult_npp_idf.bin", metadata=None):
     build = build.resolve()
     data = json.loads((build / "flasher_args.json").read_text(encoding="utf-8"))
@@ -75,13 +83,13 @@ def bundle(build: Path, destination: Path, app_name="pult_npp_idf.bin", metadata
     try:
         with zipfile.ZipFile(temporary, "w", zipfile.ZIP_DEFLATED) as archive:
             for _, name, raw in sorted(entries):
-                archive.writestr(name, raw)
-            archive.writestr("flasher_args.json", json.dumps(data, indent=2) + "\n")
-            archive.writestr("native-manifest.json", json.dumps(manifest, indent=2) + "\n")
+                write_member(archive, name, raw)
+            write_member(archive, "flasher_args.json", json.dumps(data, indent=2, sort_keys=True) + "\n")
+            write_member(archive, "native-manifest.json", json.dumps(manifest, indent=2, sort_keys=True) + "\n")
             warning = "EXPERIMENTAL ESP32-S3 ONLY. Back up all 4 MiB before flashing. This layout is not FULL/STORAGE. No hardware validation.\n"
             if metadata and metadata.get("factory_storage_image"):
                 warning += "FACTORY FAT IMAGE: writing this bundle replaces the file volume. Never use as a data-preserving update.\n"
-            archive.writestr("README.txt", warning)
+            write_member(archive, "README.txt", warning)
         temporary.replace(destination)
     finally:
         if temporary.exists():

@@ -2,7 +2,7 @@ name: Pult 6 native USB candidate
 on:
   push:
   pull_request:
-    paths: ['firmware/native/**', 'ci/host-tools.sh', 'ci/check-controller.sh', 'ci/native_candidate.py', 'ci/main_release_gate.py', 'ci/android.sh', 'ci/native_android_manifest.py', 'ci/release-6-dev.3.md', 'ci/pult6-audit.md', 'apk/src/com/esp/pult/NativeV6*.java', 'tests/NativeV6Packets.java', 'tests/MotionTest.java', 'apk/src/com/esp/pult/NativePanel.java', 'panels/**', 'tests/test_panel*.py', 'companion/pult_native*.py', 'tests/test_native_v6.py', 'tests/test_latency.py', 'tests/test_panel_model.js', 'tests/panel_browser.py', 'companion/screen_share.py', 'tests/test_screen_share.py', '.github/workflows/native-v6.yml']
+    paths: ['firmware/native/**', 'ci/host-tools.sh', 'ci/check-controller.sh', 'ci/native_candidate.py', 'ci/main_release_gate.py', 'ci/android.sh', 'ci/native_android_manifest.py', 'ci/release-6-dev.4.md', 'ci/pult6-audit.md', 'apk/src/com/esp/pult/NativeV6*.java', 'tests/NativeV6Packets.java', 'tests/MotionTest.java', 'apk/src/com/esp/pult/NativePanel.java', 'panels/**', 'tests/test_panel*.py', 'companion/pult_native*.py', 'tests/test_native_v6.py', 'tests/test_latency.py', 'tests/test_panel_model.js', 'tests/panel_browser.py', 'companion/screen_share.py', 'tests/test_screen_share.py', '.github/workflows/native-v6.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -54,7 +54,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: fanxcz/npp
-          ref: 62e1a44b8007a16f57e0f7957df3b60e643d0cc3
+          ref: 1ea5eca3a259f4630871be58430ebb4508d0b9c8
           path: npp-sdk
           persist-credentials: false
       - run: |
@@ -151,16 +151,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag=v6.0.0-dev.3
+          tag=v6.0.0-dev.4
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release $tag already exists; refusing to overwrite it."
             exit 0
           fi
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           # Require a published ancestor for this development release.
-          gh release view v6.0.0-dev.2 --json isDraft,isPrerelease --jq '(.isDraft == false and .isPrerelease == true)' | grep -Fx true
-          gh api "repos/$GITHUB_REPOSITORY/compare/v6.0.0-dev.2...$GITHUB_SHA" --jq .status | grep -Fx ahead
-          python3 -c 'import json,os; d=json.load(open("release-files/candidate.json")); assert d["source_commit"] == os.environ["GITHUB_SHA"] and d["build_version"] == "6.0.0-dev.3" and d["hardware_validated"] is False and d["stable_release_allowed"] is False'
+          gh release view v6.0.0-dev.3 --json isDraft,isPrerelease --jq '(.isDraft == false and .isPrerelease == true)' | grep -Fx true
+          gh api "repos/$GITHUB_REPOSITORY/compare/v6.0.0-dev.3...$GITHUB_SHA" --jq .status | grep -Fx ahead
+          python3 -c 'import json,os; d=json.load(open("release-files/candidate.json")); assert d["source_commit"] == os.environ["GITHUB_SHA"] and d["build_version"] == "6.0.0-dev.4" and d["hardware_validated"] is False and d["stable_release_allowed"] is False'
           for profile in usb ble storage ota msc; do
             test -s "release-files/pult-6-native-esp32s3-$profile-dev.zip"
           done
@@ -171,4 +171,4 @@ jobs:
           (cd release-files && sha256sum Flash-Pult6-Storage.bat Measure-Pult-Latency.bat Pult-6.0.0-dev-desktop-source.zip Pult-Android-6.0.0-dev-unsigned.apk Pult-Flasher-windows.exe Pult-Flasher-linux Pult-Flasher-macos >> SHA256SUMS.txt && sha256sum --strict -c SHA256SUMS.txt)
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
           cp firmware/native/main/page.html release-files/Pult-Web.html
-          bash ci/publish-preview.sh "$tag" release-files ci/release-6-dev.3.md "Pult $tag"
+          bash ci/publish-preview.sh "$tag" release-files ci/release-6-dev.4.md "Pult $tag"

@@ -8,6 +8,7 @@ import shutil
 import tomllib
 import zipfile
 import sys
+import struct
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/flasher"))
 from native_bundle import load_bundle
@@ -104,7 +105,19 @@ def main():
             raise ValueError(f"Expected exactly one {profile} bundle, got {len(files)}")
         record = validate(files[0], profile, expected, args.source)
         # Run the same last-mile validation that must succeed before a user can flash.
-        load_bundle(files[0], record["sha256"])
+        _, images = load_bundle(files[0], record["sha256"])
+        table = images[0x8000][1]
+        slots = []
+        for offset in range(0, len(table) - 31, 32):
+            magic, kind, _, _, size = struct.unpack_from("<HBBII", table, offset)
+            if magic != 0x50AA:
+                break
+            if kind == 0:
+                slots.append(size)
+        if len(slots) != (2 if profile == "ota" else 1) or record["app_bytes"] > min(slots):
+            raise ValueError(f"{profile}: application does not fit every required partition")
+        record["slot_bytes"] = slots
+        record["free_app_bytes"] = min(slots) - record["app_bytes"]
         shutil.copyfile(files[0], args.output / files[0].name)
         entries.append(record)
     inventory = {

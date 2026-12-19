@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.0.0-dev.4 · 2026-12-19
+
+Include the Windows desktop executable, report free space in every application slot and package identical firmware inputs with stable ZIP metadata.
+
 ## 6.0.0-dev.3 · 2026-12-19
 
 Reject ambiguous flash probes and malformed input earlier. Release held controls on focus loss. Compact the desktop and web controls and remove the embedded bitmap atlas.
