@@ -19,18 +19,6 @@
 
 [Конструктор V2, импорт в Android и Desktop, тест в N++ Studio](panels/README.md) · [Пример панели](panels/studio.json)
 
-[Scope 02](https://fanxcz.github.io/npp/scope/) — Откройте запись GPIO в формате NDJSON или JSON из Pult. Для пакетов HID используется порядковый номер, поскольку меток времени в записи нет.
-
-[Виртуальная плата для Android](companion/VIRTUAL.md) · [CoreForge](https://fanxcz.github.io/npp/coreforge/) — запись и воспроизведение HID без подключения платы.
-
-## Виртуальный пульт
-
-Откройте [виртуальный пульт](https://fanxcz.github.io/pultesp32s3/simulator.html), нажмите ← и найдите в журнале `06 03 00 50 00 00 00 00`. Кнопка «Скачать JSON» сохраняет до 64 последних принятых пакетов в порядке отправки. Перед записью нового сценария очистите журнал.
-
-[Автономная версия](site/simulator.html) работает после скачивания. RESET очищает RAM, обновление страницы очищает оба диска. В профиле OTA проверяется SHA-256. После активации нажмите RESET и подтвердите загрузку. Повторный RESET без подтверждения моделирует откат. Процессор, радио и USB не эмулируются. BIN не запускается.
-
-[Signal Lab · controller.npp](https://github.com/fanxcz/npp#pult-traces) · `python ci/build_sim.py` · `node tests/sim_model.js`
-
 ## Демо без платы
 
 Откройте скачанный `firmware/native/main/page.html` с диска в браузере.

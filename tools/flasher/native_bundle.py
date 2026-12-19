@@ -92,6 +92,17 @@ def load_bundle(path, expected):
                 allowed.add((0x170000,0x280000,1,0x81))
             if geometry not in allowed or geometry[0] not in files:
                 raise ValueError("Incorrect storage layout")
+        expected_offsets = {0, 0x8000, 0x10000}
+        if layout == "idf-native-dual-ota":
+            expected_offsets.add(0xd000)
+        else:
+            factory = partitions.get("factory")
+            if not factory or factory[0] != 0x10000 or factory[2:] != (0, 0):
+                raise ValueError("Expected a factory application at 0x10000")
+            if layout != "idf-single-app-large":
+                expected_offsets.add(geometry[0])
+        if set(files) != expected_offsets:
+            raise ValueError("Unexpected write outside the selected profile")
         for offset, (_, image) in files.items():
             if offset == 0:
                 if len(image) > 0x8000 or image[0] != 0xe9:

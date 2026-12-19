@@ -54,16 +54,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: fanxcz/npp
-          ref: efda23529621bd47d3c61834465f97a05d3ec22f
-          path: npp-compiler
-      - uses: actions/checkout@v4
-        with:
-          repository: fanxcz/npp
-          ref: efda23529621bd47d3c61834465f97a05d3ec22f
+          ref: a5f037f467f024f0e336af3b9c5fd1a2afd39cf9
           path: npp-sdk
+          persist-credentials: false
+      - run: |
+          pin=$(git -C npp-sdk rev-parse HEAD)
+          grep -Fx "compiler_commit = \"$pin\"" firmware/native/pult.toml
+          grep -Fx "sdk_commit = \"$pin\"" firmware/native/pult.toml
       - run: sh ci/host-tools.sh
       - run: |
-          cmake -S npp-compiler -B npp-build -G Ninja -DNPP_USE_CLANG=OFF -DNPP_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake -S npp-sdk -B npp-build -G Ninja -DNPP_USE_CLANG=OFF -DNPP_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release
           cmake --build npp-build --target npp --parallel 2
           sh ci/check-controller.sh npp-build/npp npp-sdk
       - shell: bash
@@ -157,9 +157,9 @@ jobs:
             exit 0
           fi
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          # Stage 2 can never precede or replace the published Stage 1 candidate.
-          gh release view v6.0.0-dev.1 --json isDraft,isPrerelease --jq '(.isDraft == false and .isPrerelease == true)' | grep -Fx true
-          gh api "repos/$GITHUB_REPOSITORY/compare/v6.0.0-dev.1...$GITHUB_SHA" --jq .status | grep -Fx ahead
+          # The published predecessor is the controller preview. No dev.1 firmware was released.
+          gh release view clients-6.0.0-dev.2 --json isDraft,isPrerelease --jq '(.isDraft == false and .isPrerelease == true)' | grep -Fx true
+          gh api "repos/$GITHUB_REPOSITORY/compare/clients-6.0.0-dev.2...$GITHUB_SHA" --jq .status | grep -Fx ahead
           python3 -c 'import json,os; d=json.load(open("release-files/candidate.json")); assert d["source_commit"] == os.environ["GITHUB_SHA"] and d["build_version"] == "6.0.0-dev.2" and d["hardware_validated"] is False and d["stable_release_allowed"] is False'
           for profile in usb ble storage ota msc; do
             test -s "release-files/pult-6-native-esp32s3-$profile-dev.zip"
@@ -170,4 +170,5 @@ jobs:
           test -s release-files/Pult-Android-6.0.0-dev-unsigned.apk
           (cd release-files && sha256sum Flash-Pult6-Storage.bat Measure-Pult-Latency.bat Pult-6.0.0-dev-desktop-source.zip Pult-Android-6.0.0-dev-unsigned.apk Pult-Flasher-windows.exe Pult-Flasher-linux Pult-Flasher-macos >> SHA256SUMS.txt && sha256sum --strict -c SHA256SUMS.txt)
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
-          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false --title 'Pult 6.0.0-dev.2 — Custom Controls' --notes-file ci/release-6-dev.2.md release-files/*
+          cp firmware/native/main/page.html release-files/Pult-Web.html
+          bash ci/publish-preview.sh "$tag" release-files ci/release-6-dev.2.md "Pult $tag"

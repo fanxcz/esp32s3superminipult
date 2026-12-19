@@ -49,6 +49,22 @@ class FlasherTest(unittest.TestCase):
                 z.writestr("README.txt","development")
             digest=hashlib.sha256(path.read_bytes()).hexdigest()
             self.assertEqual(len(load_bundle(path,digest)[1]),3)
+            # A matching offset in a data partition is not an executable slot.
+            with zipfile.ZipFile(path) as src:
+                contents = {n: src.read(n) for n in src.namelist()}
+            table_name = "partition_table/partition-table.bin"
+            wrong = bytearray(contents[table_name])
+            wrong[2] = 1
+            contents[table_name] = bytes(wrong)
+            meta = json.loads(contents["native-manifest.json"])
+            next(i for i in meta["files"] if i["file"] == table_name)["sha256"] = hashlib.sha256(wrong).hexdigest()
+            contents["native-manifest.json"] = json.dumps(meta).encode()
+            invalid = path.with_name("wrong-slot.zip")
+            with zipfile.ZipFile(invalid,"w") as archive:
+                for name, data in contents.items():
+                    archive.writestr(name,data)
+            with self.assertRaisesRegex(ValueError, "factory application"):
+                load_bundle(invalid,hashlib.sha256(invalid.read_bytes()).hexdigest())
             with self.assertRaises(ValueError):load_bundle(path,"0"*64)
             with patch("pult_flasher.inspect",return_value=self.device), patch("pult_flasher.save_backup") as backup, patch("builtins.input",return_value="NO"):
                 with self.assertRaises(RuntimeError):write_native_bundle("COM3",path,digest,Path(directory))

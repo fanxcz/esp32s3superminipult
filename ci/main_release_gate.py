@@ -71,8 +71,8 @@ def main():
         time.sleep(45)
     # Compare against the actual release tag, not a mutable branch name.
     comparison = api(f"repos/{compiler}/compare/{pin}...v4.0.0-dev.1")
-    if comparison["status"] not in ("ahead", "identical"):
-        raise SystemExit("N++ release does not contain the pinned SDK revision")
+    if comparison["status"] != "identical":
+        raise SystemExit("N++ release differs from the pinned SDK revision")
     subprocess.run(["gh", "run", "download", str(verified["Pult Android"]),
                     "--repo", repo, "--name", "Pult-Android-6.0.0-dev-unsigned",
                     "--dir", "release-files"], check=True)

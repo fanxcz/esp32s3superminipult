@@ -19,18 +19,6 @@ On iPhone or iPad, join the board's Wi-Fi and open http://192.168.4.1/. Version 
 
 [V2 panel designer, Android, Desktop and N++ Studio (RU)](panels/README.md) · [Sample panel](panels/studio.json)
 
-[Scope 02](https://fanxcz.github.io/npp/scope/) — Open GPIO NDJSON or a Pult JSON recording. HID traces use packet order because the export contains no timestamps.
-
-[Android virtual board](companion/VIRTUAL.md) · [CoreForge](https://fanxcz.github.io/npp/coreforge/) — capture and replay Native V6 input without physical hardware.
-
-## Virtual controller
-
-Open the [virtual controller](https://fanxcz.github.io/pultesp32s3/simulator.html), press ← and look for `06 03 00 50 00 00 00 00`. Clear the log before recording a scenario. The JSON button exports the last 64 accepted packets in chronological order.
-
-[Download the standalone HTML](site/simulator.html) for offline use. RESET clears RAM. Reloading clears both disks. In OTA mode, the model checks SHA-256. Activate, reset and confirm, or reset again to simulate rollback. No CPU, radio or USB emulation. Uploaded binaries never run.
-
-[Signal Lab · controller.npp](https://github.com/fanxcz/npp#pult-traces) · `python ci/build_sim.py` · `node tests/sim_model.js`
-
 ## Try it without hardware
 
 Open the downloaded `firmware/native/main/page.html` directly from disk.

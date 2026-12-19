@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.0.0-dev.2
+
+- Remove the simulated device server, virtual Android endpoint and browser board.
+- Verify every profile with the installer before packaging and compare downloaded assets before publishing.
+- Pin one N++ revision for the SDK and compiler. See [installation and limitations](ci/release-6-dev.2.md).
+
 ## 6.0.0-dev.1 — development candidate
 
 - Performance pass: 1 ms USB polling request, non-blocking 12 ms press/release, 8 ms client scheduling, explicit busy retries and desktop keep-alive.

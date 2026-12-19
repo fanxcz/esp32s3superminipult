@@ -7,6 +7,10 @@ import re
 import shutil
 import tomllib
 import zipfile
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/flasher"))
+from native_bundle import load_bundle
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILES = {
@@ -99,6 +103,8 @@ def main():
         if len(files) != 1:
             raise ValueError(f"Expected exactly one {profile} bundle, got {len(files)}")
         record = validate(files[0], profile, expected, args.source)
+        # Run the same last-mile validation that must succeed before a user can flash.
+        load_bundle(files[0], record["sha256"])
         shutil.copyfile(files[0], args.output / files[0].name)
         entries.append(record)
     inventory = {

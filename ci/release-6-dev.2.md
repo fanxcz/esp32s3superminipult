@@ -1,9 +1,13 @@
-# Pult 6.0.0-dev.2 — Stage 2: Custom Controls
+# Pult 6.0.0-dev.2
 
-Development prerelease, not a stable release. Stage 1 (v6.0.0-dev.1) must already be published from an earlier commit. The same five firmware profiles, exact-main build checks, checksums and pinned N++ SDK gate must pass again. Neither candidate certifies physical hardware; keep the existing recovery releases.
+First Native 6 firmware candidate after the [controller preview](https://github.com/fanxcz/pultesp32s3/releases/tag/clients-6.0.0-dev.2). The earlier dev.1 firmware was never published. Keep your recovery copy. This prerelease is for ESP32-S3 with 4 MiB flash and has no physical validation.
 
-## Changes after Stage 1
+[Installation and recovery](https://github.com/fanxcz/pultesp32s3/blob/v6.0.0-dev.2/firmware/native/README.md). Verify SHA256SUMS.txt before opening a package. Choose one profile only. The Android artifact is unsigned and requires signing before installation.
 
+## Changes
+
+- Remove simulated boards and the separate Android simulator connection. The offline web page only previews input.
+- Check every firmware bundle with the same partition and image reader used during installation.
 - PowerPoint and Blender button panels, user-configurable OBS panel, and a custom panel editor in the web interface.
 - Strict bounded JSON import/edit and export; one explicit key press per button. No code execution, remote fetch during import, background actions, stored credentials or automatic macro execution.
 - Per-axis inversion, configurable dead zone and a unique permutation of all 16 gamepad buttons. Changes release held reports before applying. Settings are browser-local and optional; no PSRAM or Flash space reserved for configuration.
@@ -14,4 +18,4 @@ Development prerelease, not a stable release. Stage 1 (v6.0.0-dev.1) must alread
 
 ## Limitations
 
-The profile editor is currently web-only. OBS hotkeys are assigned by the user; no assumed defaults. Voice and phone-motion control, native Android profile editing, compiler optimization and full debugger/profiler remain separate development tasks. Measure real latency and memory use on an actual ESP32-S3 before stable promotion. Local HTTP is not TLS. Use private WPA2 only. Factory Flash storage is replaced by a clean install; back up all data first.
+OBS hotkeys are assigned by the user; no assumed defaults. Voice and phone-motion control, native Android profile editing, compiler optimization and full debugger/profiler remain separate development tasks. Measure real latency and memory use on an actual ESP32-S3 before stable promotion. Local HTTP is not TLS. Use private WPA2 only. Factory Flash storage is replaced by a clean install; back up all data first.
