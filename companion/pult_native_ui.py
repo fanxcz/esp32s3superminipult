@@ -26,21 +26,22 @@ class Remote(tk.Tk):
         self.listed=None
         style = ttk.Style(self)
         style.theme_use("clam")
-        self.configure(bg="#101923")
-        style.configure(".", background="#101923", foreground="#ecf4fa", font=("Segoe UI", 10),
-                        borderwidth=0, troughcolor="#283c4c", fieldbackground="#203244")
-        style.configure("TButton", background="#23384a", padding=(9,8))
-        style.map("TButton", background=[("pressed","#136954"),("active","#345467")])
-        style.configure("TNotebook.Tab", padding=(10,9), background="#192838")
-        style.map("TNotebook.Tab", background=[("selected","#176250")])
+        self.configure(bg="#161b1c")
+        style.configure(".", background="#161b1c", foreground="#ecf4fa", font=("Segoe UI", 10),
+                        borderwidth=0, troughcolor="#283c4c", fieldbackground="#222b2b")
+        style.configure("TButton", background="#293132", padding=(9,8))
+        style.map("TButton", background=[("pressed","#136954"),("active","#374443")])
+        style.configure("TNotebook",borderwidth=0)
+        style.configure("TNotebook.Tab", padding=(9,7), background="#202728")
+        style.map("TNotebook.Tab", background=[("selected","#275846")])
         style.configure("TEntry", padding=7, insertcolor="white")
-        style.configure("TProgressbar", background="#61d6b3")
-        style.configure("TScale", background="#61d6b3")
+        style.configure("TProgressbar", background="#97d7bc")
+        style.configure("TScale", background="#97d7bc")
         style.configure("Stop.TButton", background="#773b4a")
-        style.configure("Treeview",rowheight=32,background="#172939",fieldbackground="#172939")
-        style.configure("Treeview.Heading",background="#25394e",padding=6)
+        style.configure("Treeview",rowheight=32,background="#1a2122",fieldbackground="#1a2122")
+        style.configure("Treeview.Heading",background="#293132",padding=6)
         style.map("Treeview",background=[("selected","#24665f")])
-        style.configure("Mint.TButton",background="#80ead2",foreground="#102134")
+        style.configure("Mint.TButton",background="#97d7bc",foreground="#102134")
         style.map("Mint.TButton",background=[("active","#b3f6e8")])
         self.client = None
         self.work = queue.Queue(maxsize=1)
@@ -61,22 +62,22 @@ class Remote(tk.Tk):
         self.disk = tk.StringVar(value="Хранилище · нет данных")
         self.usage = tk.DoubleVar()
         threading.Thread(target=self.worker, daemon=True).start()
-        panel = ttk.Frame(self, padding=16)
+        panel = ttk.Frame(self, padding=12)
         panel.pack(fill="both", expand=True)
         title=ttk.Frame(panel);title.pack(fill="x",pady=(0,8))
-        ttk.Label(title, text="  Pult 6 Native", image=self.images["pult"],compound="left",font=("Segoe UI", 22, "bold")).pack(side="left")
-        ttk.Label(title,text="ESP32-S3   /   STORAGE",foreground="#75dfbf").pack(side="right")
+        ttk.Label(title, text="  Pult 6 Native", image=self.images["pult"],compound="left",font=("Segoe UI", 15, "bold")).pack(side="left")
+        ttk.Label(title,text="ESP32-S3   /   HID V6",foreground="#97d7bc").pack(side="right")
         top = ttk.Frame(panel); top.pack(fill="x")
         ttk.Button(top, text="По USB", style="Mint.TButton",command=self.connect).pack(side="left")
         ttk.Label(top,text="PIN для Wi-Fi (если нужен)").pack(side="left",padx=9)
         ttk.Entry(top, textvariable=self.secret, show="•",width=12).pack(side="left", fill="x", expand=True)
         ttk.Button(top, text="По Wi-Fi", command=lambda:self.connect(False)).pack(side="left",padx=(8,0))
-        ttk.Label(panel, textvariable=self.status, foreground="#75dfbf",wraplength=620).pack(anchor="w", pady=8)
+        ttk.Label(panel, textvariable=self.status, foreground="#97d7bc",wraplength=620).pack(anchor="w", pady=8)
         ttk.Button(panel,text="Отпустить всё     Esc",style="Stop.TButton",command=self.release).pack(side="bottom",fill="x",pady=(10,0))
         book=ttk.Notebook(panel);book.pack(fill="both",expand=True)
         control,gamepad,storage=[ttk.Frame(book,padding=12) for _ in range(3)]
-        for tab,name,icon in [(control,"Управление","mouse"),(gamepad,"Геймпад","game"),(storage,"Хранилище","folder")]:
-            book.add(tab,text="  "+name,image=self.images[icon],compound="left")
+        for tab,name in [(control,"Управление"),(gamepad,"Геймпад"),(storage,"Хранилище")]:
+            book.add(tab,text=name)
         shortcuts=ttk.Frame(book,padding=14)
         book.add(shortcuts,text="Медиа и ПК")
         for title,rows in [
@@ -90,7 +91,7 @@ class Remote(tk.Tk):
             ("Редактирование",[
                 [("Копировать",key(1,6)),("Вставить",key(1,25)),("Отменить",key(1,29)),("Сохранить",key(1,22))]])
         ]:
-            ttk.Label(shortcuts,text=title,foreground="#87e9d1",font=("Segoe UI",12,"bold")).pack(anchor="w",pady=4)
+            ttk.Label(shortcuts,text=title,foreground="#97d7bc",font=("Segoe UI",12,"bold")).pack(anchor="w",pady=4)
             for items in rows:self.row(shortcuts,items)
         ttk.Label(shortcuts,text="Для мультимедиа нужна прошивка Native с Consumer Control.").pack(anchor="w",pady=6)
         custom=ttk.Frame(book,padding=10)
@@ -105,7 +106,7 @@ class Remote(tk.Tk):
         ttk.Checkbutton(bar,text="Только просмотр",variable=self.preview).pack(side="right")
         self.panel_name=tk.StringVar(value="Откройте панель, экспортированную из Web")
         self.panel_note=tk.StringVar()
-        ttk.Label(custom,textvariable=self.panel_name,foreground="#87e9d1").pack(anchor="w",pady=6)
+        ttk.Label(custom,textvariable=self.panel_name,foreground="#97d7bc").pack(anchor="w",pady=6)
         ttk.Label(custom,textvariable=self.panel_note).pack(side="bottom",fill="x")
         self.panel_keys=ttk.Frame(custom);self.panel_keys.pack(fill="both",expand=True)
         self.book,self.storage=book,storage
@@ -116,7 +117,7 @@ class Remote(tk.Tk):
             ttk.Button(actions,text=text,image=self.images[icon] if icon else "",compound="left",
                        command=lambda o=op:self.files(o)).pack(side="left",expand=True,fill="x",padx=2)
         self.file_note=tk.StringVar(value="USB  /  Имена 8.3  ·  до 2 МиБ")
-        ttk.Label(storage,textvariable=self.file_note,foreground="#87e9d1",wraplength=620).pack(side="bottom",anchor="w",pady=5)
+        ttk.Label(storage,textvariable=self.file_note,foreground="#97d7bc",wraplength=620).pack(side="bottom",anchor="w",pady=5)
         self.table=ttk.Treeview(storage,columns=("name","size"),show="headings",selectmode="browse",height=4)
         self.table.heading("name",text="Имя файла");self.table.heading("size",text="Размер")
         self.table.column("size",anchor="center")
@@ -145,7 +146,7 @@ class Remote(tk.Tk):
         for label, variable in zip(("X", "Y", "RX", "RY"), self.axes):
             r=ttk.Frame(panel);r.pack(fill="x")
             ttk.Label(r,text=label,width=5).pack(side="left")
-            scale=tk.Scale(r,from_=-127,to=127,orient="horizontal",variable=variable,showvalue=True,command=lambda _:self.dirty(),bg="#101923",fg="white",troughcolor="#23384a",activebackground="#61d6b3",highlightthickness=0)
+            scale=tk.Scale(r,from_=-127,to=127,orient="horizontal",variable=variable,showvalue=True,command=lambda _:self.dirty(),bg="#161b1c",fg="white",troughcolor="#293132",activebackground="#97d7bc",highlightthickness=0)
             scale.pack(side="left",fill="x",expand=True)
             scale.bind("<ButtonRelease-1>",lambda e,v=variable:(v.set(0),self.dirty()))
         for i in range(4):
@@ -180,11 +181,12 @@ class Remote(tk.Tk):
         self.panel_name.set(panel["name"])
         for widget in self.panel_keys.winfo_children():widget.destroy()
         for group in panels.rows(panel["buttons"]):
-            row=ttk.Frame(self.panel_keys);row.pack(fill="both",expand=True,pady=1)
+            row=ttk.Frame(self.panel_keys);row.pack(fill="both",expand=True,pady=2)
+            row.rowconfigure(0,weight=1)
             for i,key in enumerate(group):
                 row.columnconfigure(i,weight=1,uniform="keys")
                 ttk.Button(row,text=key["label"],padding=4,
-                           command=lambda b=key:self.panel_press(b)).grid(row=0,column=i,sticky="ew",padx=2)
+                           command=lambda b=key:self.panel_press(b)).grid(row=0,column=i,sticky="nsew",padx=2)
 
     def panel_press(self,key):
         report=panels.packet(key)
@@ -260,6 +262,7 @@ class Remote(tk.Tk):
 
     def clear(self):
         self.pending.clear();self.dx=self.dy=self.buttons=0
+        self.last=None
         for axis in self.axes:axis.set(0)
         self.game_dirty=False
 

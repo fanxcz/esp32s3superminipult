@@ -9,7 +9,7 @@ exit /b %RESULT%
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$tag = 'v6.0.0-dev.2'
+$tag = 'v6.0.0-dev.3'
 $base = "https://github.com/fanxcz/pultesp32s3/releases/download/$tag"
 $dir = Join-Path $env:LOCALAPPDATA "PultFlasher\$tag"
 [void](New-Item -ItemType Directory -Force $dir)

@@ -37,13 +37,17 @@ fn native_handle(authenticated: bool, trusted_origin: bool, length: u64, ready: 
     }
     let version: u64 = npp_hal_native_byte(0)
     let opcode: u64 = npp_hal_native_byte(1)
+    // Reject incompatible clients before crossing the HAL for the payload.
+    if version != 6 || opcode < 1 || opcode > 6 {
+        return 400
+    }
     let a: u64 = npp_hal_native_byte(2)
     let b: u64 = npp_hal_native_byte(3)
     let c: u64 = npp_hal_native_byte(4)
     let d: u64 = npp_hal_native_byte(5)
     let e: u64 = npp_hal_native_byte(6)
     let f: u64 = npp_hal_native_byte(7)
-    if version != 6 || a > 255 || b > 255 || c > 255 || d > 255 || e > 255 || f > 255 {
+    if a > 255 || b > 255 || c > 255 || d > 255 || e > 255 || f > 255 {
         return 400
     }
     let mut sent: bool = false

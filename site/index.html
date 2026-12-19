@@ -9,7 +9,7 @@ nav strong{font:900 23px monospace;letter-spacing:-1px;margin-right:auto}nav str
 a{color:#095d54;text-underline-offset:4px}button,.primary{background:#0e5049;color:white;font:600 16px system-ui;cursor:pointer;padding:14px 19px;text-decoration:none;display:inline-block;border:0;border-radius:3px}
 #lang{padding:7px 10px;background:transparent;color:inherit;border:1px solid}
 header{display:grid;grid-template-columns:1fr 250px;align-items:center;gap:44px;padding:42px 0}
-h1{font-size:clamp(36px,5vw,62px);letter-spacing:-.05em;line-height:1.04;margin:16px 0;max-width:18ch}
+h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.05em;line-height:1.04;margin:16px 0;max-width:18ch}
 p{margin:12px 0 20px;max-width:62ch}small,figcaption,code,.num{font:14px/1.5 ui-monospace,monospace}
 figure{margin:0;text-align:center;border-left:1px solid #bdc5bd;padding:12px}
 img{width:168px;max-width:100%;display:block;margin:auto}figcaption{margin-top:8px}
@@ -19,13 +19,12 @@ aside{padding:0 14px;font-size:15px}aside a{display:block;padding:9px 0;border-b
 summary{font-weight:bold;cursor:pointer;padding:9px 0}label{display:block;color:#892f13;background:#ffe5d4;padding:12px;margin:12px 0}input{width:19px;height:19px;vertical-align:middle}
 .native-hero{grid-template-columns:1fr minmax(240px,320px);gap:24px}.native-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}.native-stat{background:#e8eee8;padding:16px;border:1px solid #b5c5b9;border-radius:12px}.native-stat b{display:block;font:800 24px/1.1 system-ui;letter-spacing:-.05em}.native-stat span{display:block;font-size:13px;margin-top:8px}.native-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}footer{border:0;border-top:2px solid;justify-content:space-between;font-size:14px}button:disabled{opacity:.55}
 @media(max-width:730px){header,section{display:block;padding:24px 0}figure{display:flex;align-items:center;text-align:left;gap:14px;margin-top:16px;padding:0;border:0}img{margin:0;width:114px}aside{padding:0}.num{display:block;margin-bottom:8px}nav{gap:12px}nav strong{font-size:19px}nav a{font-size:14px}footer{flex-wrap:wrap}}
-body{background:radial-gradient(ellipse at 75% 15%,#173b47,transparent 42%),#0b1220;color:#eaf5ff}
-nav,footer,section{border-color:#304058}nav strong:before{background:url(pult.png) center/contain;width:38px;height:38px;vertical-align:middle}
-a,small,.num{color:#7fe3cc}button,.primary{background:#80edd4;color:#0c2332;border-radius:14px}
-.native-hero{grid-template-columns:1fr 1fr}.native-stat{background:#152538;border-color:#31465a;border-radius:18px}
-.native-stat b{color:#b4b6ff}
-.native-actions{margin-top:24px}.native-stats{margin-top:20px}
-summary{cursor:pointer;color:#afbdd1;padding:20px 0;border-top:1px solid #304058}.native-actions{display:flex;flex-wrap:wrap;gap:14px;align-items:center}@media(max-width:760px){.native-hero{grid-template-columns:1fr}}</style><link rel="icon" href="pult.png">
+nav strong:before{background:url(pult.svg) center/contain;width:32px;height:32px;vertical-align:middle}
+.native-stat{background:transparent;border:0;border-top:1px solid #b5c5b9;border-radius:0;padding:12px 0}
+.native-stat b{color:#19614c;font-size:20px}
+button,.primary,.native-actions a{border-radius:3px}
+.native-actions{margin-top:20px}.native-stats{margin-top:16px}
+</style><link rel="icon" href="pult.png">
 <main>
 <nav><strong>PULT 6 NATIVE</strong><a href="https://github.com/fanxcz/pultesp32s3">GitHub</a><button id="lang">Русский</button></nav>
 <header class="native-hero"><div><small>ESP32-S3 SuperMini / N++ / ESP-IDF</small>
@@ -37,7 +36,7 @@ summary{cursor:pointer;color:#afbdd1;padding:20px 0;border-top:1px solid #304058
 <a href="https://github.com/fanxcz/pultesp32s3/releases/download/pult-6-controllers/Pult-Desktop.zip">Linux / macOS · Python</a>
 <a href="http://192.168.4.1/" data-ru="Открыть в сети Pult6 →">Open on Pult6 Wi-Fi →</a>
 </div>
-<p><a href="https://github.com/fanxcz/pultesp32s3/releases" data-ru="Прошивки и инструменты">Firmware and tools</a> · 6.0.0-dev.2</p>
+<p><a href="https://github.com/fanxcz/pultesp32s3/releases" data-ru="Прошивки и инструменты">Firmware and tools</a> · 6.0.0-dev.3</p>
 <p><a href="https://github.com/fanxcz/pultesp32s3/blob/main/docs/install-native.ru.md" data-ru="Установка Native 6">Native 6 installation</a> · <a href="https://github.com/fanxcz/pultesp32s3/actions" data-ru="Статус сборок">Build status</a></p>
 </div><div class="native-stats">
 <div class="native-stat"><b>2.5 MiB</b><span data-ru="Сырой FAT-раздел">Raw FAT partition</span></div>

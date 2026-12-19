@@ -162,12 +162,6 @@ bool pult_native_authorized(httpd_req_t *req) {
     return trusted_host(req) && matches(req, "Authorization", auth);
 #endif
 }
-static esp_err_t artwork(httpd_req_t *req) {
-    extern const uint8_t _binary_icons_webp_start[], _binary_icons_webp_end[];
-    httpd_resp_set_type(req,"image/webp");
-    httpd_resp_set_hdr(req,"Cache-Control","private, max-age=86400");
-    return httpd_resp_send(req,(const char*)_binary_icons_webp_start,_binary_icons_webp_end-_binary_icons_webp_start);
-}
 static esp_err_t root_get(httpd_req_t *req) {
     if (!pult_native_authorized(req)) {
         httpd_resp_set_status(req, "401 Unauthorized");
@@ -214,7 +208,7 @@ static esp_err_t status_get(httpd_req_t *req) {
 #endif
     char data[1024];
     int length = snprintf(data, sizeof(data),
-             "{\"version\":\"6.0.0-dev.2\",\"protocol\":6,\"usb\":%s,\"ble\":%s,"
+             "{\"version\":\"6.0.0-dev.3\",\"protocol\":6,\"usb\":%s,\"ble\":%s,"
              "\"usb_disk_bytes\":%llu,\"ota_capacity\":%llu,\"ota_pending_verify\":%s,\"storage\":%s,\"features\":%llu,\"chip_model\":%d,\"cores\":%d,\"revision\":%d,"
              "\"flash_bytes\":%lu,\"uptime_ms\":%llu,\"free_heap\":%lu,\"psram_free\":%lu,"
              "\"fat_capacity\":%lu,\"fat_free\":%lu,\"psram_total\":%lu,\"ramdisk_capacity\":%lu,\"ramdisk_used\":%lu,\"input_mean_us\":%llu,\"input_peak_us\":%llu,\"temperature_milli_c\":%s,"
@@ -418,9 +412,7 @@ static bool start_server(void) {
     const httpd_uri_t input = {.uri="/input", .method=HTTP_POST, .handler=input_post};
     const httpd_uri_t ticket = {.uri="/ws-ticket", .method=HTTP_POST, .handler=ws_ticket_post};
     const httpd_uri_t ws = {.uri="/ws", .method=HTTP_GET, .handler=ws_input, .is_websocket=true, .ws_pre_handshake_cb=ws_pre_handshake};
-    const httpd_uri_t icons = {.uri="/icons.webp", .method=HTTP_GET, .handler=artwork};
-    if (httpd_register_uri_handler(server, &icons) == ESP_OK &&
-        httpd_register_uri_handler(server, &ticket) == ESP_OK &&
+    if (httpd_register_uri_handler(server, &ticket) == ESP_OK &&
         httpd_register_uri_handler(server, &ws) == ESP_OK &&
         httpd_register_uri_handler(server, &root) == ESP_OK &&
         httpd_register_uri_handler(server, &status) == ESP_OK &&

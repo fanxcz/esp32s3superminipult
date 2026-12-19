@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.0.0-dev.3 · 2026-12-19
+
+Reject ambiguous flash probes and malformed input earlier. Release held controls on focus loss. Compact the desktop and web controls and remove the embedded bitmap atlas.
+
 ## 6.0.0-dev.2
 
 - Remove the simulated device server, virtual Android endpoint and browser board.

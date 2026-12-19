@@ -59,7 +59,7 @@ def main():
         # retryable state; authorization, API and network errors fail closed.
         releases = api(f"repos/{compiler}/releases?per_page=100")
         release = next((entry for entry in releases
-                        if entry["tag_name"] == "v4.0.0-dev.1"
+                        if entry["tag_name"] == "v4.0.0-dev.2"
                         and not entry["draft"]), None)
         if release is not None:
             if not release["prerelease"]:
@@ -70,7 +70,7 @@ def main():
         print("Waiting for published N++ development prerelease", flush=True)
         time.sleep(45)
     # Compare against the actual release tag, not a mutable branch name.
-    comparison = api(f"repos/{compiler}/compare/{pin}...v4.0.0-dev.1")
+    comparison = api(f"repos/{compiler}/compare/{pin}...v4.0.0-dev.2")
     if comparison["status"] != "identical":
         raise SystemExit("N++ release differs from the pinned SDK revision")
     subprocess.run(["gh", "run", "download", str(verified["Pult Android"]),

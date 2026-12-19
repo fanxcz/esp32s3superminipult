@@ -9,9 +9,9 @@ uint64_t npp_fw_native_capabilities(bool,bool,bool,bool);
 uint64_t npp_fw_native_file_allowed(bool,bool,bool,uint64_t);
 uint64_t npp_fw_native_ota_admit(bool,bool,uint64_t,uint64_t);
 static uint8_t frame[8];
-static uint64_t report, payload, calls;
+static uint64_t report, payload, calls, reads;
 static bool pulse, ok = true;
-uint64_t npp_hal_native_byte(uint64_t index) { return index < 8 ? frame[index] : 256; }
+uint64_t npp_hal_native_byte(uint64_t index) { ++reads; return index < 8 ? frame[index] : 256; }
 bool npp_hal_native_emit(uint64_t r, uint64_t p, bool hold) {
     report = r; payload = p; pulse = hold; ++calls; return ok;
 }
@@ -41,6 +41,17 @@ int main(void) {
     uint64_t before=calls;
     for(unsigned i=0;i<sizeof(bad)/sizeof(*bad);++i) assert(run(bad[i])==400);
     assert(calls==before);
+    for (unsigned opcode = 0; opcode <= 255; ++opcode) {
+        if (opcode >= 1 && opcode <= 6) continue;
+        const uint8_t invalid[] = {6,opcode,0,0,0,0,0,0};
+        reads = 0;
+        assert(run(invalid) == 400 && reads == 2 && calls == before);
+    }
+    for (unsigned axis=0;axis<256;++axis) {
+        const uint8_t input[] = {6,1,0,axis,0,0,0,0};
+        assert(run(input) == (axis == 128 ? 400 : 200));
+        if (axis != 128) assert(payload == ((uint64_t)axis << 8));
+    }
     ok=false; assert(run(move)==503);
     assert(npp_fw_native_pulse_ms()==12);
     assert(!npp_fw_native_release_due(699) && npp_fw_native_release_due(700));

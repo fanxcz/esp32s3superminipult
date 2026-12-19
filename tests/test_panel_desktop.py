@@ -14,6 +14,12 @@ class DesktopPanel(unittest.TestCase):
         with patch.object(ui.Remote, 'connect'), patch.object(ui.Remote, 'worker'):
             app = ui.Remote()
             self.addCleanup(app.destroy)
+            app.last = (25,25)
+            app.dx = 30
+            app.buttons = 1
+            app.clear()
+            self.assertIsNone(app.last)
+            self.assertEqual((app.dx, app.dy, app.buttons), (0,0,0))
             with patch.object(ui.filedialog, 'askopenfilename', return_value=ROOT / 'panels/studio.json'):
                 app.open_panel()
             app.book.select(app.book.tabs()[-1])

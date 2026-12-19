@@ -10,7 +10,7 @@ PAGE = Path(__file__).resolve().parents[1] / "firmware/native/main/page.html"
 
 def main():
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(channel=os.getenv("PULT_BROWSER"))
+        browser = pw.chromium.launch(channel=os.getenv("PULT_BROWSER"), executable_path=os.getenv("PULT_CHROMIUM"))
         page = browser.new_page(viewport={"width": 390, "height": 844})
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
@@ -21,7 +21,7 @@ def main():
           window.setInterval = () => 0;
           window.framesSent = [];
           window.fetch = async (url, opts) => {
-            if (url === '/status') return Response.json({});
+            if (url === '/status') return Response.json({protocol:6,usb:true,version:'test',free_heap:4096,temperature_milli_c:null});
             if (url !== '/input') return new Response('', {status:403});
             framesSent.push(Array.from(opts.body));
             if (window.hold) return new Promise(resolve => window.finish = resolve);
@@ -79,6 +79,12 @@ def main():
         page.locator('#profileButtons .wideKey').click()
         page.wait_for_function('!busy')
         assert page.evaluate('framesSent.at(-1)') == [6, 6, 205, 0, 0, 0, 0, 0]
+        page.evaluate("pointer=7; dx=22; dy=-10; neutral()")
+        page.wait_for_function("!busy")
+        assert page.evaluate("pointer===null && dx===0 && dy===0 && !gameDirty")
+        page.evaluate("window.reply=403")
+        page.evaluate("otaAction('/ota/activate','',{})")
+        assert "отменено" in page.locator('#otaStatus').text_content()
         assert not errors, errors
         demo = browser.new_page()
         requests = []

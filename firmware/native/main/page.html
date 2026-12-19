@@ -2,37 +2,37 @@
 <html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pult 6 Native</title><style>
 *{box-sizing:border-box}
-:root{color-scheme:dark;font:15px system-ui,sans-serif;background:#101821;color:#e1ecf3;--bg:#101821;--ink:#e1ecf3;--muted:#93aab7;--panel:#182530;--surface:#21323e;--field:#0f1820;--border:#2e4350;--accent:#85dfc2;--focus:#284b52;--positive:#237f70;--danger:#5d333b;--danger-line:#b16b78;--pad-dot:#3b5a65}
-:root[data-theme=light]{color-scheme:light;background:#e8f0f2;color:#20353e;--bg:#e8f0f2;--ink:#20353e;--muted:#536d79;--panel:#f4f8fa;--surface:#dce8eb;--field:#fff;--border:#c1d4d8;--accent:#14786a;--focus:#cce8df;--positive:#167467;--danger:#f7d8da;--danger-line:#a4373b;--pad-dot:#a4c5c6}
+:root{color-scheme:dark;font:15px system-ui,sans-serif;background:#161b1c;color:#eef4f1;--bg:#161b1c;--ink:#eef4f1;--muted:#a8b7b3;--panel:#1e2526;--surface:#293132;--field:#131819;--border:#394443;--accent:#97d7bc;--focus:#284b52;--positive:#237f70;--danger:#5d333b;--danger-line:#b16b78;--pad-dot:#3b5a65}
+:root[data-theme=light]{color-scheme:light;background:#f5f6f3;color:#20353e;--bg:#f5f6f3;--ink:#20353e;--muted:#536d79;--panel:#ffffff;--surface:#e7ede9;--field:#fff;--border:#c1d4d8;--accent:#14786a;--focus:#cce8df;--positive:#167467;--danger:#f7d8da;--danger-line:#a4373b;--pad-dot:#a4c5c6}
 html{scroll-padding-top:18px}
 body{max-width:1160px;margin:auto;padding:28px 20px 70px;background:var(--bg);color:var(--ink)}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
 header .actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 h1{font-size:clamp(25px,5vw,36px);letter-spacing:-.04em;margin:0;font-weight:720}header p{margin:4px 0}
 p,small{color:var(--muted);line-height:1.55}small{display:block;margin-top:8px}
-section{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:18px;min-width:0;margin:12px 0}
+section{background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:18px;min-width:0;margin:12px 0}
 section>strong{display:block;font-size:17px;font-weight:680;letter-spacing:-.01em;margin-bottom:12px}
-#pad{height:clamp(180px,34vh,300px);display:grid;place-items:center;touch-action:none;background:radial-gradient(circle,var(--pad-dot) 1px,transparent 1px) 0 0/19px 19px,var(--field);border:1px solid var(--border);border-radius:12px;user-select:none;color:var(--muted)}
+#pad{height:clamp(170px,29vh,275px);display:grid;place-items:center;touch-action:none;background:radial-gradient(circle,var(--pad-dot) 1px,transparent 1px) 0 0/19px 19px,var(--field);border:1px solid var(--border);border-radius:4px;user-select:none;color:var(--muted)}
 nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .quick{gap:7px;margin:15px 0 18px}
-.quick a{color:var(--ink);background:var(--surface);border:1px solid var(--border);padding:10px 13px;border-radius:10px;text-decoration:none}
+.quick a{color:var(--ink);background:var(--surface);border:1px solid var(--border);padding:10px 13px;border-radius:4px;text-decoration:none}
 .quick a:hover{color:var(--accent);border-color:var(--accent)}
 button,input,select,textarea{font:inherit}
-select,textarea{max-width:100%;background:var(--field);color:inherit;border:1px solid var(--border);border-radius:9px;padding:9px}
+select,textarea{max-width:100%;background:var(--field);color:inherit;border:1px solid var(--border);border-radius:4px;padding:9px}
 textarea{width:100%;min-height:130px;resize:vertical;font-family:ui-monospace,monospace;font-size:14px}
 details{margin-top:12px;border-top:1px solid var(--border);padding-top:10px}summary{cursor:pointer;color:var(--accent);font-weight:550;padding:5px 0}
 #mapping{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}#mapping label{justify-content:space-between}
-button{color:inherit;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 15px;cursor:pointer;min-height:42px}
+button{color:inherit;background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:10px 15px;cursor:pointer;min-height:42px}
 button:hover{border-color:var(--accent)}button:active{background:var(--focus);transform:translateY(1px)}button:disabled{opacity:.55;cursor:not-allowed}
 button:focus-visible,input:focus-visible,a:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 #refreshHealth{background:var(--positive);color:#fff;border-color:transparent}
-input:not([type=range]){max-width:100%;background:var(--field);color:inherit;border:1px solid var(--border);border-radius:10px;padding:10px}
+input:not([type=range]){max-width:100%;background:var(--field);color:inherit;border:1px solid var(--border);border-radius:4px;padding:10px}
 label{display:flex;align-items:center;gap:10px;margin:10px 0;min-width:0}input[type=range]{accent-color:var(--accent);flex:1;min-width:0}
 output{display:block;color:var(--accent);min-height:1.5em;overflow-wrap:anywhere}
-#status{padding:10px 14px;border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:10px;background:var(--panel);margin:0 0 14px}
+#status{padding:10px 14px;border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:4px;background:var(--panel);margin:0 0 14px}
 .danger{background:var(--danger);border-color:var(--danger-line)}#neutral{position:sticky;bottom:12px;width:100%;box-shadow:0 6px 24px #0005;font-weight:660;z-index:2;margin-top:12px}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
-.metric{padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--panel);min-width:0}
+.metric{padding:12px 14px;border:1px solid var(--border);border-radius:4px;background:var(--panel);min-width:0}
 .metric span{font-size:12px;color:var(--muted);display:block}.metric b{display:block;font-size:20px;margin:5px 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 meter{width:100%;height:8px;display:block;margin-top:6px;accent-color:var(--accent)}
 .files{display:grid;gap:6px;margin-top:10px}.file-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0;padding:8px 0;border-bottom:1px solid var(--border)}
@@ -43,18 +43,21 @@ a{color:var(--accent);overflow-wrap:anywhere}.file-row button{font-size:13px;pad
 @media(max-width:740px){body{padding:18px 12px 70px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.metric b{font-size:17px}section{padding:14px}}
 @media(max-width:380px){header{align-items:flex-start;flex-direction:column}.grid{gap:6px}.metric{padding:9px}.quick a{padding:8px 10px}}
 [hidden]{display:none!important}
-:root:not([data-theme=light]){background:#0b1220;--bg:#0b1220;--panel:#131e30;--surface:#203149;--accent:#77ecd2;--border:#2b405b;--positive:#127469;--pad-dot:#375875}
-header{background:radial-gradient(ellipse at 63% 70%,#45eace20,transparent 58%),linear-gradient(125deg,var(--panel),#7865e324);border:1px solid var(--border);padding:16px 22px;border-radius:22px}
-header p{font:600 12px monospace;color:var(--accent);letter-spacing:.07em}
-h1:before,#pointerPanel>strong:before,#gamePanel>strong:before,#storage>strong:before,#ramStorage>strong:before,#upload:before,#ramUpload:before{content:"";display:inline-block;width:30px;height:30px;vertical-align:middle;background:url(/icons.webp) 0 0/90px 60px;margin-right:8px}
-h1:before{width:44px;height:44px;background-size:132px 88px}
-#pointerPanel>strong:before{background-position:-30px 0}
-#gamePanel>strong:before{background-position:-60px 0}
-#storage>strong:before,#ramStorage>strong:before{background-position:0 -30px}
-#upload:before,#ramUpload:before{background-position:-30px -30px}
-section,.metric{border-radius:18px;box-shadow:0 6px 16px #02071112}
-button,.quick a{transition:background .16s,border-color .16s}
-@media(max-width:680px){header{display:grid;padding:12px;gap:6px}header .actions{justify-content:start}h1:before{width:30px;height:30px;background-size:90px 60px}header button{padding:9px;font-size:13px}}
+header{border-bottom:1px solid var(--border);padding-bottom:12px}
+h1{display:flex;gap:10px;align-items:center;font-size:21px}
+header p{font:12px ui-monospace,monospace;margin-left:42px}
+#demo{padding:9px 12px;border-top:0;border-left:3px solid var(--accent)}
+#demo strong,#demo p{font-size:14px;margin:0}
+#demo:not([hidden])+#status{display:none}
+#telemetry{border:0;margin:0;padding:0}
+#telemetry summary{font-size:14px}
+#telemetry .grid{gap:0;border-bottom:1px solid var(--border)}
+.metric{border:0;border-radius:0;border-top:1px solid var(--border)}
+section{border:0;border-top:2px solid var(--border);border-radius:0}
+.quick a{background:transparent;border:0;border-bottom:2px solid var(--border);border-radius:0;padding:6px 9px}
+.quick a:hover{border-color:var(--accent)}
+#neutral{box-shadow:none}#pointerPanel{scroll-margin-bottom:72px}button,input,select{scroll-margin-bottom:70px}
+@media(max-width:680px){header{flex-wrap:wrap;gap:8px}header .actions{justify-content:start}header button{padding:9px;font-size:13px}}
 #appPanel details>label{flex-wrap:wrap}#draftTitle,#importPanel{min-width:0;flex:1 1 200px}
 #editRows input[type=checkbox]{width:auto}#editRows label{display:inline-flex;align-items:center;gap:4px;margin:4px}#editRows input{max-width:145px}
 #profileButtons,#draftGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
@@ -62,12 +65,12 @@ button,.quick a{transition:background .16s,border-color .16s}
 #draftGrid button{border:1px dashed var(--accent);touch-action:none;cursor:grab}
 #draftGrid .target{background:var(--positive);color:white}
 .wideKey{grid-column:span 2}
-#editRows fieldset{min-width:0;margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:14px}
+#editRows fieldset{min-width:0;margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:4px}
 #editRows legend,#profileStatus{color:var(--accent)}
 #editRows label{flex-wrap:wrap}#editRows button{margin:4px 4px 0 0}
-</style><header><div><h1>Pult 6 Native</h1><p>ESP32-S3 · Wi-Fi / USB HID</p></div><div class="actions"><button id="themeToggle" aria-label="Переключить тему">Светлая тема</button><button id="refreshHealth">Обновить статус</button></div></header>
+</style><header><div><h1><svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path fill="#318365" d="M1 1h30v30H1z"/><path fill="none" stroke="#fff" stroke-width="3" d="M9 25V8h10a5 5 0 0 1 0 10H9m6 6h8"/></svg>Pult Native</h1><p>ESP32-S3 · Wi-Fi / USB HID</p></div><div class="actions"><button id="themeToggle" aria-label="Переключить тему">Светлая тема</button><button id="refreshHealth">Обновить статус</button></div></header>
 <section hidden id="demo"><strong>Демо · команды не отправляются</strong><p>Последний пакет HID: <code id="packet">—</code></p></section><output id="status" role="status" aria-live="polite">Подключение…</output>
-<div class="grid" aria-label="Телеметрия">
+<details id="telemetry"><summary>Состояние платы и память</summary><div class="grid" aria-label="Телеметрия">
 <div class="metric"><span>USB-устройство</span><b id="usbMetric">—</b></div>
 <div class="metric"><span>Обработка команды</span><b id="latencyMetric">—</b><span>Внутри платы, не RTT</span></div><div class="metric"><span>Канал · RTT</span><b id="rttMetric">—</b><span>Не подтверждение ОС</span></div>
 <div class="metric"><span>Режим CPU</span><b id="cpuMetric">—</b><span>Настроенный диапазон</span></div>
@@ -75,7 +78,7 @@ button,.quick a{transition:background .16s,border-color .16s}
 <div class="metric"><span>Flash · файлы</span><b id="fatMetric">—</b><meter id="fatMeter" min="0" max="1" value="0"></meter></div>
 <div class="metric"><span>PSRAM · RAM-диск</span><b id="ramMetric">—</b><meter id="ramMeter" min="0" max="1" value="0"></meter></div>
 <div class="metric"><span>Температура</span><b id="tempMetric">—</b></div>
-</div><nav class="quick" aria-label="Разделы"><a href="#pointerPanel">Мышь</a><a href="#mediaPanel">Медиа</a><a href="#keysPanel">Клавиатура</a><a href="#gamePanel">Геймпад</a><a href="#appPanel">Панели</a><a href="#macroPanel">Макросы</a><a id="flashLink" href="#storage" hidden>Flash</a><a id="ramLink" href="#ramStorage" hidden>RAM-диск</a><a id="otaLink" href="#ota" hidden>OTA</a></nav><main>
+</div></details><nav class="quick" aria-label="Разделы"><a href="#pointerPanel">Мышь</a><a href="#mediaPanel">Медиа</a><a href="#keysPanel">Клавиатура</a><a href="#gamePanel">Геймпад</a><a href="#appPanel">Панели</a><a href="#macroPanel">Макросы</a><a id="flashLink" href="#storage" hidden>Flash</a><a id="ramLink" href="#ramStorage" hidden>RAM-диск</a><a id="otaLink" href="#ota" hidden>OTA</a></nav><main>
 <section id="pointerPanel"><strong>Трекпад</strong><div id="pad" aria-label="Трекпад">Перемещайте палец</div>
 <label>Чувствительность <input id="sensitivity" type="range" min="0.5" max="3" step="0.1" value="1"></label>
 <nav><button data-click="1">Левая</button><button data-click="2">Правая</button><button data-click="4">Средняя</button><button data-wheel="3">↑</button><button data-wheel="-3">↓</button></nav></section>
@@ -204,7 +207,7 @@ for(const b of document.querySelectorAll('[data-wheel]'))b.onclick=()=>enqueue(1
 for(const b of document.querySelectorAll('[data-key]'))b.onclick=()=>enqueue(3,0,Number(b.dataset.key));
 for(const [id,items] of Object.entries({
  audioKeys:[['Тише',234],['Без звука',226],['Громче',233]],
- transportKeys:[['⏮ Назад',182],['▶ / Ⅱ',205],['Вперёд ⏭',181],['Стоп',183]],
+ transportKeys:[['Назад',182],['Пуск / пауза',205],['Вперёд',181],['Стоп',183]],
  desktopKeys:[['Яркость −',112],['Яркость +',111],['Смена окна',43,4],['Рабочий стол',7,8],['Обзор',43,8],['Снимок',70,0],['Диспетчер задач',41,3]],
  editKeys:[['Копировать',6,1],['Вставить',25,1],['Сохранить',22,1],['Отменить',29,1]]
 })){
@@ -345,11 +348,11 @@ fillGame();
 function clearGame(){axes.forEach(a=>a.value=0);buttons=0;gameDirty=true}
 function rejectInput(message){
  // Reset locally. Marking the reset dirty would send forever on a failed link.
- generation++;queue.length=0;dx=dy=0;clearGame();gameDirty=false;
+ generation++;pointer=null;queue.length=0;dx=dy=0;clearGame();gameDirty=false;
  status.textContent=message;
 }
 document.querySelector('#center').onclick=clearGame;
-function neutral(){generation++;clearGame();dx=dy=0;queue.length=0;queue.unshift([4]);void pump()}
+function neutral(){generation++;pointer=null;clearGame();gameDirty=false;dx=dy=0;queue.length=0;queue.unshift([4]);void pump()}
 const macro=document.querySelector("#macro");
 document.querySelector("#runMacro").onclick=()=>{const parts=macro.value.split(",").map(s=>s.trim());if(parts.length<1||parts.length>8||parts.some(s=>!/^\d{1,3}$/.test(s)||Number(s)<4||Number(s)>115)){status.textContent="Неверный макрос";return}if(busy||queue.length){status.textContent="Дождитесь окончания команд";return}for(const code of parts)enqueue(3,0,Number(code))};
 document.querySelector("#cancelMacro").onclick=neutral;
@@ -400,7 +403,7 @@ async function otaAction(path,body,headers){
  maintenance=true;neutral();queue.length=0;
  try{
   // Release held reports before a long flash transfer.
-  await send(4);
+  if(!await send(4))throw Error("Не удалось отпустить кнопки. Обновление отменено.");
   const response=await fetch(path,{method:"POST",body,headers,cache:"no-store"});
   if(!response.ok)throw Error(await response.text());
   otaStatus.textContent="Операция принята. Автоматической перезагрузки нет.";
@@ -420,6 +423,7 @@ function meter(id,used,total){const m=document.getElementById(id);m.max=Math.max
 async function health(){
  if(busy||maintenance||healthBusy)return;healthBusy=true;
  try{const r=await fetch('/status',{cache:'no-store'});if(!r.ok)throw Error(await r.text());const s=await r.json();
+  if(s.protocol!==6||typeof s.usb!=='boolean')throw Error('Несовместимая плата');
   storage.hidden=!s.storage;otaCapacity=Number(s.ota_capacity||0);otaPanel.hidden=otaCapacity<=0;document.querySelector("#otaConfirm").disabled=!s.ota_pending_verify;
   ramCapacity=Number(s.ramdisk_capacity||0);ramUsed=Number(s.ramdisk_used||0);ramPanel.hidden=ramCapacity<=0;
   document.querySelector("#flashLink").hidden=storage.hidden;document.querySelector("#ramLink").hidden=ramPanel.hidden;document.querySelector("#otaLink").hidden=otaPanel.hidden;
@@ -435,11 +439,19 @@ async function health(){
   meter("fatMeter",fatCapacity-fatFree,fatCapacity);meter("ramMeter",ramUsed,ramCapacity);
   void openControl();
   status.textContent="Pult "+s.version+" · "+(s.usb?"USB готов":"подключи USB");
- }catch{status.textContent="Связь потеряна"}finally{healthBusy=false}
+ }catch{
+  storage.hidden=ramPanel.hidden=otaPanel.hidden=true;
+  for(const id of ['flashLink','ramLink','otaLink'])document.getElementById(id).hidden=true;
+  otaCapacity=ramCapacity=fatFree=0;
+  setText('usbMetric','Нет связи');
+  if(!busy)rejectInput('Нет ответа Pult V6');
+ }finally{healthBusy=false}
 }
 document.querySelector("#refreshHealth").onclick=health;
 if(offlineDemo){
  document.querySelector('#demo').hidden=false;
+ document.querySelector('#refreshHealth').hidden=true;
+ document.querySelector('#telemetry').hidden=true;
  status.textContent='Демо без платы';
 }else{setInterval(health,2500);health()}
 </script></html>

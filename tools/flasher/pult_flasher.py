@@ -37,20 +37,24 @@ def esptool(port, *arguments):
 
 
 def parse_device(output):
-    match = re.search(
-        r"(?:Chip type:\s*|Chip is\s+|Connected to\s+)(ESP32(?:-S[23]|-C[36])?)(?=[\s(:]|$)",
-        output, re.I,
-    )
-    capacity = re.search(r"Detected flash size:\s*(\d+)\s*MB", output, re.I)
-    mac = re.search(r"(?:^|\n)\s*MAC(?: address)?:\s*((?:[0-9a-f]{2}:){5}[0-9a-f]{2})",
-                    output, re.I)
-    if not match or not capacity or not mac:
-        raise ValueError("Could not verify chip, flash size and MAC. No write performed.")
-    chip = match.group(1).lower().replace("-", "")
-    size = int(capacity.group(1)) * 1024 * 1024
+    chips = {chip.lower().replace("-", "") for chip in re.findall(
+        r"(?:Chip type:\s*|Chip is\s+|Connected to\s+)(ESP32(?:-[A-Z0-9]+)?)(?=[\s(:]|$)",
+        output, re.I)}
+    capacities = {int(mb) for mb in re.findall(
+        r"Detected flash size:\s*(\d+)\s*MB\b", output, re.I)}
+    addresses = {mac.lower() for mac in re.findall(
+        r"^\s*MAC(?: address)?:\s*((?:[0-9a-f]{2}:){5}[0-9a-f]{2})\s*$",
+        output, re.I | re.M)}
+    if len(chips) != 1 or len(capacities) != 1 or len(addresses) != 1:
+        raise ValueError("Incomplete or conflicting device identity. No write performed.")
+    chip = chips.pop()
+    size = capacities.pop() * 1024 * 1024
+    mac = addresses.pop()
+    if mac in {"00:00:00:00:00:00", "ff:ff:ff:ff:ff:ff"}:
+        raise ValueError("Invalid device MAC")
     if chip not in SUPPORTED or not 1 <= size // (1024 * 1024) <= 64:
         raise ValueError("Unsupported chip or flash size")
-    return {"chip": chip, "flash_size": size, "mac": mac.group(1).lower()}
+    return {"chip": chip, "flash_size": size, "mac": mac}
 
 
 def ports():
@@ -108,12 +112,16 @@ def validate_manifest(path, device, restore=False):
         raise ValueError("Manifest type or target mismatch")
     if data.get("flash_size") != device["flash_size"]:
         raise ValueError("Flash capacity mismatch")
+    if restore and data.get("verified_reads", 2) != 2:
+        raise ValueError("Backup verification incomplete")
     if restore and data.get("mac") != device["mac"]:
         raise ValueError("Backup belongs to a different device")
     name = data.get("image")
     if not isinstance(name, str) or Path(name).name != name or not name.endswith(".bin"):
         raise ValueError("Invalid image filename")
     image = path.parent / name
+    if image.is_symlink() or not image.is_file():
+        raise ValueError("Expected a regular firmware file")
     size = image.stat().st_size
     if size <= 0 or size > device["flash_size"] or (restore and size != device["flash_size"]):
         raise ValueError("Invalid image size")

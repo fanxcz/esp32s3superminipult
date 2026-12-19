@@ -53,7 +53,7 @@ public final class NativeV6Activity extends Activity {
     private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
     private String tr(String ru,String en){return Lang.t(ru,en);}
     private void label(LinearLayout root,String value){
-        TextView t=new TextView(this);t.setText(value);t.setTextSize(15);t.setTextColor(0xffc1d4e5);t.setPadding(0,dp(14),0,dp(7));root.addView(t);
+        TextView t=new TextView(this);t.setText(value);t.setTextSize(15);t.setTextColor(0xffbccac7);t.setPadding(0,dp(14),0,dp(7));root.addView(t);
     }
     private void heading(LinearLayout root,String value,int icon){
         label(root,value);
@@ -61,20 +61,20 @@ public final class NativeV6Activity extends Activity {
         android.graphics.drawable.Drawable d=getDrawable(icon);
         d.setBounds(0,0,dp(36),dp(36));
         t.setCompoundDrawables(d,null,null,null);t.setCompoundDrawablePadding(dp(9));
-        t.setTextSize(20);t.setTextColor(0xffecf7ff);t.setTypeface(null,1);
+        t.setTextSize(18);t.setTextColor(0xffeef4f1);t.setTypeface(null,1);
     }
     private android.graphics.drawable.GradientDrawable tile(int color){
         android.graphics.drawable.GradientDrawable shape=new android.graphics.drawable.GradientDrawable();
-        shape.setColor(color);shape.setCornerRadius(dp(15));shape.setStroke(dp(1),0xff304862);return shape;
+        shape.setColor(color);shape.setCornerRadius(dp(4));shape.setStroke(dp(1),0xff414b4a);return shape;
     }
     private void field(EditText t){
-        t.setTextColor(0xffecf7ff);t.setHintTextColor(0xff9aafc7);t.setBackground(tile(0xff101c2c));
+        t.setTextColor(0xffeef4f1);t.setHintTextColor(0xff9aafc7);t.setBackground(tile(0xff101415));
         t.setPadding(dp(14),dp(10),dp(14),dp(10));
     }
     private Button button(LinearLayout row,String text,Runnable action){
         Button b=new Button(this);b.setText(text);b.setOnClickListener(v->action.run());
-        b.setAllCaps(false);b.setTextColor(0xffebf6ff);b.setTextSize(14);b.setPadding(dp(3),0,dp(3),0);
-        b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x6677ecd2),tile(0xff203149),null));
+        b.setAllCaps(false);b.setTextColor(0xffeef4f1);b.setTextSize(14);b.setPadding(dp(3),0,dp(3),0);
+        b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x6677ecd2),tile(0xff293132),null));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(50),1);
         lp.setMargins(dp(2),dp(3),dp(2),dp(3));row.addView(b,lp);return b;
     }
@@ -84,9 +84,9 @@ public final class NativeV6Activity extends Activity {
         ScrollView scroll=new ScrollView(this);
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(14),dp(10),dp(14),dp(16));
         scroll.addView(root);setContentView(scroll);
-        scroll.setBackgroundColor(0xff0b1220);
-        getWindow().setStatusBarColor(0xff0b1220);getWindow().setNavigationBarColor(0xff0b1220);
-        LinearLayout hero=row(root);hero.setBackground(tile(0xff15263a));hero.setGravity(16);hero.setPadding(dp(10),dp(12),dp(10),dp(12));
+        scroll.setBackgroundColor(0xff161b1c);
+        getWindow().setStatusBarColor(0xff161b1c);getWindow().setNavigationBarColor(0xff161b1c);
+        LinearLayout hero=row(root);hero.setGravity(16);hero.setPadding(0,dp(4),0,dp(6));
         LinearLayout title=new LinearLayout(this);title.setOrientation(LinearLayout.VERTICAL);
         hero.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         heading(title,"Pult 6",R.drawable.pult_pult);label(title,"ESP32-S3  /  Native");
@@ -95,13 +95,13 @@ public final class NativeV6Activity extends Activity {
         secret.setSaveEnabled(false);root.addView(secret);
         field(secret);
         Button connectButton=button(row(root),tr("Подключить","Connect"),this::connect);
-        connectButton.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff76e5cb));connectButton.setTextColor(0xff102134);
+        connectButton.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff97d7bc));connectButton.setTextColor(0xff102134);
         status=new TextView(this);status.setText(tr("Не подключено","Disconnected"));root.addView(status);
         button(row(root),tr("Файлы и OTA (Web)","Files and OTA (Web)"),()->{
             release();
             startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("http://192.168.4.1/")));
         });
-        status.setTextColor(0xff80ebd1);status.setPadding(dp(5),dp(8),dp(5),dp(8));
+        status.setTextColor(0xff97d7bc);status.setPadding(dp(5),dp(8),dp(5),dp(8));
         heading(root,tr("Трекпад","Trackpad"),R.drawable.pult_mouse);
         pad=new Trackpad(this,new Trackpad.Gestures(){
             public void move(int x,int y){if(ready){dx=bounded(dx+x);dy=bounded(dy+y);}}
@@ -125,16 +125,16 @@ public final class NativeV6Activity extends Activity {
         pad.setShortcuts(false);root.addView(pad,new LinearLayout.LayoutParams(-1,dp(200)));
         LinearLayout modes=row(root);
         android.widget.CheckBox precision=new android.widget.CheckBox(this);
-        precision.setText(tr("Точность","Precision"));precision.setTextColor(0xff80ebd1);
+        precision.setText(tr("Точность","Precision"));precision.setTextColor(0xff97d7bc);
         precision.setOnCheckedChangeListener((v,on)->pad.precise=on);
         modes.addView(precision);
         android.widget.CheckBox accel=new android.widget.CheckBox(this);
-        accel.setText(tr("Ускорение","Acceleration"));accel.setTextColor(0xff80ebd1);
+        accel.setText(tr("Ускорение","Acceleration"));accel.setTextColor(0xff97d7bc);
         accel.setOnCheckedChangeListener((v,on)->pad.acceleration=on);
         modes.addView(accel);
         android.widget.CheckBox gestures=new android.widget.CheckBox(this);
         gestures.setText(tr("Жесты · масштаб, окна, блокировка","Gestures · zoom, windows, lock"));
-        gestures.setTextColor(0xff80ebd1);
+        gestures.setTextColor(0xff97d7bc);
         gestures.setOnCheckedChangeListener((v,on)->{pad.advanced=on;pad.setShortcuts(on);});
         root.addView(gestures);
         label(root,tr("Чувствительность","Sensitivity"));
@@ -188,15 +188,15 @@ public final class NativeV6Activity extends Activity {
         field(macro);
         heading(root,tr("Геймпад · два стика","Gamepad · two sticks"),R.drawable.pult_game);
         LinearLayout sticks=row(root);
-        sticks.addView(new Stick(this,(x,y)->{axes[0]=x;axes[1]=y;gameDirty=true;}),new LinearLayout.LayoutParams(0,dp(142),1));
-        sticks.addView(new Stick(this,(x,y)->{axes[2]=x;axes[3]=y;gameDirty=true;}),new LinearLayout.LayoutParams(0,dp(142),1));
+        sticks.addView(new Stick(this,(x,y)->{if(!ready||!active)return;axes[0]=x;axes[1]=y;gameDirty=true;}),new LinearLayout.LayoutParams(0,dp(142),1));
+        sticks.addView(new Stick(this,(x,y)->{if(!ready||!active)return;axes[2]=x;axes[3]=y;gameDirty=true;}),new LinearLayout.LayoutParams(0,dp(142),1));
         for(int i=0;i<4;i++){
             LinearLayout r=row(root);
             for(int j=0;j<4;j++){
                 final int bit=1<<(i*4+j);
                 Button b=button(r,"B"+(i*4+j+1),()->{});
                 b.setOnTouchListener((v,e)->{
-                    if(e.getActionMasked()==MotionEvent.ACTION_DOWN){buttons|=bit;gameDirty=true;v.setPressed(true);return true;}
+                    if(e.getActionMasked()==MotionEvent.ACTION_DOWN){if(!ready||!active)return true;buttons|=bit;gameDirty=true;v.setPressed(true);return true;}
                     if(e.getActionMasked()==MotionEvent.ACTION_UP||e.getActionMasked()==MotionEvent.ACTION_CANCEL){buttons&=~bit;gameDirty=true;v.setPressed(false);v.performClick();return true;}
                     return true;
                 });
@@ -260,7 +260,7 @@ public final class NativeV6Activity extends Activity {
     }
     @Override public void onWindowFocusChanged(boolean focus){
         super.onWindowFocusChanged(focus);
-        if(!focus)stopAirMouse();
+        if(!focus && active)release();
     }
     private static final int OPEN_PANEL=612;
     private LinearLayout panelSlot;
@@ -301,12 +301,12 @@ public final class NativeV6Activity extends Activity {
         label(panelSlot,panel.name);
         android.widget.CheckBox preview=new android.widget.CheckBox(this);
         preview.setText(tr("Только просмотр кнопок панели","Preview panel buttons only"));
-        preview.setTextColor(0xff80ebd1);
+        preview.setTextColor(0xff97d7bc);
         preview.setChecked(true);
         panelSlot.addView(preview);
         TextView packet=new TextView(this);
         packet.setTypeface(android.graphics.Typeface.MONOSPACE);
-        packet.setTextColor(0xffc1d4e5);
+        packet.setTextColor(0xffbccac7);
         packet.setText(tr("Нажмите кнопку панели","Tap a panel button"));
         panelSlot.addView(packet);
         LinearLayout current=null;

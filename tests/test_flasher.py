@@ -93,6 +93,14 @@ class FlasherTest(unittest.TestCase):
                 backup.assert_called_once()
                 self.assertIn("--erase-all",tool.call_args.args)
                 self.assertIn("0x170000",tool.call_args.args)
+    def test_conflicting_probes(self):
+        record = "Chip type: ESP32-S3 (QFN56)\nDetected flash size: 4MB\nMAC: 12:34:56:78:9a:bc\n"
+        self.assertEqual(parse_device(record + record),self.device)
+        for extra in ("MAC: 12:34:56:78:9a:bd", "Chip type: ESP32-C3",
+                      "Chip type: ESP32-C5", "Detected flash size: 8MB"):
+            with self.assertRaises(ValueError):
+                parse_device(record + extra)
+
     def test_device(self):
         self.assertEqual(self.device["chip"], "esp32s3")
         self.assertEqual(self.device["flash_size"], 4194304)

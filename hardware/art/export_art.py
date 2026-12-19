@@ -6,7 +6,6 @@ root = Path(__file__).resolve().parents[2]
 src = root / "dist/art"
 pc = root / "companion/art"
 android = root / "apk/res/drawable-nodpi"
-web = root / "firmware/native/main"
 for folder in (pc, android):
     folder.mkdir(exist_ok=True)
 
@@ -16,7 +15,6 @@ def resize(image, width):
 atlas = Image.open(src/"Pult-Paint.png").convert("RGBA")
 assert atlas.size == (576,384) and not atlas.getpixel((0,0))[3]
 atlas = ImageEnhance.Color(atlas).enhance(1.55)
-resize(atlas, 216).save(web/"icons.webp", quality=92)
 for i, name in enumerate(("pult","mouse","game","folder","upload","download")):
     x,y = i%3*192,i//3*192
     icon = atlas.crop((x,y,x+192,y+192))

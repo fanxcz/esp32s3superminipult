@@ -10,7 +10,7 @@ if(PULT_ENABLE_BLE)
 endif()
 list(APPEND pult_requires esp_tinyusb tinyusb)
 idf_component_register(SRCS hal.c storage.c ota.c ramdisk.c ram_routes.c file_worker.c "${generated}"
-    EMBED_FILES icons.webp PRIV_REQUIRES ${pult_requires})
+    PRIV_REQUIRES ${pult_requires})
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS page.html embed_page.py)
 execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/embed_page.py"
